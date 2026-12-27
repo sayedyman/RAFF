@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Raff
+Comment=Your books, on one shelf — personal library and PDF reader
+Exec=raff %F
+Icon=online.sayedportfolio.raff
+Terminal=false
+Categories=Office;Viewer;
+MimeType=application/pdf;application/epub+zip;
