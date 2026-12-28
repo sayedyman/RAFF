@@ -181,6 +181,7 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
             main.add_space(20.0);
             }
             if page == "about" {
+                let mut check_updates = false;
                 egui::Frame::new().fill(if data.dark { egui::Color32::from_rgb(0x17,0x17,0x17) } else { egui::Color32::from_rgb(0xFF,0xFE,0xFA) })
                     .stroke(egui::Stroke::new(1.0, if data.dark { egui::Color32::from_rgb(0x29,0x29,0x29) } else { egui::Color32::from_rgb(0xDE,0xDC,0xD3) }))
                     .corner_radius(12.0).inner_margin(egui::Margin::same(24)).show(main, |ui| {
@@ -193,9 +194,25 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                         ui.label(crate::i18n::t("By Sayed Elghanam."));
                         ui.label(crate::i18n::t("Raff is a fork of PdfCraft; the original PdfCraft contributors are credited in the Contributors tab."));
                         ui.add_space(12.0);
-                        ui.hyperlink_to("github.com/sayedyman/RAFF", "https://github.com/sayedyman/RAFF");
-                        ui.hyperlink_to("sayedportfolio.online", "https://sayedportfolio.online");
+                        ui.horizontal(|ui| {
+                            if ui.button(crate::i18n::t("Open GitHub")).clicked() {
+                                ui.ctx().open_url(egui::OpenUrl::new_tab("https://github.com/sayedyman/RAFF"));
+                            }
+                            if ui.button(crate::i18n::t("Open Portfolio")).clicked() {
+                                ui.ctx().open_url(egui::OpenUrl::new_tab("https://sayedportfolio.online"));
+                            }
+                        });
+                        ui.add_space(12.0);
+                        ui.horizontal(|ui| {
+                            ui.label(format!("Raff {}", pdfcraft_engine::build_info::version()));
+                            if ui.button(crate::i18n::t("Check for updates")).clicked() {
+                                check_updates = true;
+                            }
+                        });
                     });
+                if check_updates {
+                    app.check_for_updates();
+                }
             } else if page != "library-folder" {
                 app.show_preferences_page(main, &page);
             }
