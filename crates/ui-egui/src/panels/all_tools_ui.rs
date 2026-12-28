@@ -53,7 +53,7 @@ fn query_stamp(query: &str) -> u64 {
 fn tile(g: &'static ToolGroup, items: &[&'static str]) -> Tile<'static> {
     let mut tile = Tile::new(tl!(g.label).to_owned())
         .icon(IconSpec::svg(IconId::new(g.icon)))
-        .hue(DataColor::new(Color32::from_rgb(g.hue[0], g.hue[1], g.hue[2])));
+        .hue(DataColor::new(Color32::from_rgb(0xA9, 0xAF, 0xA0)));
     // What found the tool, or else whether it works today.
     let note = if items.is_empty() {
         match g.availability {
