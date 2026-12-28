@@ -574,7 +574,7 @@ fn raff_ar(s: &str) -> Option<&'static str> {
         "General and Interface" => "عام والواجهة", "Appearance" => "المظهر",
         "Documents and View" => "المستندات والعرض", "Comments" => "التعليقات",
         "Fill and Sign" => "التعبئة والتوقيع", "AI Integrations" => "تكاملات الذكاء الاصطناعي",
-        "About" => "حول", "About Raff" => "حول رَفّ", "Welcome to Raff" => "مرحباً بك في رَفّ",
+        "About" => "حول", "Check for updates" => "التحقق من التحديثات", "Open GitHub" => "فتح GitHub", "Open Portfolio" => "فتح البورتفوليو", "About Raff" => "حول رَفّ", "Welcome to Raff" => "مرحباً بك في رَفّ",
         "Get started" => "ابدأ", "Your library folder" => "مجلد مكتبتك",
         "Choose library folder" => "اختر مجلد المكتبة", "Choose your books folder" => "اختر مجلد كتبك",
         "Current folder" => "المجلد الحالي", "Change folder" => "تغيير المجلد",
