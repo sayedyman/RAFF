@@ -58,18 +58,14 @@ fn settled<'a>(h: &'a mut Harness<'static, PdfCraftApp>, label: &'a str) -> egui
 }
 
 #[test]
-fn about_dialog_has_contributors_and_models_tabs() {
+fn about_dialog_has_contributors_and_no_models_tab() {
     let mut h = harness(|app| app.set_option(&egui::Context::default(), "dialog", "about").unwrap());
+    // Raff's About has no Models tab (upstream AI-model credits) and no "Part of" line.
+    assert!(h.query_by_label("Models").is_none());
     settled(&mut h, "Contributors").click();
     // The owner is always in the compiled-in credits (contributors/contributors.json), shown by username.
     settled(&mut h, "@echelon");
-    settled(&mut h, "Table").click();
-    settled(&mut h, "PRs");
-    settled(&mut h, "Display name").click();
-    settled(&mut h, "Brandon Thomas");
-    settled(&mut h, "Models").click();
-    h.run_steps(4);
-    assert!(h.query_all_by_label("Anthropic").count() >= 1);
+    assert!(h.query_by_label("Models").is_none());
 }
 
 #[test]
@@ -130,14 +126,14 @@ fn about_copy_button_puts_the_version_info_on_the_clipboard() {
     let text = keep.copied().expect("Copy wrote to the clipboard");
     let machine = format!("OS: {} {}", std::env::consts::OS, std::env::consts::ARCH);
     let mut from = 0;
-    for part in ["PdfCraft ", NIGHTLY, "c8cf30aa", "built 2026-12-02", machine.as_str(), "GPU, Test Adapter (Metal, IntegratedGpu)"] {
+    for part in ["Raff ", NIGHTLY, "c8cf30aa", "built 2026-12-02", machine.as_str(), "GPU, Test Adapter (Metal, IntegratedGpu)"] {
         let at = text[from..].find(part).unwrap_or_else(|| panic!("{part:?} missing or out of order in {text}"));
         from += at + part.len();
     }
     assert!(text.contains(&format!("\n{machine}\n")), "{text}");
     assert!(text.ends_with("Renderer: GPU, Test Adapter (Metal, IntegratedGpu)"), "{text}");
     assert!(!text.contains("c8cf30aa1"), "only 8 characters of the commit: {text}");
-    assert!(text.starts_with(&format!("PdfCraft {NIGHTLY} ")), "the app's own version, not the release's: {text}");
+    assert!(text.starts_with(&format!("Raff {NIGHTLY} ")), "the app's own version, not the release's: {text}");
 }
 
 /// A nightly's version string, which differs from the release version in `Cargo.toml`.
