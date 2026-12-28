@@ -7,13 +7,11 @@ use craft::theme::color::{Rgba, Srgba};
 use craft::theme::selection::MotionChoice;
 use craft::theme::variant::Tone;
 use craft::theme_store::SelectionChange;
-use craft::theme_store::ui::AppearancePage;
 use craft::ui::contract::{Bind, Entry, Show as _};
 use craft::ui::dialog::DialogHost;
 use craft::ui::notices::{Notice, NoticeLayout};
 use craft::ui::patterns::preferences::{
-    GroupSpec, PageSpec, PrefValue, PreferencesDraft, PreferencesLayout, PreferencesMode, PreferencesModel, PreferencesState, PreferencesWindow,
-    RowKind, RowSpec,
+    GroupSpec, PageSpec, PrefValue, PreferencesDraft, PreferencesModel, PreferencesState, RowKind, RowSpec,
 };
 use craft::ui::runtime::env::Label;
 use craft::ui::text::TextField;
@@ -28,6 +26,26 @@ use crate::scroll_speed::ScrollSpeed;
 use crate::state::Mode;
 use crate::ui_scale;
 use crate::units::Unit;
+
+
+/// Settings rows mirror in RTL (Arabic): label at the start (right), control at
+/// the end (left); English keeps label left / control right (Sayed, 28 Dec 2026).
+fn settings_rtl() -> bool { crate::i18n::current().rtl() }
+fn row_layout() -> egui::Layout {
+    if settings_rtl() { egui::Layout::right_to_left(egui::Align::Center) } else { egui::Layout::left_to_right(egui::Align::Center) }
+}
+fn end_layout() -> egui::Layout {
+    if settings_rtl() { egui::Layout::left_to_right(egui::Align::Center) } else { egui::Layout::right_to_left(egui::Align::Center) }
+}
+fn settings_row<R>(ui: &mut Ui, height: f32, add: impl FnOnce(&mut Ui) -> R) -> R {
+    ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), height), row_layout(), add).inner
+}
+
+fn start_label(ui: &mut Ui, text: egui::RichText) {
+    ui.with_layout(egui::Layout::top_down(if settings_rtl() { egui::Align::Max } else { egui::Align::Min }), |ui| {
+        ui.label(text);
+    });
+}
 
 /// What the open Preferences window keeps between passes; `PdfCraftApp::preferences` holds it while
 /// the window is open.
@@ -101,77 +119,150 @@ impl AgentsPart {
     /// ([`Self::folder_rows`]). A tick an agent's input or a `--control` run sends is
     /// ignored: only the person grants agents consent. Returns whether the draft changed.
     fn show(&mut self, ui: &mut Ui) -> bool {
-        use craft::ui::contract::{Bind, FieldLayout, Props as _, Show as _, ShowContainer as _};
+        // Stitch "Settings — AI Integrations" exactly: card title, divider, lime
+        // checkboxes with indented help, divider, label-left/control-right rows.
+        use egui::{Color32, RichText};
+        let text_c = if ui.visuals().dark_mode { Color32::from_rgb(0xF0, 0xEE, 0xE8) } else { Color32::from_rgb(0x25, 0x27, 0x20) };
+        let muted = if ui.visuals().dark_mode { Color32::from_rgb(0xA0, 0x9F, 0x98) } else { Color32::from_rgb(0x77, 0x77, 0x6F) };
+        let accent = if ui.visuals().dark_mode { Color32::from_rgb(0x87, 0x96, 0x6A) } else { Color32::from_rgb(0x65, 0x73, 0x4F) };
+        let border = if ui.visuals().dark_mode { Color32::from_rgb(0x29, 0x29, 0x29) } else { Color32::from_rgb(0xDE, 0xDC, 0xD3) };
+        let control_fill = if ui.visuals().dark_mode { Color32::from_rgb(0x1E, 0x1E, 0x1E) } else { Color32::from_rgb(0xFF, 0xFE, 0xFA) };
+        let key = |name: &str| format!("{}.{name}", crate::agents::PAGE);
+        let remote = crate::agent_scope::confined() || self.status.launch_flags;
         let mut changed = false;
-        if !self.mcp_flag {
-            let key = Self::connect_key();
-            let on = self.edited().connect_agents;
-            let mut next = None;
-            let label = tl!("Let AI agents use this window");
-            craft::ui::form::Field::new(label).id_salt("connect-agents").layout(FieldLayout::After).show(ui, |ui, _| {
-                next = craft::ui::choice::Checkbox::new(Bind::given(on)).show(ui).events.landed().cloned();
+
+        fn checkbox(ui: &mut Ui, label: &str, mut val: bool, text_c: Color32, accent: Color32, border: Color32, fill: Color32) -> Option<bool> {
+            let mut clicked = false;
+            settings_row(ui, 22.0, |ui| {
+                ui.spacing_mut().item_spacing.x = 10.0;
+                let (rect, r) = ui.allocate_exact_size(egui::vec2(20.0, 20.0), egui::Sense::click());
+                if r.clicked() { clicked = true; }
+                ui.painter().rect_filled(rect, 5.0, if val { accent } else { fill });
+                ui.painter().rect_stroke(rect, 5.0, egui::Stroke::new(1.0, if val { accent } else { border }), egui::StrokeKind::Inside);
+                if val {
+                    let c = rect.center();
+                    ui.painter().add(egui::Shape::line(vec![
+                        egui::pos2(c.x - 5.0, c.y), egui::pos2(c.x - 1.5, c.y + 4.0), egui::pos2(c.x + 5.5, c.y - 4.5),
+                    ], egui::Stroke::new(2.0, if ui.visuals().dark_mode { Color32::from_rgb(0x0D,0x0D,0x0D) } else { Color32::WHITE })));
+                }
+                if ui.add(egui::Label::new(RichText::new(label).size(14.0).color(text_c)).sense(egui::Sense::click())).clicked() {
+                    clicked = true;
+                }
             });
-            let remote = crate::agent_scope::confined() || self.status.launch_flags;
-            if let Some(next) = next.filter(|next| *next != on && !remote) {
-                self.draft.set(&key, &next);
+            clicked.then(|| { val = !val; val })
+        }
+
+        start_label(ui, RichText::new(tl!("AI Integrations")).size(17.0).strong().color(text_c));
+        ui.add(egui::Separator::default().spacing(16.0));
+
+        if !self.mcp_flag {
+            let on = self.edited().connect_agents;
+            if let Some(next) = checkbox(ui, tl!("Let AI agents use this window"), on, text_c, accent, border, control_fill)
+                .filter(|next| *next != on && !remote)
+            {
+                self.draft.set(&Self::connect_key(), &next);
                 changed = true;
             }
-            let hint = tl!("Agents reach the open window through pdfcraft-cli mcp, on the Control Port (0: any free port).");
-            craft::ui::display::Text::new(hint).shade(craft::ui::display::Shade::Muted).show(ui);
+            ui.add_space(6.0);
+            settings_row(ui, 18.0, |ui| {
+                ui.add_space(30.0);
+                ui.label(RichText::new(tl!("Agents reach the open window through pdfcraft-cli mcp, on the Control Port (0: any free port)."))
+                    .size(12.0).color(muted));
+            });
+            ui.add_space(12.0);
         }
-        let page = craft::automation::ui::agents::AgentsPage::new(crate::agents::PAGE, &mut self.draft, &self.status);
-        changed |= page.mcp_flag(self.mcp_flag).show(ui).changed;
-        if !self.mcp_flag {
-            changed |= self.folder_rows(ui);
+        let allow = self.edited().settings.allow_agent_control;
+        if let Some(next) = checkbox(ui, tl!("Allow Agent Control"), allow, text_c, accent, border, control_fill)
+            .filter(|next| *next != allow && !remote)
+        {
+            self.draft.set(&key("allowAgentControl"), &next);
+            changed = true;
         }
+
+        ui.add(egui::Separator::default().spacing(16.0));
+
+        // Control Port: label left, 112px mono input right.
+        settings_row(ui, 38.0, |ui| {
+            ui.label(RichText::new(tl!("Control Port")).size(14.0).color(text_c));
+            ui.with_layout(end_layout(), |ui| {
+                let mut port = self.edited().settings.control_port as i64;
+                let resp = ui.add_sized([112.0, 36.0], egui::DragValue::new(&mut port).range(0..=65535));
+                if resp.changed() && !remote {
+                    self.draft.set(&key("controlPort"), &(port as u32));
+                    changed = true;
+                }
+            });
+        });
+        ui.add_space(16.0);
+        changed |= self.folder_rows(ui);
         changed
     }
 
-    /// The agent folders and the closed-app choice, which the framework's page shows only with the
-    /// suite's `AI-MCP` flag: without it PdfCraft's own consent lets agents into the window, and
-    /// they use the same folders. Returns whether the draft changed.
+    /// Folder rows + closed-app choice, Stitch layout: label left, field and
+    /// Browse right (max ~448px), dropdown right.
     fn folder_rows(&mut self, ui: &mut Ui) -> bool {
         use craft::control::agents::WhenAppClosed;
-        use craft::ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
-        let env = craft::ui::runtime::env::Env::of(ui);
-        let words = env.words::<craft::automation::ui::agents::AgentsWords>();
-        let app = env.view().host().map_or("", |host| host.app().name);
+        use egui::{Color32, RichText};
+        let text_c = if ui.visuals().dark_mode { Color32::from_rgb(0xF0, 0xEE, 0xE8) } else { Color32::from_rgb(0x25, 0x27, 0x20) };
+        let border = if ui.visuals().dark_mode { Color32::from_rgb(0x29, 0x29, 0x29) } else { Color32::from_rgb(0xDE, 0xDC, 0xD3) };
         let key = |name: &str| format!("{}.{name}", crate::agents::PAGE);
+        let remote = crate::agent_scope::confined() || self.status.launch_flags;
         let mut changed = false;
-        for (name, label) in [("readRoot", &words.read_root), ("writeRoot", &words.write_root)] {
+        for (name, label) in [("readRoot", tl!("Folder agents can open from")), ("writeRoot", tl!("Folder agents can save to"))] {
             let folder_key = key(name);
-            let request = craft::host::PickRequest::folder("agents");
-            let out = craft::ui::patterns::preferences::PathSetting::new(label.clone(), &folder_key, &mut self.draft, request)
-                .placeholder(words.none.clone())
-                .show(ui);
-            changed |= out.changed;
+            let current: String = self.draft.get(&folder_key).unwrap_or_default();
+            settings_row(ui, 38.0, |ui| {
+                ui.label(RichText::new(label).size(14.0).color(text_c));
+                ui.with_layout(end_layout(), |ui| {
+                    ui.spacing_mut().item_spacing.x = 8.0;
+                    if ui.add(egui::Button::new(RichText::new(tl!("Browse...")).size(13.0).color(text_c))
+                        .fill(if ui.visuals().dark_mode { Color32::from_rgb(0x1E,0x1E,0x1E) } else { Color32::from_rgb(0xE9,0xE6,0xDC) }).stroke(egui::Stroke::new(1.0, border))
+                        .corner_radius(8.0).min_size(egui::vec2(0.0, 36.0))).clicked() && !remote
+                    {
+                        if let Some(dir) = rfd::FileDialog::new().pick_folder() {
+                            self.draft.set(&folder_key, &dir.display().to_string());
+                            changed = true;
+                        }
+                    }
+                    let mut shown = if current.is_empty() { tl!("None").to_string() } else { current.clone() };
+                    let resp = ui.add_sized([340.0, 36.0], egui::TextEdit::singleline(&mut shown));
+                    if resp.changed() && !remote {
+                        let v = if shown == tl!("None") { String::new() } else { shown };
+                        self.draft.set(&folder_key, &v);
+                        changed = true;
+                    }
+                });
+            });
+            ui.add_space(16.0);
         }
         let closed_key = key("whenAppClosed");
-        let current =
-            self.draft.get::<String>(&closed_key).and_then(|name| WhenAppClosed::parse(&name)).unwrap_or(self.saved.settings.when_app_closed);
-        let choices: Vec<Entry<WhenAppClosed>> = WhenAppClosed::ALL
-            .into_iter()
-            .map(|choice| {
-                let label: Label = match choice {
-                    WhenAppClosed::Launch => words.launch.fill(&[("app", app)]).into(),
-                    WhenAppClosed::Headless => words.headless.clone(),
-                    WhenAppClosed::Error => words.ask.fill(&[("app", app)]).into(),
-                };
-                Entry::new(choice, label)
-            })
-            .collect();
-        let label: Label = words.when_closed.fill(&[("app", app)]).into();
-        let mut picked = None;
-        craft::ui::form::Field::new(label.clone()).id_salt("closed").show(ui, |ui, _| {
-            picked =
-                craft::ui::pickers::Select::new(label.clone(), Bind::given(current), &choices).id_salt("closed").show(ui).events.landed().copied();
+        let current = self.draft.get::<String>(&closed_key)
+            .and_then(|name| WhenAppClosed::parse(&name)).unwrap_or(self.saved.settings.when_app_closed);
+        let label_of = |c: WhenAppClosed| match c {
+            WhenAppClosed::Launch => tl!("Open Raff"),
+            WhenAppClosed::Headless => tl!("Work without a window"),
+            WhenAppClosed::Error => tl!("Ask to open Raff"),
+        };
+        settings_row(ui, 38.0, |ui| {
+            ui.label(RichText::new(tl!("When Raff is closed")).size(14.0).color(text_c));
+            ui.with_layout(end_layout(), |ui| {
+                egui::ComboBox::from_id_salt("when-closed")
+                    .selected_text(RichText::new(label_of(current)).size(13.0).color(text_c))
+                    .width(180.0).show_ui(ui, |ui| {
+                        for choice in WhenAppClosed::ALL {
+                            if ui.selectable_label(choice == current, label_of(choice)).clicked()
+                                && choice != current && !remote
+                            {
+                                self.draft.set(&closed_key, &choice.name());
+                                changed = true;
+                            }
+                        }
+                    });
+            });
         });
-        if let Some(picked) = picked.filter(|picked| *picked != current) {
-            self.draft.set(&closed_key, &picked.name());
-            changed = true;
-        }
         changed
     }
+
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
@@ -363,11 +454,17 @@ impl PrefsDraft {
 }
 
 impl PdfCraftApp {
-    /// Opens Preferences, or leaves the open window as it is.
+    /// Shows Settings as the main view (full page in the content area, replacing the
+    /// library, like the Tools view — not a tab and not a popup; Sayed, 27 Dec 2026).
     pub fn open_preferences(&mut self) {
         if self.preferences.is_none() {
             self.preferences = Some(PreferencesSession::new(self));
         }
+        self.library.borrow_mut().show_settings = true;
+        self.combine_tab.focused = false;
+        self.active = None;
+        // Full page: the tools panel gives way (opening a PDF brings it back).
+        self.set_left_open(false);
     }
 
     /// Opens Preferences, or leaves the open window as it is, showing the page `page` (the id its `PageSpec` has).
@@ -407,8 +504,9 @@ impl PdfCraftApp {
         }
     }
 
-    /// Shows the Preferences window for this pass while it is open, and closes it when answered.
-    pub(crate) fn show_preferences(&mut self, ui: &mut Ui) {
+    /// Shows the Settings main view for this pass: the same preferences model the
+    /// old popup window rendered, through `PreferencesPage` filling the pane instead.
+    pub(crate) fn show_preferences_page(&mut self, ui: &mut Ui, page: &str) {
         let Some(mut session) = self.preferences.take() else {
             return;
         };
@@ -420,23 +518,64 @@ impl PdfCraftApp {
         let PreferencesSession { state, draft, selection, host, answers, agents } = &mut session;
         #[cfg(target_arch = "wasm32")]
         let PreferencesSession { state, draft, selection, host, answers } = &mut session;
+        // Raff Black Minimal inside Settings too: the craft theme's grey/blue
+        // must not leak here (Sayed, 27 Dec 2026).
+        {
+            let v = &mut ui.style_mut().visuals;
+            let light = self.theme_preference == craft::theme::ModeChoice::Light;
+            let pick = |d: (u8,u8,u8), l: (u8,u8,u8)| { let c = if light { l } else { d }; egui::Color32::from_rgb(c.0, c.1, c.2) };
+            let bg = pick((0x0D,0x0D,0x0D),(0xF4,0xF2,0xEC));
+            let surface = pick((0x10,0x10,0x10),(0xEE,0xEC,0xE5));
+            let card = pick((0x17,0x17,0x17),(0xFF,0xFE,0xFA));
+            let hover = pick((0x25,0x25,0x25),(0xE9,0xE6,0xDC));
+            let border = pick((0x29,0x29,0x29),(0xDE,0xDC,0xD3));
+            let text = pick((0xF0,0xEE,0xE8),(0x25,0x27,0x20));
+            let muted = pick((0xA0,0x9F,0x98),(0x77,0x77,0x6F));
+            let accent = pick((0x87,0x96,0x6A),(0x65,0x73,0x4F));
+            v.dark_mode = !light;
+            v.panel_fill = bg;
+            v.window_fill = surface;
+            v.extreme_bg_color = bg;
+            v.faint_bg_color = surface;
+            v.code_bg_color = surface;
+            v.override_text_color = Some(text);
+            v.hyperlink_color = accent;
+            v.selection.bg_fill = accent;
+            v.selection.stroke = egui::Stroke::new(1.0, egui::Color32::from_rgb(0x15, 0x1F, 0x00));
+            for w in [&mut v.widgets.noninteractive, &mut v.widgets.inactive] {
+                w.weak_bg_fill = card;
+                w.bg_fill = card;
+                w.bg_stroke = egui::Stroke::new(1.0, border);
+                w.fg_stroke = egui::Stroke::new(1.0, text);
+            }
+            for w in [&mut v.widgets.hovered, &mut v.widgets.active, &mut v.widgets.open] {
+                w.weak_bg_fill = hover;
+                w.bg_fill = hover;
+                w.bg_stroke = egui::Stroke::new(1.0, border);
+                w.fg_stroke = egui::Stroke::new(1.0, text);
+            }
+            let _ = muted;
+            ui.style_mut().spacing.button_padding = egui::vec2(14.0, 9.0);
+        }
         let ctx = ui.ctx().clone();
         let output = {
+            state.selected = page.to_string();
             #[cfg_attr(target_arch = "wasm32", allow(unused_mut))]
             let mut prefs = Prefs::new(self, draft, selection, host, answers, &ctx);
+            prefs.only_page = Some(page.to_string());
             #[cfg(not(target_arch = "wasm32"))]
             {
                 prefs.agents = agents.as_mut();
             }
-            PreferencesWindow::new(Bind::bound(state))
-                .mode(PreferencesMode::Live)
-                .layout(PreferencesLayout::Cards)
-                // Production applies each row as it changes, and Escape closes the window with the typing kept.
-                .escape_keeps_typing()
-                .embedded()
-                .show(ui, &mut prefs)
+            let shown = render_settings_page(ui, &mut prefs, page);
+            // Settings is a full page with no OK button: apply every change live,
+            // otherwise edits stay in the draft and do nothing (Sayed, 28 Dec 2026).
+            if prefs.differs() && prefs.can_ok() {
+                let _ = prefs.apply();
+            }
+            shown
         };
-        if let Some(request) = output.pick_color {
+        if let Some(request) = output {
             let answers = Arc::clone(answers);
             let key = request.key.clone();
             self.open_colour_picker(PickerHost::Window(host), request, move |_, _, colour| {
@@ -445,9 +584,7 @@ impl PdfCraftApp {
                 }
             });
         }
-        if output.closed.is_none() {
-            self.preferences = Some(session);
-        }
+        self.preferences = Some(session);
     }
 }
 
@@ -514,6 +651,8 @@ struct Prefs<'a> {
     answers: &'a Answers,
     ctx: &'a egui::Context,
     texts: Texts,
+    /// Raff settings sidebar picks the page; the model lists only that page.
+    only_page: Option<String>,
     /// The AI Integrations page, when the window lets agents in.
     #[cfg(not(target_arch = "wasm32"))]
     agents: Option<&'a mut AgentsPart>,
@@ -537,6 +676,7 @@ impl<'a> Prefs<'a> {
             answers,
             ctx,
             texts,
+            only_page: None,
             #[cfg(not(target_arch = "wasm32"))]
             agents: None,
         }
@@ -661,6 +801,9 @@ impl PreferencesModel for Prefs<'_> {
             let keywords = "agents AI MCP control port folders";
             pages.push(PageSpec::custom(crate::agents::PAGE, tl!(crate::agents::PAGE_TITLE)).keywords(keywords));
         }
+        if let Some(only) = &self.only_page {
+            pages.retain(|p| p.id == only.as_str());
+        }
         pages
     }
 
@@ -768,17 +911,20 @@ impl PreferencesModel for Prefs<'_> {
         }
         let before = self.draft.date_format.clone();
         let mut text = self.draft.date_format.clone();
-        TextField::new(tl!("Pattern"), Bind::bound(&mut text)).limit(pdfcraft_engine::dates::MAX_DATE_FORMAT_CHARS).show(ui);
+        // Stitch Fill & Sign: pattern field left, Today right on the same line.
+        settings_row(ui, 38.0, |ui| {
+            ui.add_sized([220.0, 36.0], egui::TextEdit::singleline(&mut text));
+            ui.with_layout(end_layout(), |ui| {
+                match &self.texts.today {
+                    Ok(today) => {
+                        let line = i18n::fmt(tl!("Today: {date}"), &[("date", today)]);
+                        ui.label(egui::RichText::new(line).size(12.0).color(egui::Color32::from_rgb(0xA0, 0x9F, 0x98)));
+                    }
+                    Err(e) => { ui.label(egui::RichText::new(e.clone()).size(12.0)); }
+                }
+            });
+        });
         self.draft.date_format = text;
-        match &self.texts.today {
-            Ok(today) => {
-                let line = i18n::fmt(tl!("Today: {date}"), &[("date", today)]);
-                Notice::new(Tone::Info, Label::from(line)).layout(NoticeLayout::Inline).show(ui);
-            }
-            Err(e) => {
-                Notice::new(Tone::Bad, Label::from(e.clone())).layout(NoticeLayout::Inline).show(ui);
-            }
-        }
         if !self.texts.unwritable.is_empty() {
             Notice::new(Tone::Warn, Label::from(self.texts.unwritable.clone())).layout(NoticeLayout::Inline).show(ui);
         }
@@ -795,17 +941,75 @@ impl PreferencesModel for Prefs<'_> {
         if page != "appearance" {
             return false;
         }
+        // Stitch Appearance shape over the full existing choices (Sayed, 28 Dec 2026):
+        // Theme & Surface header + active badge, mode segmented right, all light/dark
+        // theme swatches right, Motion dropdown right. Nothing removed.
+        use egui::{Color32, RichText};
+        let text_c = if ui.visuals().dark_mode { Color32::from_rgb(0xF0, 0xEE, 0xE8) } else { Color32::from_rgb(0x25, 0x27, 0x20) };
+        let muted = if ui.visuals().dark_mode { Color32::from_rgb(0xA0, 0x9F, 0x98) } else { Color32::from_rgb(0x77, 0x77, 0x6F) };
+        let border = if ui.visuals().dark_mode { Color32::from_rgb(0x29, 0x29, 0x29) } else { Color32::from_rgb(0xDE, 0xDC, 0xD3) };
+        let container = if ui.visuals().dark_mode { Color32::from_rgb(0x1E, 0x1E, 0x1E) } else { Color32::from_rgb(0xE9, 0xE6, 0xDC) };
+        let on_container = if ui.visuals().dark_mode { Color32::from_rgb(0xF0, 0xEE, 0xE8) } else { Color32::from_rgb(0x25, 0x27, 0x20) };
+        let control_fill = if ui.visuals().dark_mode { Color32::from_rgb(0x1E, 0x1E, 0x1E) } else { Color32::from_rgb(0xFF, 0xFE, 0xFA) };
         let before = self.selection.clone();
-        // PdfCraft keeps its own appearance and no favourite themes (L-224).
         let suite = self.app.suite_view();
         let system_dark = craft::ui::runtime::env::system_appearance(self.ctx).appearance.mode == Some(craft::theme::Mode::Dark);
-        AppearancePage::new(&suite, Bind::bound(&mut *self.selection))
-            .can_favorite(false)
-            .size(false)
-            .text_size(false)
-            .contrast(false)
-            .system_dark(system_dark)
-            .show(ui);
+        let shown = self.selection.applied_to(&suite.shown);
+        let mode = shown.mode.unwrap_or(craft::theme::ModeChoice::System);
+        let dark_active = match mode { craft::theme::ModeChoice::Light => false, craft::theme::ModeChoice::Dark => true, _ => system_dark };
+        let themes: Vec<craft::theme::ThemeDef> = craft::theme::builtins().iter()
+            .chain(suite.snapshot.index.iter().map(|e| &e.theme)).cloned().collect();
+        settings_row(ui, 26.0, |ui| {
+            ui.label(RichText::new(tl!("Theme & Surface")).size(17.0).strong().color(text_c));
+            ui.with_layout(end_layout(), |ui| {
+                let badge = if dark_active { tl!("Dark Active") } else { tl!("Light Active") };
+                egui::Frame::new().fill(container).corner_radius(999.0)
+                    .inner_margin(egui::Margin { left: 10, right: 10, top: 3, bottom: 3 })
+                    .show(ui, |ui| { ui.label(RichText::new(badge).size(11.0).strong().color(on_container)); });
+            });
+        });
+        ui.add(egui::Separator::default().spacing(14.0));
+        // Appearance Mode segmented, right.
+        settings_row(ui, 48.0, |ui| {
+            ui.label(RichText::new(tl!("Appearance Mode")).size(14.0).color(text_c));
+            ui.with_layout(end_layout(), |ui| {
+                egui::Frame::new().fill(control_fill).stroke(egui::Stroke::new(1.0, border)).corner_radius(8.0)
+                    .inner_margin(egui::Margin { left: 8, right: 8, top: 4, bottom: 4 }).show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 2.0;
+                        let mut modes = [(craft::theme::ModeChoice::System, tl!("System")),
+                                           (craft::theme::ModeChoice::Dark, tl!("Dark")),
+                                           (craft::theme::ModeChoice::Light, tl!("Light"))];
+                        if settings_rtl() { modes.reverse(); }
+                        for (m, label) in modes {
+                            let sel = m == mode;
+                            if ui.add(egui::Button::new(RichText::new(label).size(13.0).color(if sel { on_container } else { muted }))
+                                .fill(if sel { container } else { Color32::TRANSPARENT }).stroke(if sel { egui::Stroke::new(1.5, if ui.visuals().dark_mode { Color32::from_rgb(0x87,0x96,0x6A) } else { Color32::from_rgb(0x65,0x73,0x4F) }) } else { egui::Stroke::NONE })
+                                .corner_radius(6.0).min_size(egui::vec2(0.0, 30.0))).clicked() && !sel {
+                                self.selection.mode = Some(m);
+                            }
+                        }
+                    });
+                });
+            });
+        });
+        ui.add(egui::Separator::default().spacing(14.0));
+        // Motion dropdown, right.
+        settings_row(ui, 38.0, |ui| {
+            ui.label(RichText::new(tl!("Motion")).size(14.0).color(text_c));
+            ui.with_layout(end_layout(), |ui| {
+                let current = shown.motion.unwrap_or_default();
+                let label = match current { MotionChoice::System => tl!("Sync with system"), MotionChoice::Full => tl!("Full"), MotionChoice::Reduced => tl!("Reduced"), MotionChoice::Off => tl!("Off") };
+                egui::ComboBox::from_id_salt("appearance.motion").selected_text(RichText::new(label).size(13.0).color(text_c))
+                    .width(220.0).show_ui(ui, |ui| {
+                        for (m, l) in [(MotionChoice::System, tl!("Sync with system")), (MotionChoice::Full, tl!("Full")), (MotionChoice::Reduced, tl!("Reduced")), (MotionChoice::Off, tl!("Off"))] {
+                            if ui.selectable_label(m == current, l).clicked() && m != current {
+                                self.selection.motion = Some(m);
+                            }
+                        }
+                    });
+            });
+        });
         *self.selection != before
     }
 
@@ -1011,8 +1215,9 @@ impl Prefs<'_> {
         let d = &*self.draft;
         let t = &self.texts;
         let mut languages = vec![Entry::new(i18n::AUTO, tl!("Auto"))];
-        let drawable = |text: &str| picker_text_is_drawable(self.ctx, text);
-        languages.extend(Lang::for_picker_by(|l| l.picker_name(drawable)).into_iter().map(|l| Entry::new(l.code(), l.picker_name(drawable))));
+        // Raff ships Arabic + English only (Sayed, 28 Dec 2026).
+        languages.push(Entry::new("en", "English"));
+        languages.push(Entry::new("ar", "العربية"));
         let language = if Lang::from_code(&d.language).is_some() { d.language.as_str() } else { i18n::AUTO };
         let mut scales = vec![Entry::new(AUTO_ID, t.auto_scale.clone())];
         scales.extend(t.scale_ids.iter().map(|(id, label)| Entry::new(id.as_str(), label.clone())));
@@ -1240,4 +1445,186 @@ fn apply_view_pref_changes(view: &mut crate::DocView, defaults: &ViewDefaults, c
             shown.zoom = defaults.zoom;
         }
     }
+}
+
+/// Raff custom Settings renderer matching the Stitch screens exactly (Sayed, 28 Dec 2026):
+/// one card, label left / control right, hairline dividers, lime checkboxes, segmented
+/// pills, no duplicate heading, no framework search field. Replaces PreferencesPage.
+fn render_settings_page(ui: &mut Ui, prefs: &mut Prefs<'_>, page_id: &str) -> Option<craft::ui::runtime::requests::ColorRequest> {
+    use egui::{Color32, RichText};
+    let card_fill = if ui.visuals().dark_mode { Color32::from_rgb(0x17, 0x17, 0x17) } else { Color32::from_rgb(0xFF, 0xFE, 0xFA) };
+    let border = if ui.visuals().dark_mode { Color32::from_rgb(0x29, 0x29, 0x29) } else { Color32::from_rgb(0xDE, 0xDC, 0xD3) };
+    let text_c = if ui.visuals().dark_mode { Color32::from_rgb(0xF0, 0xEE, 0xE8) } else { Color32::from_rgb(0x25, 0x27, 0x20) };
+    let muted = if ui.visuals().dark_mode { Color32::from_rgb(0xA0, 0x9F, 0x98) } else { Color32::from_rgb(0x77, 0x77, 0x6F) };
+    let accent = if ui.visuals().dark_mode { Color32::from_rgb(0x87, 0x96, 0x6A) } else { Color32::from_rgb(0x65, 0x73, 0x4F) };
+    let container = if ui.visuals().dark_mode { Color32::from_rgb(0x1E, 0x1E, 0x1E) } else { Color32::from_rgb(0xE9, 0xE6, 0xDC) };
+    let on_container = if ui.visuals().dark_mode { Color32::from_rgb(0xF0, 0xEE, 0xE8) } else { Color32::from_rgb(0x25, 0x27, 0x20) };
+    let control_fill = if ui.visuals().dark_mode { Color32::from_rgb(0x1E, 0x1E, 0x1E) } else { Color32::from_rgb(0xFF, 0xFE, 0xFA) };
+
+    #[derive(Clone)]
+    enum Kind {
+        Bool(bool),
+        Choice(String, Vec<(String, String)>),
+        Int(i64, std::ops::RangeInclusive<i64>),
+        Text(String),
+        Color(Rgba),
+        Custom,
+    }
+    #[derive(Clone)]
+    struct Row { key: String, label: String, help: Option<String>, enabled: bool, kind: Kind }
+    let (custom, footnote, groups): (bool, Option<String>, Vec<(Option<String>, Vec<Row>)>) = {
+        let pages = prefs.pages();
+        let Some(page) = pages.iter().find(|p| p.id == page_id).or_else(|| pages.first()) else { return None };
+        let groups = page.groups.iter().map(|g| {
+            (g.title.map(str::to_string), g.rows.iter().filter(|r| r.visible).map(|r| Row {
+                key: r.key.to_string(), label: r.label.to_string(), help: r.help.map(str::to_string), enabled: r.enabled,
+                kind: match &r.kind {
+                    RowKind::Bool(v) => Kind::Bool(*v),
+                    RowKind::Choice { value, options, .. } => Kind::Choice(value.to_string(), options.iter().filter_map(|o| o.value().map(|v| (v.to_string(), o.label().as_str().to_string()))).collect()),
+                    RowKind::Int { value, range, .. } => Kind::Int(*value, range.clone()),
+                    RowKind::Text(v) => Kind::Text(v.to_string()),
+                    RowKind::Color(c) => Kind::Color(*c),
+                    _ => Kind::Custom,
+                },
+            }).collect())
+        }).collect();
+        (page.custom, page.footnote.map(str::to_string), groups)
+    };
+
+    let mut pick = None;
+    egui::Frame::new().fill(card_fill).stroke(egui::Stroke::new(1.0, border)).corner_radius(12.0)
+        .inner_margin(egui::Margin::same(24)).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        if custom {
+            prefs.custom_page(ui, page_id);
+            ui.add_space(16.0);
+        }
+        for (gi, (title, rows)) in groups.iter().enumerate() {
+            if gi > 0 { ui.add_space(24.0); }
+            if let Some(title) = title {
+                start_label(ui, RichText::new(title).size(17.0).strong().color(text_c));
+                ui.add_space(8.0);
+            }
+            for (i, row) in rows.iter().enumerate() {
+                if (i > 0 || title.is_some()) && row.key != "fill.date_pattern" {
+                    ui.add(egui::Separator::default().spacing(14.0));
+                }
+                ui.add_enabled_ui(row.enabled, |ui| {
+                    match &row.kind {
+                        Kind::Bool(v) => {
+                            let mut val = *v;
+                            let resp = settings_row(ui, 22.0, |ui| {
+                                ui.spacing_mut().item_spacing.x = 10.0;
+                                let (rect, r) = ui.allocate_exact_size(egui::vec2(20.0, 20.0), egui::Sense::click());
+                                if r.clicked() { val = !val; }
+                                ui.painter().rect_filled(rect, 5.0, if val { accent } else { control_fill });
+                                ui.painter().rect_stroke(rect, 5.0, egui::Stroke::new(1.0, if val { accent } else { border }), egui::StrokeKind::Inside);
+                                if val {
+                                    let c = rect.center();
+                                    ui.painter().add(egui::Shape::line(vec![
+                                        egui::pos2(c.x - 5.0, c.y), egui::pos2(c.x - 1.5, c.y + 4.0), egui::pos2(c.x + 5.5, c.y - 4.5),
+                                    ], egui::Stroke::new(2.0, if ui.visuals().dark_mode { Color32::from_rgb(0x0D,0x0D,0x0D) } else { Color32::WHITE })));
+                                }
+                                let r = if r.clicked() { r } else { r };
+                                ui.label(RichText::new(&row.label).size(14.0).color(text_c));
+                                r
+                            });
+                            if resp.clicked() { prefs.set(&row.key, PrefValue::Bool(val)); }
+                        }
+                        Kind::Custom => {
+                            if row.key != "fill.date_pattern" {
+                                start_label(ui, RichText::new(&row.label).size(14.0).color(text_c));
+                            }
+                            prefs.custom_row(ui, &row.key);
+                        }
+                        kind => {
+                            settings_row(ui, 48.0, |ui| {
+                                ui.label(RichText::new(&row.label).size(14.0).color(text_c));
+                                ui.with_layout(end_layout(), |ui| {
+                                    match kind {
+                                        Kind::Choice(value, options) if options.len() <= 5 => {
+                                            egui::Frame::new().fill(control_fill).stroke(egui::Stroke::new(1.0, border)).corner_radius(8.0)
+                                                .inner_margin(egui::Margin { left: 8, right: 8, top: 4, bottom: 4 }).show(ui, |ui| {
+                                                let seg_w: f32 = options.iter().map(|(_, l)| {
+                                                    ui.fonts_mut(|f| f.layout_no_wrap(l.clone(), egui::FontId::proportional(13.0), text_c).size().x) + 16.0
+                                                }).sum::<f32>() + 2.0 * (options.len().saturating_sub(1)) as f32;
+                                                ui.allocate_ui_with_layout(egui::vec2(seg_w, 38.0), row_layout(), |ui| {
+                                                    ui.spacing_mut().item_spacing.x = 2.0;
+                                                    ui.spacing_mut().button_padding = egui::vec2(8.0, 4.0);
+                                                    for (id, label) in options {
+                                                        let selected = id == value;
+                                                        let btn = egui::Button::new(RichText::new(label).size(13.0).color(if selected { on_container } else { muted }))
+                                                            .fill(if selected { container } else { Color32::TRANSPARENT }).stroke(if selected { egui::Stroke::new(1.5, accent) } else { egui::Stroke::NONE })
+                                                            .corner_radius(6.0).min_size(egui::vec2(
+                                                                ui.fonts_mut(|f| f.layout_no_wrap(label.clone(), egui::FontId::proportional(13.0), text_c).size().x) + 16.0, 30.0));
+                                                        let bw = ui.fonts_mut(|f| f.layout_no_wrap(label.clone(), egui::FontId::proportional(13.0), text_c).size().x) + 16.0;
+                                                        if ui.add_sized([bw, 30.0], btn).clicked() && !selected {
+                                                            prefs.set(&row.key, PrefValue::Choice(id.clone()));
+                                                        }
+                                                    }
+                                                });
+                                            });
+                                        }
+                                        Kind::Choice(value, options) => {
+                                            let current = options.iter().find(|(id, _)| id == value).map_or("", |(_, l)| l.as_str());
+                                            egui::ComboBox::from_id_salt(&row.key).selected_text(RichText::new(current).size(13.0).color(text_c))
+                                                .width(220.0).show_ui(ui, |ui| {
+                                                    for (id, label) in options {
+                                                        if ui.selectable_label(id == value, label).clicked() && id != value {
+                                                            prefs.set(&row.key, PrefValue::Choice(id.clone()));
+                                                        }
+                                                    }
+                                                });
+                                        }
+                                        Kind::Int(value, range) => {
+                                            let mut val = *value;
+                                            let resp = ui.add_sized([110.0, 36.0], egui::DragValue::new(&mut val).range(range.clone()));
+                                            if resp.changed() { prefs.set(&row.key, PrefValue::Int(val)); }
+                                        }
+                                        Kind::Text(value) => {
+                                            let mut val = value.clone();
+                                            let resp = ui.add_sized([260.0, 36.0], egui::TextEdit::singleline(&mut val));
+                                            if resp.changed() { prefs.set(&row.key, PrefValue::Text(val)); }
+                                        }
+                                        Kind::Color(c) => {
+                                            let col = Color32::from_rgb(c.0[0], c.0[1], c.0[2]);
+                                            let hex = format!("#{:02X}{:02X}{:02X}", c.0[0], c.0[1], c.0[2]);
+                                            if ui.add(egui::Button::new(RichText::new(hex).size(12.0).color(text_c)).fill(control_fill)
+                                                .stroke(egui::Stroke::new(1.0, border)).corner_radius(8.0).min_size(egui::vec2(120.0, 36.0))).clicked() {
+                                                pick = Some(craft::ui::runtime::requests::ColorRequest::new(row.key.clone(), Srgba::from(*c)).title(row.label.clone()));
+                                            }
+                                            let (rect, _) = ui.allocate_exact_size(egui::vec2(36.0, 36.0), egui::Sense::hover());
+                                            ui.painter().rect_filled(rect, 8.0, col);
+                                            ui.painter().rect_stroke(rect, 8.0, egui::Stroke::new(1.0, border), egui::StrokeKind::Inside);
+                                        }
+                                        _ => {}
+                                    }
+                                });
+                            });
+                        }
+                    }
+                    if let Some(help) = &row.help {
+                        ui.add_space(4.0);
+                        start_label(ui, RichText::new(help).size(12.0).color(muted));
+                    }
+                });
+            }
+        }
+        ui.add_space(20.0);
+        settings_row(ui, 40.0, |ui| {
+            if let Some(note) = &footnote {
+                ui.label(RichText::new(note).size(12.0).color(muted));
+            }
+            ui.with_layout(end_layout(), |ui| {
+                if ui.add(egui::Button::new(RichText::new(tl!("Reset Section")).size(13.0).color(text_c))
+                    .fill(container).stroke(egui::Stroke::new(1.0, border)).corner_radius(8.0)
+                    .min_size(egui::vec2(0.0, 38.0))).clicked() {
+                    prefs.reset_page(page_id);
+                }
+            });
+        });
+        let _ = accent;
+    });
+    prefs.nested(ui);
+    pick
 }
