@@ -1,98 +1,64 @@
 <p align="center">
-  <img src="assets/raff/raff-logo.png" alt="Raff" width="520">
+  <img src="assets/raff/raff-icon-256.png" width="128" height="128" alt="Raff icon">
 </p>
 
-# Raff — رَفّ
+<h1 align="center">Raff — رَفّ</h1>
 
-**Your books, on one shelf.** Raff is a personal ebook library and PDF
-reader/editor for Linux: point it at one folder of books and it shows them as a
-cover grid you can organize with tags, reading status and progress, on top of a
-full PDF workbench.
+<p align="center"><b>Your Books. Your Space.</b></p>
 
-Raff is a fork of [PdfCraft](https://github.com/storytold/pdfcraft) by
-storytold, used under its MIT OR Apache-2.0 licence. The library, branding and
-roadmap are by [Sayed Elghanam](https://sayedportfolio.online).
+<p align="center">
+  A personal ebook library and PDF reader/editor for Linux.<br>
+  One folder of books as a cover grid, with tags, favorites, reading status,
+  and progress that resumes where you left off.
+</p>
 
-> Status: early. Phase 1 is out for testing. EPUB books appear in the library;
-> reading them inside Raff is the next phase.
-
-## Features
-
-### Library (new in Raff)
-
-- **One folder, whole library.** Choose your books folder once; Raff scans it
-  recursively and shows every book as a cover. Books stay where they are,
-  Raff only references them.
-- **Cover grid.** PDF covers are rendered from the first page, with title,
-  author and page count from the book's metadata.
-- **Tags.** Give each book as many tags as you like (UX, UI, novels, ...)
-  and filter the shelf by tag.
-- **Reading status.** Mark books as *Up next*, *Reading* or *Finished* and
-  filter by status.
-- **Progress.** See how far you got in each PDF as a percentage bar, and pick
-  up where you left off.
-- **Search** by title or author.
-
-### PDF workbench (from PdfCraft)
-
-- Read, organize, combine and split PDFs: reorder or delete pages like cards,
-  merge files, extract pages.
-- Edit and annotate: comments, highlights, form filling, signing.
-- Protect: passwords and permissions, redaction of sensitive text.
-- OCR for scanned documents, export, print, compare versions, and more.
-- Everything runs locally. No account, no cloud, no telemetry.
+<p align="center">
+  <img alt="Platform: Linux" src="https://img.shields.io/badge/platform-Linux-65734F?style=flat-square">
+  <img alt="Written in Rust" src="https://img.shields.io/badge/written%20in-Rust-65734F?style=flat-square">
+  <img alt="License: MIT OR Apache-2.0" src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-65734F?style=flat-square">
+  <img alt="No account, no telemetry" src="https://img.shields.io/badge/no%20account-no%20telemetry-65734F?style=flat-square">
+</p>
 
 ## Install
 
-### AppImage (recommended, Linux x86_64)
-
-1. Download `Raff-x86_64.AppImage` from the
-   [latest release](https://github.com/sayedyman/RAFF/releases).
-2. Make it executable:
-
-   ```bash
-   chmod +x Raff-x86_64.AppImage
-   ```
-
-3. Double-click it, or run `./Raff-x86_64.AppImage`. No installation needed;
-   deleting the file removes Raff.
-
-On Fedora, if Raff does not start, install the runtime libraries once:
-
-```bash
-sudo dnf install libxkbcommon-x11 mesa-libGL vulkan-loader
+```sh
+curl -fsSL https://raw.githubusercontent.com/sayedyman/RAFF/main/install.sh | sh
 ```
 
-### Build from source
+This installs the latest AppImage to `~/Applications`, adds a `raff` command,
+and puts Raff in your app grid. Re-running it updates in place.
+You can also download the AppImage directly from
+[Releases](https://github.com/sayedyman/RAFF/releases).
 
-You need Rust 1.95 or newer (via [rustup](https://rustup.rs)) and several GB
-of free disk for the first build.
+## What Raff does
 
-```bash
-git clone https://github.com/sayedyman/RAFF.git
-cd RAFF
-cargo build -p pdfcraft --release
-./target/release/raff
-```
+- **Library home** — point Raff at one folder of books; it reads them in place
+  (nothing is copied or moved) and shows them as a cover grid.
+- **Continue Reading** — the last book you opened, front and center, with
+  Recently Read and All Books below it.
+- **Tags, favorites, status** — organize with multiple tags per book, a
+  one-click favorite, and Reading / Finished / Up next status.
+- **Progress that resumes** — every book remembers its page.
+- **Full PDF tools** — annotate, highlight, fill and sign, organize pages,
+  merge and split, OCR, protect, redact, compress, and more.
+- **Highlights & notes export** — export a book's highlights and notes as a
+  Markdown file for Obsidian or any editor.
+- **Arabic and English** — full interface in both, with right-to-left layout
+  in Arabic.
+- **Light and dark** — warm paper light mode and a true-black dark mode with
+  an olive accent.
+- **Private by design** — works offline, no account, no telemetry. Raff only
+  checks GitHub once a day for a newer release (you can turn that off).
 
-## Roadmap
+## About
 
-- [x] **Phase 1 — Library.** Raff identity, books folder, cover grid, tags,
-  reading status, progress, search and filters.
-- [ ] **Phase 2 — EPUB reader.** Open EPUB books inside Raff: chapters,
-  text and images, remembered reading position.
-- [ ] **Phase 3 — Conversion.** Convert EPUB to PDF (and more formats later).
-- [ ] **Later.** Highlights and notes in the EPUB reader, page-to-image and
-  text extraction, GNOME-native interface, more install formats.
+Raff is made by [Sayed Elghanam](https://sayedportfolio.online).
+It is a fork of [PdfCraft](https://github.com/storytold/pdfcraft), an
+open-source PDF reader and editor written in Rust; the original contributors
+are credited in [docs/contributors.md](docs/contributors.md), and the fork
+relationship is documented in [FORK.md](FORK.md).
 
-## Licence and attribution
+## License
 
-Raff is a fork of [PdfCraft](https://github.com/storytold/pdfcraft), copyright
-its respective authors, used under the MIT OR Apache-2.0 licence. The original
-licence notices (`LICENSE-MIT`, `LICENSE-APACHE`, `NOTICE`, `ATTRIBUTION.md`)
-are kept unchanged in this repository.
-
-Raff's additions (library, identity, roadmap) are by Sayed Elghanam. The Raff
-name, shelf symbol and logo are his; please do not use them for your own fork.
-You are welcome to use and modify the code under the licence terms, with
-attribution to the original project and to Raff.
+MIT OR Apache-2.0, same as PdfCraft. See [LICENSE-MIT](LICENSE-MIT) and
+[LICENSE-APACHE](LICENSE-APACHE).
