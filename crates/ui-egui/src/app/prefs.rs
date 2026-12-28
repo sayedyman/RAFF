@@ -91,6 +91,8 @@ impl PdfCraftApp {
         let mut view = self.suite.view();
         view.shown.mode = Some(self.theme_preference);
         view.shown.motion = Some(self.animation_effects);
+        view.shown.theme_dark = self.theme_dark.clone();
+        view.shown.theme_light = self.theme_light.clone();
         view
     }
 
@@ -101,6 +103,12 @@ impl PdfCraftApp {
         }
         if let Some(motion) = change.motion {
             self.set_motion(motion);
+        }
+        if change.theme_dark.is_some() {
+            self.theme_dark = change.theme_dark;
+        }
+        if change.theme_light.is_some() {
+            self.theme_light = change.theme_light;
         }
     }
 
