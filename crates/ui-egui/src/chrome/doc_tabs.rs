@@ -104,9 +104,27 @@ pub(crate) fn strip(app: &mut PdfCraftApp, ui: &mut egui::Ui, place: Place) {
     let Ok(output) = shown else { return };
     // Stitch PDF Reader tab: rounded pill with outline, centred in the bar
     // (Sayed, 28 Dec 2026).
+    let dark = match app.theme_preference {
+        craft::theme::ModeChoice::Light => false,
+        craft::theme::ModeChoice::Dark => true,
+        _ => craft::ui::runtime::env::system_appearance(ui.ctx()).appearance.mode != Some(craft::theme::Mode::Light),
+    };
+    let (bar_bg, border) = if dark {
+        (egui::Color32::from_rgb(0x0D, 0x0D, 0x0D), egui::Color32::from_rgb(0x29, 0x29, 0x29))
+    } else {
+        (egui::Color32::from_rgb(0xF4, 0xF2, 0xEC), egui::Color32::from_rgb(0xDE, 0xDC, 0xD3))
+    };
     for (_, rect) in &output.tab_rects {
-        let pill = egui::Rect::from_center_size(rect.center(), egui::vec2(rect.width(), 36.0_f32.min(rect.height())));
-        ui.painter().rect_stroke(pill, 8.0, egui::Stroke::new(1.0, egui::Color32::from_rgb(0x36, 0x3B, 0x2E)), egui::StrokeKind::Inside);
+        // Stitch: h-11 bar, tab px-16 py-4 rounded border, centred. Cover the
+        // framework tab's sharp outer frame and white bottom line outside the
+        // pill with the bar background, then stroke the pill.
+        let pill = egui::Rect::from_center_size(rect.center(), egui::vec2(rect.width(), 32.0_f32.min(rect.height())));
+        let painter = ui.painter();
+        painter.rect_filled(egui::Rect::from_x_y_ranges(rect.x_range(), rect.top()..=pill.top()), 0.0, bar_bg);
+        painter.rect_filled(egui::Rect::from_x_y_ranges(rect.x_range(), pill.bottom()..=rect.bottom()), 0.0, bar_bg);
+        painter.rect_filled(egui::Rect::from_x_y_ranges(rect.left()..=pill.left(), pill.y_range()), 0.0, bar_bg);
+        painter.rect_filled(egui::Rect::from_x_y_ranges(pill.right()..=rect.right(), pill.y_range()), 0.0, bar_bg);
+        painter.rect_stroke(pill, 6.0, egui::Stroke::new(1.0, border), egui::StrokeKind::Inside);
     }
     let group_rects = paint_group_overlays(app, ui, &output.tab_rects);
     let response = output.response.response.clone();
@@ -231,7 +249,10 @@ fn show_strip_row<'a>(
             // In Arabic the strip rect starts ~80px right of Home (hidden label
             // width); Open sits tight after Home like English (Sayed, 28 Dec 2026).
             let left = if crate::i18n::current().rtl() && item_count == 0 { 53.0 } else { left };
-            (egui::Rect::from_min_max(egui::pos2(left, slot.top()), egui::pos2(left + held.max(84.0), slot.bottom())), false)
+            {
+                let cy = strip.tab_rects.last().map_or(slot.center().y, |(_, tab)| tab.center().y);
+                (egui::Rect::from_min_max(egui::pos2(left, cy - 16.0), egui::pos2(left + held.max(84.0), cy + 16.0)), false)
+            }
         } else {
             // Overflow pins Open to the visible end of the row while the tabs scroll.
             (egui::Rect::from_min_max(egui::pos2(end - slot.width(), slot.top()), egui::pos2(end, slot.bottom())), true)
