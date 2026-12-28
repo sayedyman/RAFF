@@ -317,6 +317,29 @@ fn rejoin_split_paths(args: Vec<String>, exists: impl Fn(&str) -> bool) -> Vec<S
     out
 }
 
+
+/// GNOME/Wayland takes the dock icon from the .desktop file matching the app id, not the
+/// window icon, and a manually downloaded / self-updated AppImage never installs one.
+/// Write the desktop entry + embedded logo into the user's XDG dirs on launch.
+#[cfg(target_os = "linux")]
+fn install_desktop_integration() {
+    let Some(home) = std::env::var_os("HOME") else { return };
+    let data = std::env::var_os("XDG_DATA_HOME").map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(&home).join(".local/share"));
+    let icon_dir = data.join("icons/hicolor/256x256/apps");
+    let apps_dir = data.join("applications");
+    if std::fs::create_dir_all(&icon_dir).is_err() || std::fs::create_dir_all(&apps_dir).is_err() { return; }
+    let _ = std::fs::write(icon_dir.join(format!("{}.png", app_id())), app_icon_png());
+    let _ = std::fs::write(icon_dir.join("raff.png"), app_icon_png());
+    let exec = std::env::var("APPIMAGE").ok()
+        .or_else(|| std::env::current_exe().ok().map(|p| p.display().to_string()))
+        .unwrap_or_else(|| "raff".to_string());
+    let desktop = format!("[Desktop Entry]\nType=Application\nName={}\nComment=Your Books. Your Space. — personal library and PDF reader\nExec=\"{}\" %F\nIcon={}\nTerminal=false\nCategories=Office;Viewer;\nMimeType=application/pdf;application/epub+zip;\nStartupWMClass={}\n", app_title(), exec, app_id(), app_id());
+    let _ = std::fs::write(apps_dir.join(format!("{}.desktop", app_id())), desktop);
+}
+#[cfg(not(target_os = "linux"))]
+fn install_desktop_integration() {}
+
 fn main() -> eframe::Result {
     // Before anything uses aws-lc: an `OPENSSL_ia32cap` naming a CPU feature this processor lacks
     // would stop it, so PdfCraft runs again without it (#2916, `crypto_env`).
@@ -356,6 +379,15 @@ fn main() -> eframe::Result {
             let _ = std::io::Write::write_fmt(&mut std::io::stderr(), format_args!("pdfcraft: {report}\n"));
         }
     }));
+    if raw_args.iter().any(|a| a == "--update") {
+        // Distinct update command (like `dnf upgrade`): re-run the installer, which
+        // downloads the latest release and replaces the AppImage in place.
+        let status = std::process::Command::new("sh")
+            .arg("-c")
+            .arg("curl -fsSL https://raw.githubusercontent.com/sayedyman/RAFF/main/install.sh | sh")
+            .status();
+        std::process::exit(match status { Ok(s) => s.code().unwrap_or(1), Err(_) => 1 });
+    }
     let mut startup = startup::Arguments::parse_for_profile(raw_args.into_iter().map(text_arg), is_nightly());
     if startup.version {
         return print_and_exit(&format!("raff {}", pdfcraft_engine::build_info::version()));
@@ -386,6 +418,7 @@ fn main() -> eframe::Result {
             Err(message) => usage_error(&message),
         }
     };
+    install_desktop_integration();
     migrate_legacy_folders();
     // The log file stays in the data folder; opened after the arguments (so `--version` leaves
     // no file behind) and after the PrintCraft migration (which a fresh folder would block).
