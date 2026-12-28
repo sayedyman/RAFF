@@ -9,6 +9,15 @@ use crate::PdfCraftApp;
 const RELEASES_API: &str = "https://api.github.com/repos/sayedyman/RAFF/releases/latest";
 const DAY_SECS: i64 = 24 * 60 * 60;
 
+#[derive(Clone)]
+pub enum UpdatePopup {
+    Checking,
+    Found { version: String, url: String, notes: String, asset: String },
+    Downloading,
+    Failed,
+    UpToDate,
+}
+
 impl PdfCraftApp {
     /// The desktop app asks for a newer release once it has started.
     pub fn set_startup_update_check(&mut self, on: bool) {
@@ -17,6 +26,8 @@ impl PdfCraftApp {
 
     /// Help ▸ Check for updates: check now, ignoring the daily gate.
     pub fn check_for_updates(&mut self) {
+        self.update_manual = true;
+        self.update_popup = Some(UpdatePopup::Checking);
         self.start_update_check(true);
     }
 
@@ -28,14 +39,123 @@ impl PdfCraftApp {
             match rx.try_recv() {
                 Ok(found) => {
                     self.update_rx = None;
-                    if let Some((version, url)) = found {
-                        self.notify(format!("Raff {version} is available"));
-                        self.update_banner = Some((version, url));
+                    match found {
+                        Some((version, url, notes, asset)) => {
+                            self.notify(format!("Raff {version} is available"));
+                            self.update_popup = Some(UpdatePopup::Found { version, url, notes, asset });
+                        }
+                        None if self.update_manual => {
+                            self.update_popup = Some(UpdatePopup::UpToDate);
+                        }
+                        None => {}
                     }
+                    self.update_manual = false;
                 }
                 Err(std::sync::mpsc::TryRecvError::Disconnected) => self.update_rx = None,
                 Err(std::sync::mpsc::TryRecvError::Empty) => ctx.request_repaint_after(std::time::Duration::from_millis(500)),
             }
+        }
+        if let Some(rx) = &self.update_install_rx {
+            match rx.try_recv() {
+                Ok(true) => {
+                    if let Ok(exe) = std::env::var("APPIMAGE") {
+                        let _ = std::process::Command::new(&exe).spawn();
+                    }
+                    std::process::exit(0);
+                }
+                Ok(false) => {
+                    self.update_install_rx = None;
+                    self.update_popup = Some(UpdatePopup::Failed);
+                }
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                    self.update_install_rx = None;
+                    self.update_popup = Some(UpdatePopup::Failed);
+                }
+                Err(std::sync::mpsc::TryRecvError::Empty) => ctx.request_repaint_after(std::time::Duration::from_millis(500)),
+            }
+        }
+        self.show_update_popup(ctx);
+    }
+
+    fn show_update_popup(&mut self, ctx: &egui::Context) {
+        let Some(popup) = self.update_popup.clone() else { return };
+        let screen = ctx.content_rect();
+        egui::Area::new(egui::Id::new("raff-update-dim")).order(egui::Order::Middle).fixed_pos(screen.min).show(ctx, |ui| {
+            ui.painter().rect_filled(screen, 0.0, egui::Color32::from_black_alpha(160));
+            ui.allocate_rect(screen, egui::Sense::click());
+        });
+        let mut close = false;
+        let mut download: Option<String> = None;
+        egui::Window::new("raff-update-popup")
+            .title_bar(false).collapsible(false).resizable(false).movable(false).order(egui::Order::Foreground)
+            .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+            .frame(egui::Frame::new().corner_radius(16.0).inner_margin(egui::Margin::same(26)))
+            .show(ctx, |ui| {
+                ui.set_width(480.0);
+                match &popup {
+                    UpdatePopup::Checking => {
+                        ui.horizontal(|ui| {
+                            ui.spinner();
+                            ui.label(egui::RichText::new(crate::i18n::t("Checking for updates\u{2026}")).size(17.0).strong());
+                        });
+                    }
+                    UpdatePopup::UpToDate => {
+                        ui.label(egui::RichText::new(crate::i18n::t("Raff is up to date")).size(20.0).strong());
+                        ui.add_space(8.0);
+                        ui.label(crate::i18n::t("You already have the latest version."));
+                        ui.add_space(18.0);
+                        if ui.add(egui::Button::new(egui::RichText::new(crate::i18n::t("OK")).size(15.0).strong()).corner_radius(10.0).min_size(egui::vec2(140.0, 46.0))).clicked() {
+                            close = true;
+                        }
+                    }
+                    UpdatePopup::Downloading => {
+                        ui.horizontal(|ui| {
+                            ui.spinner();
+                            ui.label(egui::RichText::new(crate::i18n::t("Downloading and installing update\u{2026}")).size(17.0).strong());
+                        });
+                        ui.add_space(8.0);
+                        ui.label(crate::i18n::t("Raff will restart when it is done."));
+                    }
+                    UpdatePopup::Failed => {
+                        ui.label(egui::RichText::new(crate::i18n::t("Update failed")).size(20.0).strong());
+                        ui.add_space(8.0);
+                        ui.label(crate::i18n::t("The update could not be downloaded or installed. Try again later."));
+                        ui.add_space(18.0);
+                        if ui.add(egui::Button::new(egui::RichText::new(crate::i18n::t("OK")).size(15.0).strong()).corner_radius(10.0).min_size(egui::vec2(140.0, 46.0))).clicked() {
+                            close = true;
+                        }
+                    }
+                    UpdatePopup::Found { version, url: _, notes, asset } => {
+                        ui.label(egui::RichText::new(format!("{} {version}", crate::i18n::t("Update available: Raff"))).size(20.0).strong());
+                        ui.add_space(10.0);
+                        ui.label(egui::RichText::new(crate::i18n::t("What's new")).size(15.0).strong());
+                        ui.add_space(6.0);
+                        egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
+                            ui.label(if notes.trim().is_empty() { crate::i18n::t("See the release page for details.").to_string() } else { notes.clone() });
+                        });
+                        ui.add_space(18.0);
+                        ui.horizontal(|ui| {
+                            if ui.add(egui::Button::new(egui::RichText::new(crate::i18n::t("Download")).size(15.0).strong()).corner_radius(10.0).min_size(egui::vec2(170.0, 48.0))).clicked() {
+                                download = Some(asset.clone());
+                            }
+                            if ui.add(egui::Button::new(egui::RichText::new(crate::i18n::t("Cancel")).size(15.0)).corner_radius(10.0).min_size(egui::vec2(140.0, 48.0))).clicked() {
+                                close = true;
+                            }
+                        });
+                    }
+                }
+            });
+        if let Some(asset) = download {
+            self.update_popup = Some(UpdatePopup::Downloading);
+            let (tx, rx) = std::sync::mpsc::channel();
+            self.update_install_rx = Some(rx);
+            std::thread::spawn(move || {
+                let _ = tx.send(install_update(&asset));
+            });
+            close = false;
+        }
+        if close {
+            self.update_popup = None;
         }
     }
 
@@ -88,7 +208,7 @@ fn due(force: bool) -> bool {
 
 /// `Some((version, release_url))` when GitHub's latest release is newer; `None`
 /// otherwise, including offline. Never reports an error to the user.
-fn check_latest(current: &str, force: bool) -> Option<(String, String)> {
+fn check_latest(current: &str, force: bool) -> Option<(String, String, String, String)> {
     if !due(force) {
         return None;
     }
@@ -106,7 +226,12 @@ fn check_latest(current: &str, force: bool) -> Option<(String, String)> {
         .and_then(|u| u.as_str())
         .unwrap_or("https://github.com/sayedyman/RAFF/releases")
         .to_string();
-    newer(&tag, current).then_some((tag, url))
+    let notes = json.get("body").and_then(|b| b.as_str()).unwrap_or("").to_string();
+    let asset = json.get("assets").and_then(|a| a.as_array()).and_then(|a| {
+        a.iter().find(|x| x.get("name").and_then(|n| n.as_str()) == Some("Raff-x86_64.AppImage"))
+            .and_then(|x| x.get("browser_download_url")).and_then(|u| u.as_str()).map(str::to_string)
+    }).unwrap_or_default();
+    newer(&tag, current).then_some((tag, url, notes, asset))
 }
 
 /// Numeric dotted-version comparison ("0.24.0" > "0.23.1"); unparsable parts count as 0.
@@ -139,4 +264,30 @@ mod tests {
         assert!(!newer("0.23.1", "0.23.1"));
         assert!(!newer("0.23.0", "0.23.1"));
     }
+}
+
+/// Download the release AppImage and replace the running one (APPIMAGE env).
+/// Returns true on success; the caller relaunches and exits.
+fn install_update(asset_url: &str) -> bool {
+    if asset_url.is_empty() {
+        return false;
+    }
+    let Ok(current) = std::env::var("APPIMAGE") else { return false };
+    let tmp = format!("{current}.new");
+    let ok = std::process::Command::new("curl")
+        .args(["-fsSL", "--max-time", "600", "-o", &tmp, asset_url])
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false);
+    if !ok {
+        let _ = std::fs::remove_file(&tmp);
+        return false;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o755));
+    }
+    // Rename over the running AppImage (safe: the running image is mounted).
+    std::fs::rename(&tmp, &current).is_ok()
 }
