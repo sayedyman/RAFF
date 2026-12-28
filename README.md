@@ -13,9 +13,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/sayedyman/RAFF/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/sayedyman/RAFF?style=flat-square&label=release&color=65734F"></a>
+  <a href="https://github.com/sayedyman/RAFF/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/sayedyman/RAFF?style=flat-square&label=release&color=blue"></a>
   <a href="https://github.com/sayedyman/RAFF/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/sayedyman/RAFF/ci.yml?style=flat-square&label=CI"></a>
-  <a href="LICENSE-MIT"><img alt="License: MIT OR Apache-2.0" src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue?style=flat-square"></a>
+  <a href="LICENSE-MIT"><img alt="License: MIT OR Apache-2.0" src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-green?style=flat-square"></a>
   <a href="https://sayedportfolio.online"><img alt="Website online" src="https://img.shields.io/website?url=https%3A%2F%2Fsayedportfolio.online&style=flat-square&label=website"></a>
   <img alt="Platform: Linux (Fedora)" src="https://img.shields.io/badge/platform-Linux%20%7C%20Fedora-51A2DA?style=flat-square&logo=fedora&logoColor=white">
   <img alt="Written in Rust" src="https://img.shields.io/badge/Rust-DEA584?style=flat-square&logo=rust&logoColor=black">
