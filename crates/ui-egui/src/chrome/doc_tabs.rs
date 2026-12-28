@@ -102,6 +102,12 @@ pub(crate) fn strip(app: &mut PdfCraftApp, ui: &mut egui::Ui, place: Place) {
 
     let shown = show_strip_row(ui, place, entries.len(), make_strip, show_strip);
     let Ok(output) = shown else { return };
+    // Stitch PDF Reader tab: rounded pill with outline, centred in the bar
+    // (Sayed, 28 Dec 2026).
+    for (_, rect) in &output.tab_rects {
+        let pill = egui::Rect::from_center_size(rect.center(), egui::vec2(rect.width(), 36.0_f32.min(rect.height())));
+        ui.painter().rect_stroke(pill, 8.0, egui::Stroke::new(1.0, egui::Color32::from_rgb(0x36, 0x3B, 0x2E)), egui::StrokeKind::Inside);
+    }
     let group_rects = paint_group_overlays(app, ui, &output.tab_rects);
     let response = output.response.response.clone();
     handle_strip_output(app, ui, place, &entries, output);
