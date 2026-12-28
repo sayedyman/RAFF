@@ -1,60 +1,127 @@
-//! Help ▸ About: the framework's hosted About dialog over the app's info and the baked credits.
+//! Help ▸ About: Raff's own dialog — name, description, version and the baked contributor
+//! credits. The framework's hosted About always adds a Models tab (upstream PdfCraft's
+//! AI-model credits) and a "Part of" suite line, neither of which is Raff content, so the
+//! dialog is Raff's: About and Contributors, nothing else.
 
-use craft::behavior::IconId;
-use craft::ui::patterns::form_dialogs::{AboutImage, AboutInfo, AboutLink, AboutTab, HostedAbout};
+use craft::ui::contract::ShowContainer as _;
+use craft::ui::dialog::{Dialog, DialogId, DialogResult, DialogStack, StackDialog, dialog_id};
+use craft::ui::patterns::form_dialogs::AboutTab;
+use craft::ui::sections::{DialogRole, FooterButton};
 
 use crate::PdfCraftApp;
 
-/// The Raff shelf mark.
-const MARK: &[u8] = include_bytes!("../../../../assets/raff/raff-mark.svg");
-/// The Raff mark for a light theme.
-const LOGO: &[u8] = include_bytes!("../../../../assets/raff/raff-mark.svg");
-/// The Raff mark for a dark theme.
-const LOGO_WHITE: &[u8] = include_bytes!("../../../../assets/raff/raff-mark.svg");
+/// Which tab the About dialog shows.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Tab {
+    About,
+    Contributors,
+}
 
-/// The address of the About window's Copy button. The framework's link row reports an activated link's
-/// address and the app acts on it; this one is no web address, so it is never opened.
-const COPY_LINK: &str = "pdfcraft:copy-version-info";
+/// The About dialog on the dialog host. It cannot see the app: pressing Copy version info
+/// is left in `copy_requested` for [`PdfCraftApp::about_pass`], which owns the clipboard.
+pub(crate) struct RaffAbout {
+    id: DialogId,
+    tab: Tab,
+    /// The version the running app gives for itself, so the tab shows the version that
+    /// Copy version info copies.
+    version: String,
+    /// Contributor names as credited (display name where consented, else `@login`).
+    contributors: Vec<String>,
+    copy_requested: bool,
+}
 
-/// What the About tab shows: PdfCraft's name, blurb and version, the ArtCraft brand, and the community links
-/// with the Copy version info action after them. `version` is the one the running app gives for itself, so
-/// the tab shows the version that Copy version info copies.
-fn info(version: Option<&str>) -> AboutInfo {
-    let info = AboutInfo::new(
-        "Raff",
-        tl!("A personal library and PDF reader by Sayed Elghanam. MIT OR Apache-2.0."),
-        pdfcraft_engine::build_info::version_reported(version),
-    )
-    .mark(AboutImage::svg("Raff", MARK))
-    .part_of(AboutImage::svg("Raff", LOGO).dark(LOGO_WHITE))
-    .built_with("Rendering: hayro (bootstrap) · UI: egui · Icons: Lucide (ISC) · Fonts: Inter, JetBrains Mono, Dancing Script (OFL)");
-    let copy = AboutLink::new(tl!("Copy version info").to_string(), COPY_LINK).icon(IconId::new("copy"));
-    info.links(
-        pdfcraft_engine::links::LINKS
+impl RaffAbout {
+    fn new(tab: AboutTab, version: Option<&str>) -> Self {
+        let credits = crate::credits_data::credits();
+        let contributors = credits
+            .contributors
             .iter()
-            .map(|l| {
-                let label = tl!(l.label);
-                AboutLink::new(label.to_string(), l.url).icon(IconId::new(l.icon))
+            .map(|c| match &c.display_name {
+                Some(name) => name.to_string(),
+                None => format!("@{}", c.login),
             })
-            .chain(std::iter::once(copy)),
-    )
+            .collect();
+        RaffAbout {
+            id: dialog_id("about"),
+            // Models/Licenses requests land on About: those tabs are not Raff's.
+            tab: if tab == AboutTab::Contributors { Tab::Contributors } else { Tab::About },
+            version: pdfcraft_engine::build_info::version_reported(version),
+            contributors,
+            copy_requested: false,
+        }
+    }
+}
+
+impl StackDialog for RaffAbout {
+    type Result = ();
+
+    fn id(&self) -> DialogId {
+        self.id
+    }
+
+    fn key(&self) -> Option<&str> {
+        Some("about")
+    }
+
+    fn show(&mut self, ui: &mut egui::Ui, _stack: &DialogStack) -> Option<DialogResult<()>> {
+        let Self { tab, version, contributors, copy_requested, .. } = self;
+        let shown = Dialog::new(tl!("About Raff"))
+            .buttons([FooterButton::new(tl!("OK"), DialogRole::Accept)])
+            .show(ui, |ui, _| {
+                ui.horizontal(|ui| {
+                    ui.selectable_value(tab, Tab::About, tl!("About"));
+                    ui.selectable_value(tab, Tab::Contributors, tl!("Contributors"));
+                });
+                ui.separator();
+                match tab {
+                    Tab::About => {
+                        ui.label(egui::RichText::new("Raff").size(24.0).strong());
+                        ui.label("Raff is a personal ebook library and PDF reader/editor for Linux: one folder of books as a cover grid, with tags, favorites, reading status and progress that resumes where you left off.
+
+Added in Raff: the library home (Continue Reading, Recently Added, Favorites), book tags and status, highlights and notes with Markdown export, and the Raff design system.
+
+By Sayed Elghanam.
+Raff is a fork of PdfCraft; the original PdfCraft contributors are credited in the Contributors tab.");
+                        ui.hyperlink_to("github.com/sayedyman/RAFF", "https://github.com/sayedyman/RAFF");
+                        ui.hyperlink_to("sayedportfolio.online", "https://sayedportfolio.online");
+                        ui.label(version.clone());
+                        ui.add_space(8.0);
+                        if ui.button(tl!("Copy version info")).clicked() {
+                            *copy_requested = true;
+                        }
+                        ui.add_space(8.0);
+                        ui.label(
+                            egui::RichText::new(
+                                "Rendering: hayro (bootstrap) · UI: egui · Icons: Lucide (ISC) · Fonts: Inter, JetBrains Mono, Dancing Script (OFL)",
+                            )
+                            .small()
+                            .weak(),
+                        );
+                    }
+                    Tab::Contributors => {
+                        egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
+                            for name in contributors.iter() {
+                                ui.label(name);
+                            }
+                        });
+                    }
+                }
+            });
+        shown.output.result(|| ())
+    }
 }
 
 impl PdfCraftApp {
     /// Opens the About window on `tab` (Help ▸ About, `help.about`).
     pub(crate) fn open_about(&mut self, tab: AboutTab) {
-        crate::dialogs::host::open(self, HostedAbout::new(info(self.build_version.as_deref()), crate::credits_data::credits()).tab(tab));
+        crate::dialogs::host::open(self, RaffAbout::new(tab, self.build_version.as_deref()));
     }
 
-    /// Opens the link the user activated in the About window, the way the `help.*` link commands do.
+    /// Copies the version info when the About window's Copy button was pressed.
     pub(crate) fn about_pass(&mut self, _ctx: &egui::Context) {
-        let Some(url) = self.dialogs.get_mut::<HostedAbout>().and_then(HostedAbout::take_link) else {
-            return;
-        };
-        if url == COPY_LINK {
+        let requested = self.dialogs.get_mut::<RaffAbout>().is_some_and(|d| std::mem::take(&mut d.copy_requested));
+        if requested {
             self.copy_about_text();
-        } else {
-            self.open_url(&url);
         }
     }
 
@@ -82,16 +149,6 @@ mod tests {
     use craft::platform::clipboard::{Clipboard, EventClipboard};
 
     use super::PdfCraftApp;
-
-    #[test]
-    fn about_community_links_keep_their_icons_and_destinations() {
-        let info = super::info(None);
-        assert_eq!(info.links.len(), pdfcraft_engine::links::LINKS.len() + 1);
-        for (shown, expected) in info.links.iter().zip(pdfcraft_engine::links::LINKS) {
-            assert_eq!(shown.url, expected.url);
-            assert_eq!(shown.icon, Some(craft::behavior::IconId::new(expected.icon)));
-        }
-    }
 
     #[test]
     fn about_copy_keeps_the_report_when_an_older_document_copy_finishes() {
