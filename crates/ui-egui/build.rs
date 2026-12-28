@@ -171,20 +171,10 @@ fn generate(json: &Value, people: &toml::Table) -> String {
         );
     }
     let _ = writeln!(o, "    ];");
-    let _ = writeln!(o, "    let models: Vec<ModelCredit> = vec![");
-    for m in rows(json, "models") {
-        let _ = writeln!(
-            o,
-            "        ModelCredit::new({}, {}, {}).work({}, {}, {}),",
-            s(&m, "company"),
-            s(&m, "model"),
-            s(&m, "version"),
-            n(&m, "commits"),
-            n(&m, "lines_added"),
-            n(&m, "lines_deleted"),
-        );
-    }
-    let _ = writeln!(o, "    ];");
+    // Raff shows no Models tab: the model credits in contributors.json are upstream
+    // PdfCraft's AI-model attribution, not Raff content, so none are baked in. The empty
+    // table keeps the Credits shape the hosted About dialog takes.
+    let _ = writeln!(o, "    let models: Vec<ModelCredit> = Vec::new();");
     let _ = writeln!(o, "    Credits::new(contributors, models, {})", n(json, "commits"));
     let _ = writeln!(o, "}}");
     o
