@@ -951,6 +951,8 @@ impl PdfCraftApp {
     /// Open a file from a recent list: focus the tab already showing it, else open it (File ▸
     /// Open Recent and the Home view's list share this).
     pub fn open_recent(&mut self, path: &str) {
+        // Raff: the tools panel opens on the left when a PDF opens (still draggable in the dock).
+        self.set_left_open(true);
         if let Some(i) = self.tab_showing(path) {
             self.active = Some(i);
         } else {
@@ -963,6 +965,7 @@ impl PdfCraftApp {
 
     #[cfg(not(target_arch = "wasm32"))]
     pub fn open_path(&mut self, path: &str) -> OpenOutcome {
+        self.set_left_open(true);
         self.open_path_request(path, None, None, None)
     }
 
