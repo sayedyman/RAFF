@@ -357,10 +357,13 @@ impl PdfCraftApp {
         // Fixed dialog size on every tab (Sayed, 28 Dec 2026): pad short tabs
         // with blank space so switching tabs never resizes the popup; long
         // tabs scroll inside. Empty stays empty.
-        let pad = |mut rows: Vec<PropertyRow>| {
-            let missing = 15usize.saturating_sub(rows.len());
+        // Size follows the first tab (Description); other tabs match it.
+        let first_rows = self.description_rows(doc);
+        let target = first_rows.len();
+        let pad = move |mut rows: Vec<PropertyRow>| {
+            let missing = target.saturating_sub(rows.len());
             if missing > 0 {
-                let h = missing as f32 * 40.0;
+                let h = missing as f32 * 34.0;
                 rows.push(PropertyRow::field(Param::custom("raff.pad", String::new(), move |ui, _, _| {
                     Stack::new().show(ui, |ui, _| {
                         ui.allocate_exact_size(egui::vec2(1.0, h), egui::Sense::hover());
@@ -370,7 +373,7 @@ impl PdfCraftApp {
             rows
         };
         vec![
-            own(tab("Description", pad(self.description_rows(doc)))),
+            own(tab("Description", first_rows)),
             own(tab("Initial View", pad(initial_view_rows(doc)))),
             tab("Security", pad(security_rows(doc))),
             tab("Fonts", pad(font_rows(doc))),
