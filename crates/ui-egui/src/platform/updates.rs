@@ -89,7 +89,7 @@ impl PdfCraftApp {
         egui::Window::new("raff-update-popup")
             .title_bar(false).collapsible(false).resizable(false).movable(false).order(egui::Order::Foreground)
             .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
-            .frame(egui::Frame::new().corner_radius(16.0).inner_margin(egui::Margin::same(26)))
+            .frame(egui::Frame::new().fill(if ctx.global_style().visuals.dark_mode { egui::Color32::from_rgb(0x17,0x17,0x17) } else { egui::Color32::from_rgb(0xFF,0xFE,0xFA) }).stroke(egui::Stroke::new(1.0, if ctx.global_style().visuals.dark_mode { egui::Color32::from_rgb(0x39,0x42,0x39) } else { egui::Color32::from_rgb(0xDE,0xDC,0xD3) })).corner_radius(16.0).inner_margin(egui::Margin::same(26)))
             .show(ctx, |ui| {
                 ui.set_width(480.0);
                 match &popup {
