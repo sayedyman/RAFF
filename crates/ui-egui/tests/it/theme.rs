@@ -84,14 +84,16 @@ fn open_view_menu(h: &mut Harness<'static, PdfCraftApp>) {
     }
 }
 
-/// A fresh install follows the desktop's appearance (#1248): dark on a dark desktop, light where
-/// the desktop says nothing; a saved choice still wins.
+/// Raff is dark by default (DESIGN.md): a fresh profile starts Dark whatever the desktop
+/// says, so the chrome matches the dark library; a saved choice still wins.
 #[test]
-fn a_fresh_install_follows_the_system_theme() {
+fn a_fresh_install_starts_dark() {
     let (mut h, c) = harness();
-    assert_theme(&mut h, &c, "System", "Dark");
+    assert_theme(&mut h, &c, "Dark", "Dark");
     let (mut quiet, qc) = harness_with(None, None, true);
-    assert_theme(&mut quiet, &qc, "System", "Light");
+    assert_theme(&mut quiet, &qc, "Dark", "Dark");
+    let (mut light_desktop, lc) = harness_with(None, Some(egui::Theme::Light), true);
+    assert_theme(&mut light_desktop, &lc, "Dark", "Dark");
     let (mut saved, sc) = harness_with(Some(r#"{"theme":"Light"}"#), Some(egui::Theme::Dark), true);
     assert_theme(&mut saved, &sc, "Light", "Light");
 }
@@ -99,15 +101,14 @@ fn a_fresh_install_follows_the_system_theme() {
 #[test]
 fn toolbar_and_view_menu_share_three_state_preferences() {
     let (mut h, c) = harness();
-    // Fresh, on a dark desktop: System, shown dark. One click on, explicit light wins even on a
-    // dark desktop.
+    // Fresh: Dark by default. The toolbar button cycles Dark, System, Light.
+    assert_theme(&mut h, &c, "Dark", "Dark");
+    click_toolbar(&mut h, "Dark gray");
     assert_theme(&mut h, &c, "System", "Dark");
     click_toolbar(&mut h, "Use system setting");
     assert_theme(&mut h, &c, "Light", "Light");
     click_toolbar(&mut h, "Light gray");
     assert_theme(&mut h, &c, "Dark", "Dark");
-    click_toolbar(&mut h, "Dark gray");
-    assert_theme(&mut h, &c, "System", "Dark");
 
     open_view_menu(&mut h);
     h.get_by_label("Light gray").click();
@@ -134,7 +135,7 @@ fn toolbar_and_view_menu_share_three_state_preferences() {
 }
 
 /// The last release wrote `Light`, `Dark` and `System` capitalised and this one writes them in
-/// lower case; both read, and a value that is neither leaves the system choice.
+/// lower case; both read, and a value that is neither leaves the dark default.
 #[test]
 fn saved_preferences_restore_with_legacy_light_dark_settings() {
     for (json, preference, mode) in [
@@ -144,7 +145,7 @@ fn saved_preferences_restore_with_legacy_light_dark_settings() {
         (r#"{"theme":"Dark"}"#, "Dark", "Dark"),
         (r#"{"theme":"Light"}"#, "Light", "Light"),
         (r#"{"theme":"System"}"#, "System", "Light"),
-        (r#"{"theme":"Purple"}"#, "System", "Light"),
+        (r#"{"theme":"Purple"}"#, "Dark", "Dark"),
     ] {
         let (mut h, c) = harness_with(Some(json), None, true);
         assert_theme(&mut h, &c, preference, mode);
