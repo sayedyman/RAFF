@@ -19,6 +19,7 @@ use egui::Color32;
 
 use super::edit::{actions_menu, edit_panel, stamp_palette};
 use super::{Availability, LeftPanel, PdfCraftApp, TOOL_GROUPS, ToolGroup, ToolItem, catalog};
+use crate::RightPanel;
 
 const COLLAPSED_TOOLS: usize = 14;
 
@@ -51,7 +52,7 @@ impl ItemSource<usize> for Rows {}
 
 /// The colour a tool's data gives its icon.
 pub(super) fn data_hue(g: &ToolGroup) -> DataColor {
-    DataColor::new(Color32::from_rgb(g.hue[0], g.hue[1], g.hue[2]))
+    DataColor::new(Color32::from_rgb(0xA9, 0xAF, 0xA0)) // monochrome tool icons (Sayed, 28 Dec 2026)
 }
 
 /// One line of text in the body: a section heading, or a quiet note. It takes its line's height, so the controls
@@ -65,7 +66,105 @@ pub(super) fn caption_row(ui: &mut egui::Ui, text: &str, heading: bool) {
     });
 }
 
+/// Reading Mode header (IA): Back to Library, Contents (outline, thumbnails when the
+/// PDF has none), Highlights & Notes, Search in book, and Markdown export of notes.
+/// Book-specific tools stay below it in this same side panel.
+fn reading_header(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
+    // Back to Library alone on the left, full width (Stitch redesign, Sayed 28 Dec 2026).
+    // Contents/Pages/Highlights/Search/Export live in the right sidebar.
+    {
+        use craft::ui::contract::Show as _;
+        let (rect, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 40.0), egui::Sense::click());
+        let fill = if resp.hovered() { Color32::from_rgb(0x2C,0x31,0x26) } else { Color32::from_rgb(0x25,0x29,0x20) };
+        ui.painter().rect_filled(rect, 8.0, fill);
+        ui.painter().rect_stroke(rect, 8.0, egui::Stroke::new(1.0, Color32::from_rgb(0x36,0x3B,0x2E)), egui::StrokeKind::Inside);
+        let icon_rect = egui::Rect::from_center_size(egui::pos2(rect.left() + 22.0, rect.center().y), egui::vec2(18.0, 18.0));
+        let mut icon_ui = ui.new_child(egui::UiBuilder::new().max_rect(icon_rect)
+            .layout(egui::Layout::centered_and_justified(egui::Direction::LeftToRight)));
+        craft::ui::display::Icon::new(craft::ui::primitives::IconSpec::svg(craft::behavior::IconId::new("chevron_left"))
+            .color(craft::ui::style::StyleColor(Color32::from_rgb(0xE8,0xEA,0xE2)))).show(&mut icon_ui);
+        ui.painter().text(egui::pos2(rect.left() + 38.0, rect.center().y), egui::Align2::LEFT_CENTER,
+            crate::i18n::t("Back to Library"), egui::FontId::proportional(14.0), Color32::from_rgb(0xE8,0xEA,0xE2));
+        if resp.clicked() { app.active = None; }
+    }
+    ui.add_space(8.0);
+    ui.separator();
+}
+
+/// Reading tools in the right sidebar (Sayed, 28 Dec 2026).
+pub(super) fn reading_tools(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
+    let Some(index) = app.active else { return };
+    let Some(view) = app.views.get(index) else { return };
+    let id = view.id;
+    let has_outline = app.session.get(id).is_some_and(|d| !d.info.outline.is_empty());
+    ui.vertical(|ui| {
+        ui.spacing_mut().item_spacing.y = 8.0;
+        let chip = |ui: &mut egui::Ui, label: &str| {
+            ui.add(egui::Button::new(egui::RichText::new(label).size(13.0).color(Color32::from_rgb(0xE8,0xEA,0xE2)))
+                .fill(Color32::from_rgb(0x25,0x29,0x20)).stroke(egui::Stroke::new(1.0, Color32::from_rgb(0x36,0x3B,0x2E)))
+                .corner_radius(8.0).min_size(egui::vec2(ui.available_width(), 36.0))).clicked()
+        };
+        if chip(ui, crate::i18n::t("Contents")) {
+            app.set_right(Some(if has_outline { RightPanel::Bookmarks } else { RightPanel::Pages }));
+        }
+        if chip(ui, crate::i18n::t("Pages")) { app.set_right(Some(RightPanel::Pages)); }
+        if chip(ui, crate::i18n::t("Highlights & Notes")) { app.set_right(Some(RightPanel::Comments)); }
+        if chip(ui, crate::i18n::t("Search in book")) { app.run_command(ui.ctx(), "edit.find"); }
+        if chip(ui, crate::i18n::t("Export notes (.md)")) { export_notes(app, false); }
+        if chip(ui, crate::i18n::t("Copy all notes")) { export_notes(app, true); }
+        ui.separator();
+    });
+}
+
+/// Highlights + notes as Markdown, page-ordered: type, page, note text. The quoted
+/// text under a highlight is not in the annotation record (only its quads), so the
+/// quote itself is deferred; the note and page export now. Writes `<stem>-notes.md`
+/// beside the book, or copies to the clipboard.
+fn export_notes(app: &mut PdfCraftApp, copy: bool) {
+    let Some(index) = app.active else { return };
+    let Some(view) = app.views.get(index) else { return };
+    let id = view.id;
+    let Some(doc) = app.session.get(id) else { return };
+    let mut notes: Vec<_> = doc
+        .info
+        .annotations
+        .iter()
+        .filter(|a| a.is_comment() && !a.is_group_member())
+        .collect();
+    notes.sort_by_key(|a| (a.page, a.index));
+    let title = doc.info.title.clone().unwrap_or_else(|| doc.name.clone());
+    let mut md = format!("# {title} — highlights & notes\n");
+    if notes.is_empty() {
+        md.push_str("\nNo highlights or notes yet.\n");
+    }
+    for a in notes {
+        md.push_str(&format!("\n## {} · page {}\n", super::comments_panel::kind_label(a), a.page + 1));
+        if let Some(text) = a.contents.as_deref().map(str::trim).filter(|t| !t.is_empty()) {
+            md.push_str(&format!("\n{text}\n"));
+        }
+    }
+    if copy {
+        app.put_text(&md);
+        app.notify_tr("Notes copied as Markdown");
+        return;
+    }
+    let Some(path) = doc.path.clone() else {
+        app.notify_tr("Save the book first, then export its notes");
+        return;
+    };
+    let book = std::path::Path::new(&path);
+    let stem = book.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "book".into());
+    let out = book.with_file_name(format!("{stem}-notes.md"));
+    match std::fs::write(&out, md) {
+        Ok(()) => app.notify(format!("Notes exported to {}", out.display())),
+        Err(e) => app.notify_error(e),
+    }
+}
+
 pub fn left_panel(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
+    if app.active.is_some() {
+        reading_header(app, ui);
+    }
     // Organize closed another way (the grid's Close, or a page opened from it) closes the tool too,
     // as its panel's Close does, back to the workspace's own panel.
     if app.left == LeftPanel::Tool("organize") && app.active.and_then(|i| app.views.get(i)).is_some_and(|v| !v.organize) {
