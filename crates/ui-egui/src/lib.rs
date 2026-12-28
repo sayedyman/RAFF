@@ -446,8 +446,13 @@ pub struct PdfCraftApp {
     pub(crate) startup_check: bool,
     /// A newer Raff release on sayedyman/RAFF: (version, release page URL), shown as a banner.
     pub(crate) update_banner: Option<(String, String)>,
+    /// Update popup: checking / found (with release notes) / up to date.
+    pub(crate) update_popup: Option<crate::platform::updates::UpdatePopup>,
+    /// Whether the running check was asked for by hand (popup answers either way).
+    pub(crate) update_manual: bool,
+    pub(crate) update_install_rx: Option<std::sync::mpsc::Receiver<bool>>,
     /// The background update check's answer channel.
-    pub(crate) update_rx: Option<std::sync::mpsc::Receiver<Option<(String, String)>>>,
+    pub(crate) update_rx: Option<std::sync::mpsc::Receiver<Option<(String, String, String, String)>>>,
     pub(crate) update_started: bool,
     /// Lists the Print dialog's printers in the background (the desktop app sets it; see
     /// [`PrinterSource`]).
