@@ -33,11 +33,17 @@ and puts Raff in your app grid.
 ## Update
 
 ```sh
+raff --update
+```
+
+Or re-run the install command as a fallback:
+
+```sh
 curl -fsSL https://raw.githubusercontent.com/sayedyman/RAFF/main/install.sh | sh
 ```
 
-Running the same command again downloads the latest release and updates Raff
-in place, keeping your library and settings.
+Both download the latest release and update Raff in place, keeping your
+library and settings.
 You can also download the AppImage directly from
 [Releases](https://github.com/sayedyman/RAFF/releases).
 
