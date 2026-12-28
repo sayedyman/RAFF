@@ -45,7 +45,6 @@ pub(crate) fn open_over<D: StackDialog>(app: &mut PdfCraftApp, dialog: D) -> Dia
 
 /// The windows the app keeps beside the host: movable, so the page under them stays in view.
 fn windows(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
-    app.show_preferences(ui);
     app.show_shortcuts(ui);
     app.password_pass(ui);
     crate::workflows::js_dialogs::show(app, ui);
