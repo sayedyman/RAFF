@@ -86,3 +86,13 @@ catalogs baked in at build, egui fork. XFDF namespace URI is an identifier writt
 exported files, never fetched. Remaining "ArtCraft" strings inside the binary come from the
 craft-libs framework (agents-page wording variants and an env-var name); the launcher path
 is no longer watched or reachable from Raff's own code. No telemetry/crash reporting found.
+
+## UI redesign — Black Minimal (27 Dec 2026)
+Direction 2 approved by Sayed. Home rebuilt: left sidebar (RAFF, Library/Reading/Finished/
+Up next with counts, Tags, Tools, Settings), search + Add book top bar, Library title/count,
+Continue reading row, cover grid cards (cover/title/author/tag+format chips/progress/status/
+edit tags). PDF tools moved to Tools view (all catalog categories, pinned tools, pin tool/folder,
+recent files, pinned folders, privacy note). Dark tokens set to DESIGN.md palette, shadows off.
+AppImage rebuilt (87 MB). No visual verification in VM; Sayed checks on Fedora.
+Known gaps vs mockup: no icons in nav (text only), no time-left estimate, craft chrome
+(title bar/tabs) still framework-themed, light theme not yet restyled.
