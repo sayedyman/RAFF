@@ -73,51 +73,52 @@ impl Tokens {
         match kind {
             ThemeKind::Light => Self {
                 kind,
-                titlebar: Color32::from_rgb(0xE9, 0xE9, 0xEB),
-                chrome: Color32::from_rgb(0xFF, 0xFF, 0xFF),
-                panel: Color32::from_rgb(0xFF, 0xFF, 0xFF),
-                pasteboard: Color32::from_rgb(0xF1, 0xF1, 0xF3),
-                card: Color32::from_rgb(0xFF, 0xFF, 0xFF),
-                border: Color32::from_rgb(0xDA, 0xDA, 0xDE),
-                divider: Color32::from_rgb(0xE8, 0xE8, 0xEB),
-                text: Color32::from_rgb(0x22, 0x22, 0x26),
-                text_muted: Color32::from_rgb(0x5E, 0x5E, 0x66),
-                text_faint: Color32::from_rgb(0x6B, 0x6B, 0x73),
-                icon: Color32::from_rgb(0x44, 0x44, 0x4B),
-                hover: Color32::from_rgb(0xF0, 0xF0, 0xF3),
-                pressed: Color32::from_rgb(0xE4, 0xE4, 0xE9),
-                selected: Color32::from_rgb(0xE6, 0xEE, 0xFD),
-                accent: Color32::from_rgb(0x1B, 0x63, 0xE0),
-                accent_text: Color32::from_rgb(0x17, 0x55, 0xC4),
-                accent_soft: Color32::from_rgb(0xE3, 0xEC, 0xFD),
-                field: Color32::from_rgb(0xFF, 0xFF, 0xFF),
-                badge_new: Color32::from_rgb(0x1B, 0x63, 0xE0),
+                titlebar: Color32::from_rgb(0xEE, 0xEC, 0xE5),
+                chrome: Color32::from_rgb(0xF4, 0xF2, 0xEC),
+                panel: Color32::from_rgb(0xEE, 0xEC, 0xE5),
+                pasteboard: Color32::from_rgb(0xF4, 0xF2, 0xEC),
+                card: Color32::from_rgb(0xFF, 0xFE, 0xFA),
+                border: Color32::from_rgb(0xDE, 0xDC, 0xD3),
+                divider: Color32::from_rgb(0xDE, 0xDC, 0xD3),
+                text: Color32::from_rgb(0x25, 0x27, 0x20),
+                text_muted: Color32::from_rgb(0x77, 0x77, 0x6F),
+                text_faint: Color32::from_rgb(0x99, 0x97, 0x8F),
+                icon: Color32::from_rgb(0x25, 0x27, 0x20),
+                hover: Color32::from_rgb(0xE9, 0xE6, 0xDC),
+                pressed: Color32::from_rgb(0xE9, 0xE6, 0xDC),
+                selected: Color32::from_rgb(0xE9, 0xE6, 0xDC),
+                accent: Color32::from_rgb(0x65, 0x73, 0x4F),
+                accent_text: Color32::from_rgb(0x65, 0x73, 0x4F),
+                accent_soft: Color32::from_rgb(0xE9, 0xE6, 0xDC),
+                field: Color32::from_rgb(0xFF, 0xFE, 0xFA),
+                badge_new: Color32::from_rgb(0xB8, 0x75, 0x54),
                 page_shadow: Color32::from_black_alpha(34),
                 radius: 6,
             },
             ThemeKind::Dark => Self {
                 kind,
-                titlebar: Color32::from_rgb(0x1B, 0x1B, 0x1E),
-                chrome: Color32::from_rgb(0x26, 0x26, 0x2A),
-                panel: Color32::from_rgb(0x26, 0x26, 0x2A),
-                pasteboard: Color32::from_rgb(0x19, 0x19, 0x1C),
-                card: Color32::from_rgb(0x2E, 0x2E, 0x33),
-                border: Color32::from_rgb(0x3C, 0x3C, 0x43),
-                divider: Color32::from_rgb(0x33, 0x33, 0x39),
-                text: Color32::from_rgb(0xEC, 0xEC, 0xEF),
-                text_muted: Color32::from_rgb(0xAE, 0xAE, 0xB6),
-                text_faint: Color32::from_rgb(0x97, 0x97, 0x9E),
-                icon: Color32::from_rgb(0xD4, 0xD4, 0xDA),
-                hover: Color32::from_rgb(0x34, 0x34, 0x3A),
-                pressed: Color32::from_rgb(0x3E, 0x3E, 0x45),
-                selected: Color32::from_rgb(0x23, 0x3A, 0x63),
-                accent: Color32::from_rgb(0x4B, 0x8B, 0xF5),
-                accent_text: Color32::from_rgb(0x8C, 0xB6, 0xFA),
-                accent_soft: Color32::from_rgb(0x24, 0x36, 0x57),
-                field: Color32::from_rgb(0x1E, 0x1E, 0x22),
-                badge_new: Color32::from_rgb(0x3D, 0x7D, 0xEE),
-                page_shadow: Color32::from_black_alpha(120),
-                radius: 6,
+                // Raff Black Minimal (DESIGN.md): black/charcoal, lime accent, no shadows.
+                titlebar: Color32::from_rgb(0x10, 0x10, 0x10),
+                chrome: Color32::from_rgb(0x10, 0x10, 0x10),
+                panel: Color32::from_rgb(0x10, 0x10, 0x10),
+                pasteboard: Color32::from_rgb(0x0D, 0x0D, 0x0D),
+                card: Color32::from_rgb(0x17, 0x17, 0x17),
+                border: Color32::from_rgb(0x29, 0x29, 0x29),
+                divider: Color32::from_rgb(0x29, 0x29, 0x29),
+                text: Color32::from_rgb(0xF0, 0xEE, 0xE8),
+                text_muted: Color32::from_rgb(0xA0, 0x9F, 0x98),
+                text_faint: Color32::from_rgb(0x6F, 0x6F, 0x69),
+                icon: Color32::from_rgb(0xF0, 0xEE, 0xE8),
+                hover: Color32::from_rgb(0x25, 0x25, 0x25),
+                pressed: Color32::from_rgb(0x25, 0x25, 0x25),
+                selected: Color32::from_rgb(0x1E, 0x1E, 0x1E),
+                accent: Color32::from_rgb(0x87, 0x96, 0x6A),
+                accent_text: Color32::from_rgb(0x87, 0x96, 0x6A),
+                accent_soft: Color32::from_rgb(0x1E, 0x1E, 0x1E),
+                field: Color32::from_rgb(0x17, 0x17, 0x17),
+                badge_new: Color32::from_rgb(0xC0, 0x80, 0x60),
+                page_shadow: Color32::TRANSPARENT,
+                radius: 8,
             },
         }
     }
@@ -340,7 +341,7 @@ fn current_font_policy_platform() -> FontPolicyPlatform {
 
 fn primary_font_tweak(platform: FontPolicyPlatform, name: &str) -> FontTweak {
     let mut tweak = FontTweak::default();
-    if platform == FontPolicyPlatform::MacOs && matches!(name, "Inter" | "Inter-Medium" | "Inter-SemiBold" | "JetBrainsMono") {
+    if platform == FontPolicyPlatform::MacOs && matches!(name, "Inter" | "Inter-Medium" | "Inter-SemiBold" | "JetBrainsMono" | "Commissioner" | "Commissioner-Medium" | "Commissioner-SemiBold" | "AlbertSans-Medium" | "AlbertSans-SemiBold" | "AlbertSans-Bold" | "SourceCodePro" | "SourceCodePro-Medium") {
         // At small physical sizes, TrueType fitting stretches these bundled UI glyphs
         // vertically (#4002). Keep their outlines' proportions on macOS; advances,
         // baseline alignment and the fallback faces retain their existing policy.
@@ -366,7 +367,7 @@ fn font_definitions_for_platform(prefer_hans: bool, platform: FontPolicyPlatform
     let mut fonts = FontDefinitions::default();
     let add = |fonts: &mut FontDefinitions, name: &str, bytes: &'static [u8]| {
         let data = FontData::from_static(bytes);
-        let data = if ["Inter", "Inter-Medium", "Inter-SemiBold", "JetBrainsMono"].contains(&name) {
+        let data = if ["Inter", "Inter-Medium", "Inter-SemiBold", "JetBrainsMono", "Commissioner", "Commissioner-Medium", "Commissioner-SemiBold", "AlbertSans-Medium", "AlbertSans-SemiBold", "AlbertSans-Bold", "SourceCodePro", "SourceCodePro-Medium"].contains(&name) {
             data.tweak(primary_font_tweak(platform, name))
         } else {
             on_interface_baseline(data)
@@ -378,11 +379,27 @@ fn font_definitions_for_platform(prefer_hans: bool, platform: FontPolicyPlatform
     add(&mut fonts, "Inter-Medium", include_bytes!("../../../assets/fonts/Inter-Medium.ttf"));
     add(&mut fonts, "Inter-SemiBold", include_bytes!("../../../assets/fonts/Inter-SemiBold.ttf"));
     add(&mut fonts, "JetBrainsMono", include_bytes!("../../../assets/fonts/JetBrainsMono-Regular.ttf"));
-    fonts.families.entry(FontFamily::Proportional).or_default().insert(0, "Inter".to_owned());
-    fonts.families.entry(FontFamily::Monospace).or_default().insert(0, "JetBrainsMono".to_owned());
+    // Raff Stitch design system (STITCH-DESIGN.md): Commissioner body/labels,
+    // Albert Sans headlines/navigation, Source Code Pro paths/pages/shortcuts.
+    // Inter stays right behind them so glyphs they lack (and Arabic, via the
+    // craft-fonts/system fallbacks appended below) keep working.
+    add(&mut fonts, "Commissioner", include_bytes!("../../../assets/fonts/Commissioner-Regular.ttf"));
+    add(&mut fonts, "Commissioner-Medium", include_bytes!("../../../assets/fonts/Commissioner-Medium.ttf"));
+    add(&mut fonts, "Commissioner-SemiBold", include_bytes!("../../../assets/fonts/Commissioner-SemiBold.ttf"));
+    add(&mut fonts, "AlbertSans-Medium", include_bytes!("../../../assets/fonts/AlbertSans-Medium.ttf"));
+    add(&mut fonts, "AlbertSans-SemiBold", include_bytes!("../../../assets/fonts/AlbertSans-SemiBold.ttf"));
+    add(&mut fonts, "AlbertSans-Bold", include_bytes!("../../../assets/fonts/AlbertSans-Bold.ttf"));
+    add(&mut fonts, "SourceCodePro", include_bytes!("../../../assets/fonts/SourceCodePro-Regular.ttf"));
+    add(&mut fonts, "SourceCodePro-Medium", include_bytes!("../../../assets/fonts/SourceCodePro-Medium.ttf"));
+    let prop = fonts.families.entry(FontFamily::Proportional).or_default();
+    prop.insert(0, "Inter".to_owned());
+    prop.insert(0, "Commissioner".to_owned());
+    let mono = fonts.families.entry(FontFamily::Monospace).or_default();
+    mono.insert(0, "JetBrainsMono".to_owned());
+    mono.insert(0, "SourceCodePro-Medium".to_owned());
     // Keep missing Latin/Cyrillic letters in the app's own faces (for example Bulgarian ѝ,
     // absent from JetBrains Mono), before egui's defaults or optional system/CJK fallbacks.
-    fonts.families.entry(FontFamily::Monospace).or_default().insert(1, "Inter".to_owned());
+    fonts.families.entry(FontFamily::Monospace).or_default().insert(2, "Inter".to_owned());
     // The same static bytes pdfcraft-fonts uses for Japanese/Chinese text in PDFs: one copy, not two.
     for face in pdfcraft_fonts::ui_cjk_fonts(prefer_hans) {
         let name = face.name();
@@ -416,7 +433,12 @@ fn font_definitions_for_platform(prefer_hans: bool, platform: FontPolicyPlatform
         }
     }
     let fallback: Vec<String> = fonts.families[&FontFamily::Proportional].clone();
-    for (fam, primary) in [("medium", "Inter-Medium"), ("semibold", "Inter-SemiBold")] {
+    for (fam, primary) in [
+        ("medium", "Commissioner-Medium"),
+        ("semibold", "AlbertSans-SemiBold"),
+        ("headline", "AlbertSans-Bold"),
+        ("nav", "AlbertSans-Medium"),
+    ] {
         let mut stack = vec![primary.to_owned()];
         stack.extend(fallback.iter().cloned());
         fonts.families.insert(FontFamily::Name(fam.into()), stack);
@@ -432,6 +454,14 @@ pub fn medium(size: f32) -> FontId {
 }
 pub fn semibold(size: f32) -> FontId {
     FontId::new(size, FontFamily::Name("semibold".into()))
+}
+/// Albert Sans Bold: display/headline text (Stitch typography).
+pub fn headline(size: f32) -> FontId {
+    FontId::new(size, FontFamily::Name("headline".into()))
+}
+/// Albert Sans Medium: navigation items (Stitch typography).
+pub fn nav(size: f32) -> FontId {
+    FontId::new(size, FontFamily::Name("nav".into()))
 }
 
 /// Install the palette, widget styling, text sizes and right-to-left flag for the chosen theme.
@@ -455,8 +485,8 @@ pub fn apply(ctx: &egui::Context, kind: ThemeKind) {
     v.override_text_color = Some(t.text);
     v.window_corner_radius = CornerRadius::same(10);
     v.menu_corner_radius = CornerRadius::same(8);
-    v.window_shadow = egui::Shadow { offset: [0, 8], blur: 28, spread: 0, color: Color32::from_black_alpha(if t.dark() { 110 } else { 38 }) };
-    v.popup_shadow = egui::Shadow { offset: [0, 4], blur: 16, spread: 0, color: Color32::from_black_alpha(if t.dark() { 90 } else { 30 }) };
+    v.window_shadow = egui::Shadow::NONE; // Raff: no shadows (DESIGN.md)
+    v.popup_shadow = egui::Shadow::NONE;
     for w in [&mut v.widgets.noninteractive, &mut v.widgets.inactive, &mut v.widgets.hovered, &mut v.widgets.active, &mut v.widgets.open] {
         w.corner_radius = CornerRadius::same(t.radius);
         w.fg_stroke.color = t.text;
@@ -488,8 +518,8 @@ pub fn apply(ctx: &egui::Context, kind: ThemeKind) {
         // Labels still get their paragraph direction explicitly from `bidi::ui_direction`.
         s.right_to_left = rtl;
         s.spacing.item_spacing = egui::vec2(8.0, 6.0);
-        s.spacing.button_padding = egui::vec2(10.0, 5.0);
-        s.spacing.menu_margin = egui::Margin::same(6);
+        s.spacing.button_padding = egui::vec2(14.0, 8.0);
+        s.spacing.menu_margin = egui::Margin::same(10);
         s.spacing.scroll.bar_width = 8.0;
         s.spacing.scroll.floating = true;
         s.spacing.scroll.floating_width = 3.0;
@@ -497,7 +527,7 @@ pub fn apply(ctx: &egui::Context, kind: ThemeKind) {
         s.text_styles.insert(egui::TextStyle::Body, regular(13.0));
         s.text_styles.insert(egui::TextStyle::Button, regular(13.0));
         s.text_styles.insert(egui::TextStyle::Small, regular(11.0));
-        s.text_styles.insert(egui::TextStyle::Heading, semibold(17.0));
+        s.text_styles.insert(egui::TextStyle::Heading, headline(17.0));
         s.interaction.tooltip_delay = 0.35;
     });
     let style = ctx.global_style();
