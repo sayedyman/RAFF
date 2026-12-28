@@ -200,6 +200,14 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                             (egui::Color32::from_rgb(0x65,0x73,0x4F), egui::Color32::from_rgb(0xFF,0xFE,0xFA), egui::Color32::from_rgb(0xFF,0xFF,0xFF), egui::Color32::from_rgb(0xDE,0xDC,0xD3))
                         };
                         ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = 14.0;
+                            ui.label(egui::RichText::new(format!("Raff {}", pdfcraft_engine::build_info::version())).size(15.0).strong());
+                            if ui.add(egui::Button::new(egui::RichText::new(crate::i18n::t("Copy version info")).size(14.0)).fill(card).stroke(egui::Stroke::new(1.0, border)).corner_radius(10.0).min_size(egui::vec2(180.0, 44.0))).clicked() {
+                                ui.ctx().copy_text(format!("Raff {}", pdfcraft_engine::build_info::version()));
+                            }
+                        });
+                        ui.add_space(14.0);
+                        ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing.x = 12.0;
                             if ui.add(egui::Button::new(egui::RichText::new(crate::i18n::t("Open GitHub")).size(15.0).strong()).fill(card).stroke(egui::Stroke::new(1.0, border)).corner_radius(11.0).min_size(egui::vec2(190.0, 52.0))).clicked() {
                                 ui.ctx().open_url(egui::OpenUrl::new_tab("https://github.com/sayedyman/RAFF"));
@@ -207,11 +215,6 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                             if ui.add(egui::Button::new(egui::RichText::new(crate::i18n::t("Open Portfolio")).size(15.0).strong()).fill(card).stroke(egui::Stroke::new(1.0, border)).corner_radius(11.0).min_size(egui::vec2(200.0, 52.0))).clicked() {
                                 ui.ctx().open_url(egui::OpenUrl::new_tab("https://sayedportfolio.online"));
                             }
-                        });
-                        ui.add_space(16.0);
-                        ui.horizontal(|ui| {
-                            ui.spacing_mut().item_spacing.x = 14.0;
-                            ui.label(egui::RichText::new(format!("Raff {}", pdfcraft_engine::build_info::version())).size(15.0));
                             if ui.add(egui::Button::new(egui::RichText::new(crate::i18n::t("Check for updates")).size(15.0).strong().color(accent_text)).fill(accent).corner_radius(11.0).min_size(egui::vec2(220.0, 52.0))).clicked() {
                                 check_updates = true;
                             }
