@@ -354,14 +354,29 @@ impl PdfCraftApp {
         let editable = doc.allows_modification();
         let tab = |title: &str, rows| PropertiesTab::new(tl!(title).to_string(), rows);
         let own = |tab: PropertiesTab| if editable { tab } else { tab.read_only(None) };
+        // Fixed dialog size on every tab (Sayed, 28 Dec 2026): pad short tabs
+        // with blank space so switching tabs never resizes the popup; long
+        // tabs scroll inside. Empty stays empty.
+        let pad = |mut rows: Vec<PropertyRow>| {
+            let missing = 15usize.saturating_sub(rows.len());
+            if missing > 0 {
+                let h = missing as f32 * 40.0;
+                rows.push(PropertyRow::field(Param::custom("raff.pad", String::new(), move |ui, _, _| {
+                    Stack::new().show(ui, |ui, _| {
+                        ui.allocate_exact_size(egui::vec2(1.0, h), egui::Sense::hover());
+                    }).output
+                })));
+            }
+            rows
+        };
         vec![
-            own(tab("Description", self.description_rows(doc))),
-            own(tab("Initial View", initial_view_rows(doc))),
-            tab("Security", security_rows(doc)),
-            tab("Fonts", font_rows(doc)),
-            tab("Custom", vec![custom_row(doc.custom_info().len(), editable, doc.custom_info())]),
-            tab("Advanced", self.advanced_rows(doc, editable)),
-            tab("Space Audit", vec![PropertyRow::field(space)]),
+            own(tab("Description", pad(self.description_rows(doc)))),
+            own(tab("Initial View", pad(initial_view_rows(doc)))),
+            tab("Security", pad(security_rows(doc))),
+            tab("Fonts", pad(font_rows(doc))),
+            tab("Custom", pad(vec![custom_row(doc.custom_info().len(), editable, doc.custom_info())])),
+            tab("Advanced", pad(self.advanced_rows(doc, editable))),
+            tab("Space Audit", pad(vec![PropertyRow::field(space)])),
         ]
     }
 
