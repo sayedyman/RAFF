@@ -14,7 +14,7 @@
 #[cfg(not(target_arch = "wasm32"))]
 pub const UPDATE_APP: craft::update::app::App = craft::update::app::App {
     icon_png: Some(include_bytes!("../../../assets/raff/raff-icon-128.png")),
-    accent: Some([0x13, 0x13, 0x13]),
+    accent: Some([0x15, 0x1F, 0x00]),
     ..craft::update::suite::PDFCRAFT
 };
 
@@ -370,6 +370,8 @@ pub struct PdfCraftApp {
     pub(crate) hotbar: hotbar::Hotbar,
     /// Preferences ▸ Appearance: light, dark, or as the system says.
     pub theme_preference: craft::theme::ModeChoice,
+    pub theme_dark: Option<craft::theme::ThemeId>,
+    pub theme_light: Option<craft::theme::ThemeId>,
     /// The suite the Appearance page reads its themes from: an in-memory one, as PdfCraft keeps
     /// its own appearance in its settings rather than in the suite's shared selection.
     pub(crate) suite: craft::theme_store::SuiteClient,
@@ -442,6 +444,11 @@ pub struct PdfCraftApp {
     pub(crate) updater: craft::update::updater::Updater,
     /// The desktop app asks for a newer release once it has started (Preferences permitting).
     pub(crate) startup_check: bool,
+    /// A newer Raff release on sayedyman/RAFF: (version, release page URL), shown as a banner.
+    pub(crate) update_banner: Option<(String, String)>,
+    /// The background update check's answer channel.
+    pub(crate) update_rx: Option<std::sync::mpsc::Receiver<Option<(String, String)>>>,
+    pub(crate) update_started: bool,
     /// Lists the Print dialog's printers in the background (the desktop app sets it; see
     /// [`PrinterSource`]).
     pub printer_source: Option<PrinterSource>,
