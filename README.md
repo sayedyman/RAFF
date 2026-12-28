@@ -13,12 +13,12 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/sayedyman/RAFF/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/sayedyman/RAFF?style=flat-square&color=65734F"></a>
-  <a href="https://github.com/sayedyman/RAFF/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/sayedyman/RAFF/actions/workflows/ci.yml/badge.svg"></a>
-  <img alt="Platform: Linux" src="https://img.shields.io/badge/platform-Linux-65734F?style=flat-square">
-  <img alt="Written in Rust" src="https://img.shields.io/badge/written%20in-Rust-65734F?style=flat-square">
-  <img alt="License: MIT OR Apache-2.0" src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-65734F?style=flat-square">
-  <img alt="No account, no telemetry" src="https://img.shields.io/badge/no%20account-no%20telemetry-65734F?style=flat-square">
+  <a href="https://github.com/sayedyman/RAFF/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/sayedyman/RAFF?style=flat-square&label=release&color=65734F"></a>
+  <a href="https://github.com/sayedyman/RAFF/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/sayedyman/RAFF/ci.yml?style=flat-square&label=CI"></a>
+  <a href="LICENSE-MIT"><img alt="License: MIT OR Apache-2.0" src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue?style=flat-square"></a>
+  <a href="https://sayedportfolio.online"><img alt="Website online" src="https://img.shields.io/website?url=https%3A%2F%2Fsayedportfolio.online&style=flat-square&label=website"></a>
+  <img alt="Platform: Linux (Fedora)" src="https://img.shields.io/badge/platform-Linux%20%7C%20Fedora-51A2DA?style=flat-square&logo=fedora&logoColor=white">
+  <img alt="Written in Rust" src="https://img.shields.io/badge/Rust-DEA584?style=flat-square&logo=rust&logoColor=black">
 </p>
 
 ## Install
@@ -28,15 +28,25 @@ curl -fsSL https://raw.githubusercontent.com/sayedyman/RAFF/main/install.sh | sh
 ```
 
 This installs the latest AppImage to `~/Applications`, adds a `raff` command,
-and puts Raff in your app grid. Re-running it updates in place.
+and puts Raff in your app grid.
+
+## Update
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/sayedyman/RAFF/main/install.sh | sh
+```
+
+Running the same command again downloads the latest release and updates Raff
+in place, keeping your library and settings.
 You can also download the AppImage directly from
 [Releases](https://github.com/sayedyman/RAFF/releases).
 
 ## Screenshots
 
-![Raff library home](docs/images/raff-home.png)
-
-![Raff in Arabic, right-to-left](docs/images/raff-home-arabic.png)
+<p align="center">
+  <img src="docs/images/raff-home.png" width="49%" alt="Raff library home">
+  <img src="docs/images/raff-home-arabic.png" width="49%" alt="Raff in Arabic, right-to-left">
+</p>
 
 ## What Raff does
 
@@ -69,6 +79,28 @@ chmod +x Raff-x86_64.AppImage
 ./Raff-x86_64.AppImage
 ```
 
+## Roadmap
+
+Raff is being built in phases. Done so far: the library home, tags, favorites,
+status and progress, the Raff design system, Arabic/English with full RTL, and
+the PDF reader/editor tools.
+
+Next, in order:
+
+1. **EPUB reader** — open EPUB books inside Raff with chapters, reading
+   settings (font size, theme, spacing), position memory, and Arabic/RTL support.
+2. **EPUB to PDF conversion.**
+3. **Build four Coming soon tools** — Spreadsheet (.xlsx) export, Make
+   accessible, Fix reading order, and the JavaScript Console.
+4. **Remove the other sixteen Coming soon placeholders** that do not serve a
+   personal library and reader (Preflight, PDF/X, PDF/UA, Output preview,
+   Geospatial location, Timestamp, Encrypt with certificate, Page transitions,
+   Cloud comment shape, Stamp comment, Archive documents, Manage embedded
+   index, Document JavaScripts, Document actions, PostScript/EPS).
+5. **Publish polish** — packaging, install/update flow, documentation,
+   security and contribution files, and release quality.
+6. **A website / portfolio page for Raff**, at the very end.
+
 ## Build from source
 
 ```sh
@@ -80,11 +112,11 @@ cargo build --profile raff -p pdfcraft
 
 ## Documentation
 
-- [Information architecture](IA-COMPLETE.md)
-- [Design system](DESIGN.md)
+- [Information architecture](docs/IA-COMPLETE.md)
+- [Design system](docs/DESIGN.md)
 - [Development](docs/development.md)
 - [Architecture](docs/architecture.md)
-- [Fork notes](FORK.md)
+- [Fork notes](docs/FORK.md)
 
 ## About
 
@@ -92,7 +124,7 @@ Raff is made by [Sayed Elghanam](https://sayedportfolio.online).
 It is a fork of [PdfCraft](https://github.com/storytold/pdfcraft), an
 open-source PDF reader and editor written in Rust; the original contributors
 are credited in [docs/contributors.md](docs/contributors.md), and the fork
-relationship is documented in [FORK.md](FORK.md).
+relationship is documented in [docs/FORK.md](docs/FORK.md).
 
 ## License
 
