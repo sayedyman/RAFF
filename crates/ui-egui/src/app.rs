@@ -288,7 +288,7 @@ impl PdfCraftApp {
             preferences: None,
             shortcuts: None,
             panes: Default::default(),
-            dock: std::sync::Arc::new(side_panels::default_workspace(craft::behavior::DockSide::End)),
+            dock: std::sync::Arc::new(side_panels::fresh_workspace(craft::behavior::DockSide::End)),
             dock_specs: Default::default(),
             dock_shown: Default::default(),
             command_states: Default::default(),
@@ -320,7 +320,7 @@ impl PdfCraftApp {
             left: LeftPanel::AllTools,
             last_right: RightPanel::Comments,
             notice_inset: 0.0,
-            toolbar_tools_open: true,
+            toolbar_tools_open: false,
             toolbar_tools_at_start: true,
             toolbar_margin: None,
             toolbar_restored: true,
@@ -339,8 +339,12 @@ impl PdfCraftApp {
             recent_colours: Default::default(),
             colour_picks: Default::default(),
             hotbar: Default::default(),
-            // A fresh install follows the desktop's appearance (#1248); saved settings override.
-            theme_preference: craft::theme::ModeChoice::System,
+            // Raff is dark by default (DESIGN.md: black minimal, dark default): a fresh
+            // profile starts Dark instead of resolving System to a light chrome around the
+            // dark library. A saved preference (Light/Dark/System) still overrides.
+            theme_preference: craft::theme::ModeChoice::Dark,
+            theme_dark: None,
+            theme_light: None,
             suite: craft::theme_store::SuiteClient::memory(),
             reading_colors: Default::default(),
             custom_reading_colors: None,
@@ -371,6 +375,9 @@ impl PdfCraftApp {
             #[cfg(not(target_arch = "wasm32"))]
             updater,
             startup_check: false,
+            update_banner: None,
+            update_rx: None,
+            update_started: false,
             printer_source: None,
             options_source: None,
             default_paper_source: None,
@@ -633,6 +640,7 @@ impl PdfCraftApp {
                 ("typography.label.size", 13.0),
                 ("typography.caption.size", 11.0),
                 ("space.gap.item", 8.0),
+                ("size.bar.title", 52.0),
             ] {
                 sizes.comfortable.insert(path.into(), craft::theme::SizeValue::Number(value));
             }
@@ -649,9 +657,18 @@ impl PdfCraftApp {
             .scale(Scale::new(crate::ui_scale::zoom(self.ui_scale, system, native)))
             // Wheel notches scale through the canvas's wheel line; touchpad points through this gain (#1904).
             .wheel_speed(WheelSpeed::new(1.0, self.scroll_speed.touchpad_gain()));
-        if let Ok(theme) = craft::theme::ThemeId::parse("craft.graphite") {
+        // The swatch the user picked for the active mode, else graphite.
+        let picked = match self.theme_preference {
+            craft::theme::ModeChoice::Light => self.theme_light.clone(),
+            craft::theme::ModeChoice::Dark => self.theme_dark.clone(),
+            _ => self.theme_dark.clone().or_else(|| self.theme_light.clone()),
+        };
+        if let Some(theme) = picked.or_else(|| craft::theme::ThemeId::parse("craft.graphite").ok()) {
             root.set_theme(theme);
         }
+        // Raff's lime accent over the framework theme: selected chips, checkboxes and
+        // links in Settings/dialogs match the design system, never blue (27 Dec 2026).
+        root = root.accent(Some(craft::theme::Rgba::rgb(0xB8, 0xEA, 0x27)));
         root.sizes = Arc::clone(sizes);
         // Windows caption buttons and the free title band keep the normal arrow while remaining draggable.
         #[cfg(windows)]
@@ -888,6 +905,9 @@ impl PdfCraftApp {
         if self.active.is_some() && self.combine_tab.focused {
             self.combine_tab.focused = false;
         }
+        if self.active.is_some() {
+            self.library.borrow_mut().show_settings = false;
+        }
         // The page shown large, while it shows: leaving the tab, whichever way, closes it.
         if !self.combine_showing() {
             self.close_combine_preview();
@@ -954,6 +974,20 @@ impl PdfCraftApp {
     }
 
     fn ui_unguarded(&mut self, ui: &mut egui::Ui) {
+        // Raff ships to a person: egui's red "Double use of widget ID" debug painting must
+        // never show. Its default follows debug_assertions, but the option persists in
+        // egui storage, so a debug build's `true` survived into release builds (27 Dec 2026).
+        ui.ctx().options_mut(|o| o.warn_on_id_clash = false);
+        // Ctrl+S / Ctrl+P / Ctrl+D must always reach Save/Print/Properties with a
+        // document open (Sayed, 28 Dec 2026); consume so nothing else eats them.
+        if self.active.is_some() {
+            let ctx = ui.ctx().clone();
+            for (key, cmd) in [(egui::Key::S, "file.save"), (egui::Key::P, "print.dialog"), (egui::Key::D, "file.properties")] {
+                if ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, key)) {
+                    self.run_command(&ctx, cmd);
+                }
+            }
+        }
         #[cfg(test)]
         self.injected_panic(crate::frame_guard::FramePart::Ui);
         let ctx = ui.ctx().clone();
