@@ -26,6 +26,7 @@ pub(crate) struct PanelResult {
 /// panel's tab, header and menu.
 pub fn panel_body(app: &mut PdfCraftApp, ui: &mut egui::Ui, cx: &mut BodyCx<'_>, panel: RightPanel) {
     let ctx = ui.ctx().clone();
+    super::tools::reading_tools(app, ui);
     let Some((index, id)) = app.active_ids() else { return };
     // PLAN: the replies line of Comments and the "{n} pages selected" note of Pages are the first line of those
     // bodies (L-86): `comments_panel::show` (pdf-comments-w12) and `pages::body` (pdf-chrome-w14) draw them.
