@@ -67,7 +67,8 @@ fi
 WRAPPER
 chmod +x "$BIN_DIR/raff"
 
-cat > "$DESKTOP_DIR/raff.desktop" <<DESKTOP
+rm -f "$DESKTOP_DIR/raff.desktop"
+cat > "$DESKTOP_DIR/online.sayedportfolio.raff.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
 Name=Raff
@@ -77,7 +78,7 @@ Icon=raff
 Terminal=false
 Categories=Office;Viewer;
 MimeType=application/pdf;application/epub+zip;
-StartupWMClass=raff
+StartupWMClass=online.sayedportfolio.raff
 DESKTOP
 
 # Refresh caches when the tools exist (GNOME/Fedora pick changes up anyway).
@@ -88,7 +89,7 @@ echo ""
 echo "Raff installed:"
 echo "  AppImage   $APP_IMAGE"
 echo "  Command    $BIN_DIR/raff"
-echo "  Desktop    $DESKTOP_DIR/raff.desktop"
+echo "  Desktop    $DESKTOP_DIR/online.sayedportfolio.raff.desktop"
 case ":$PATH:" in
     *":$BIN_DIR:"*) echo "Run it with:  raff" ;;
     *) echo "Note: $BIN_DIR is not on your PATH yet. Add it, or launch Raff from your app grid." ;;
