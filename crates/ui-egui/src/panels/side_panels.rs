@@ -205,6 +205,16 @@ pub fn default_workspace(rail_side: DockSide) -> Workspace<PanelId> {
     Workspace::new(Layout::new(Some(root), vec![floating]))
 }
 
+/// The arrangement a fresh profile starts with: the default workspace with the All-tools
+/// panel closed, so Home opens on the library alone instead of duplicating the Tools view
+/// in a side panel. Opening a PDF opens the panel on the left (`open_path`/`open_recent`),
+/// and a saved layout replaces this wholesale, so a user's own arrangement is respected.
+pub fn fresh_workspace(rail_side: DockSide) -> Workspace<PanelId> {
+    let mut workspace = default_workspace(rail_side);
+    let _ = set_shown(&mut workspace, PanelId::Tools, false);
+    workspace
+}
+
 /// Adds the panels a restored workspace has never seen, at their default places, and keeps the rest as the user left it.
 pub(crate) fn fit_restored(workspace: &mut Workspace<PanelId>, rail_side: DockSide) {
     let active = active_side_tab(workspace);
@@ -918,7 +928,9 @@ pub fn dock(app: &mut PdfCraftApp, ui: &mut Ui) {
         PanelId::Document => true,
         PanelId::Toolbar => toolbar,
         _ if bare => false,
-        PanelId::Tools => !read && !expanded,
+        // Raff: the tools panel belongs to an open PDF. On Home it squeezed in beside the
+        // library sidebar; tool detail there fills the main area instead (home.rs).
+        PanelId::Tools => active && !read && !expanded,
         _ => active && !expanded && listed(panel),
     };
     refresh_specs(app, ui, &shown);
