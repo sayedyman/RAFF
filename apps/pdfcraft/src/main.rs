@@ -817,7 +817,7 @@ fn app_creator<'a>(
             // winit's focus sends to the whole system (#10340).
             app.raise_window = window_raise::raiser(window);
         }
-        app.set_startup_update_check(false); // Raff never checks for updates.
+        app.set_startup_update_check(true); // Daily check against sayedyman/RAFF releases (Preferences can turn it off).
         app.printer_source = Some(pdfcraft_ui_egui::system_printers());
         app.two_sided_source = Some(pdfcraft_ui_egui::system_two_sided());
         app.os_key_store_ids = cfg!(any(target_os = "macos", target_os = "windows"));
