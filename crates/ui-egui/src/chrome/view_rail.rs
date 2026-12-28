@@ -11,7 +11,7 @@ use craft::ui::display::Text;
 use craft::ui::layout_components::Stack;
 use craft::ui::menu::{Menu, MenuItem};
 use craft::ui::runtime::{env::Env, focus};
-use craft::ui::text::{TextField, ZoomField, ZoomScale};
+use craft::ui::text::TextField;
 use egui::Ui;
 
 use crate::PdfCraftApp;
@@ -44,6 +44,7 @@ fn controls(app: &mut PdfCraftApp, ui: &mut Ui, top: bool) {
     let Some(page) = doc.info.pages.get(current) else { return };
     let page_size = Size::new(f64::from(page.width.max(1.0)), f64::from(page.height.max(1.0)));
 
+    if !top { ui.add(egui::Separator::default().spacing(10.0)); }
     if top {
         // Keep the way back in the visible start of the row even at a narrow window width.
         let icon = if rail_on_right { "panel_right" } else { "panel_left" };
@@ -105,14 +106,37 @@ fn controls(app: &mut PdfCraftApp, ui: &mut Ui, top: bool) {
     IconButton::command(IconId::new("chevron_up"), "view.previous_page").show(ui);
     IconButton::command(IconId::new("chevron_down"), "view.next_page").show(ui);
 
-    // The percent suffix and three digits need the rail's full width, not an icon button's width.
-    // In a row the field takes a fixed width, not what is left.
+    // Raff: a small-font zoom field that fits the rail ("106.8%" overflowed the framework
+    // field's box at label size, 27 Dec 2026). Same edit contract: type a percent, Enter applies.
+    let _ = page_size;
     let zoom_width = if top { field_size.x * 1.75 } else { ui.available_width() };
-    let zoom_size = egui::vec2(zoom_width, field_size.y);
-    let (zoom_rect, _) = ui.allocate_exact_size(zoom_size, egui::Sense::hover());
-    let field = ZoomField::new("Zoom", view.canvas_view(), page_size).scale(ZoomScale::Points).show_at(ui, zoom_rect);
-    if let Some(edited) = field.view.committed() {
-        view.apply_canvas_view(edited);
+    let zoom_id = ui.id().with("raff-zoom-field");
+    let current = format!("{:.1}%", view.zoom() * 100.0);
+    let mut draft: String = ui.ctx().data_mut(|d| d.get_temp::<String>(zoom_id)).unwrap_or_else(|| current.clone());
+    if !ui.ctx().memory(|m| m.has_focus(zoom_id)) {
+        draft = current;
+    }
+    let resp = ui.add_sized(
+        [zoom_width, field_size.y],
+        egui::TextEdit::singleline(&mut draft)
+            .id(zoom_id)
+            .font(egui::FontId::proportional(11.0))
+            .horizontal_align(egui::Align::Center)
+            .vertical_align(egui::Align::Center)
+            .margin(egui::Margin::symmetric(2, 2)),
+    );
+    if resp.lost_focus() {
+        if let Ok(pct) = draft.trim().trim_end_matches('%').trim().parse::<f64>() {
+            if pct > 0.0 && pct.is_finite() {
+                if let Some(mut edited) = view.canvas_view() {
+                    edited.zoom = pct / 100.0;
+                    view.apply_canvas_view(&edited);
+                }
+            }
+        }
+        ui.ctx().data_mut(|d| d.remove_temp::<String>(zoom_id));
+    } else {
+        ui.ctx().data_mut(|d| d.insert_temp(zoom_id, draft));
     }
 
     IconButton::command(IconId::new("zoom_in"), "view.zoom.in").show(ui);
