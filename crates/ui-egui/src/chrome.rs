@@ -152,7 +152,7 @@ fn title_bar(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
             let home = app.active.is_none() && !app.combine_showing();
             // Exact width: in Arabic the hidden label otherwise reserves its text
             // width and pushes Open far from Home (Sayed, 28 Dec 2026).
-            let (home_rect, _) = ui.allocate_exact_size(egui::vec2(36.0, 36.0), egui::Sense::hover());
+            let (home_rect, _) = ui.allocate_exact_size(egui::vec2(32.0, 32.0), egui::Sense::hover());
             let mut home_ui = ui.new_child(egui::UiBuilder::new().max_rect(home_rect)
                 .layout(egui::Layout::left_to_right(egui::Align::Center)));
             home_ui.set_clip_rect(home_rect);
