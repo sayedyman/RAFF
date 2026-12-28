@@ -40,10 +40,10 @@ const HINTING_PPPS: [f32; 4] = [1.0, 1.25, 1.5, 2.0];
 
 fn primary_families() -> [(FontFamily, &'static str); 4] {
     [
-        (FontFamily::Proportional, "Inter"),
-        (FontFamily::Name("medium".into()), "Inter-Medium"),
-        (FontFamily::Name("semibold".into()), "Inter-SemiBold"),
-        (FontFamily::Monospace, "JetBrainsMono"),
+        (FontFamily::Proportional, "Commissioner"),
+        (FontFamily::Name("medium".into()), "Commissioner-Medium"),
+        (FontFamily::Name("semibold".into()), "AlbertSans-SemiBold"),
+        (FontFamily::Monospace, "SourceCodePro-Medium"),
     ]
 }
 
@@ -208,7 +208,7 @@ fn macos_font_policy_keeps_other_settings_font_bytes_and_fallbacks() {
         assert_eq!(original_bytes, mac_bytes, "font bytes for {name}");
         assert_eq!(data.index, mac_data.index);
         let mut expected = data.tweak.clone();
-        if matches!(name.as_str(), "Inter" | "Inter-Medium" | "Inter-SemiBold" | "JetBrainsMono") {
+        if matches!(name.as_str(), "Inter" | "Inter-Medium" | "Inter-SemiBold" | "JetBrainsMono" | "Commissioner" | "Commissioner-Medium" | "Commissioner-SemiBold" | "AlbertSans-Medium" | "AlbertSans-SemiBold" | "AlbertSans-Bold" | "SourceCodePro" | "SourceCodePro-Medium") {
             expected.hinting = Some(false);
         }
         assert_eq!(mac_data.tweak, expected, "all other settings for {name}");
