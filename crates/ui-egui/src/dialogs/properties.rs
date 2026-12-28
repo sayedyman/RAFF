@@ -254,7 +254,7 @@ impl PdfCraftApp {
             PropertiesDialog::new(PROPERTIES_KEY, tl!("Document Properties").to_string(), tabs.clone(), Bind::bound(fields))
                 .into_param_dialog()
                 .row_gap(Gap::Item)
-                .shaped(|dialog| dialog.roomy(true).least_width(LeastWidth::WideDialog).initial_focus(Initial::Keep))
+                .shaped(|dialog| dialog.roomy(true).least_width(LeastWidth::WideDialog).initial_focus(Initial::Keep).resizable(true).overlay(|o| o.size(egui::vec2(860.0, 560.0)).size_limits(craft::ui::contract::SizeLimits::new(egui::vec2(860.0,560.0), egui::vec2(860.0,560.0))).resizable(false)))
         })
         .tab(tab.index())
         .held_ok();

@@ -643,7 +643,7 @@ impl PdfCraftApp {
                 ("typography.label.size", 13.0),
                 ("typography.caption.size", 11.0),
                 ("space.gap.item", 8.0),
-                ("size.bar.title", 52.0),
+                ("size.bar.title", 48.0),
             ] {
                 sizes.comfortable.insert(path.into(), craft::theme::SizeValue::Number(value));
             }

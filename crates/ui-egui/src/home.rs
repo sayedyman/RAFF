@@ -6,6 +6,23 @@ use std::collections::HashMap;
 use crate::{PdfCraftApp, panels::human_size};
 
 pub mod folders_ui;
+/// A button that visibly reacts: hover lightens, press darkens/shrinks label, pointer cursor.
+pub(crate) fn interactive_button(ui:&mut egui::Ui,label:&str,size:egui::Vec2,fill:egui::Color32,text_color:egui::Color32,border:Option<egui::Color32>,primary:bool)->egui::Response{
+ let (rect,resp)=ui.allocate_exact_size(size,egui::Sense::click());
+ let resp=resp.on_hover_cursor(egui::CursorIcon::PointingHand);
+ let t=ui.ctx().animate_bool(resp.id.with("hover"),resp.hovered()||resp.is_pointer_button_down_on());
+ let lerp=|a:egui::Color32,b:egui::Color32| egui::Color32::from_rgb((a.r() as f32+(b.r() as f32-a.r() as f32)*t) as u8,(a.g() as f32+(b.g() as f32-a.g() as f32)*t) as u8,(a.b() as f32+(b.b() as f32-a.b() as f32)*t) as u8);
+ let hover=if primary{egui::Color32::from_rgb(0x9D,0xAC,0x7E)}else{egui::Color32::from_rgb(0x25,0x25,0x25)};
+ let mut bg=lerp(fill,hover);
+ if resp.is_pointer_button_down_on(){bg=lerp(bg,egui::Color32::BLACK);}
+ let painter=ui.painter();
+ painter.rect_filled(rect,11.0,bg);
+ if let Some(b)=border{painter.rect_stroke(rect,11.0,egui::Stroke::new(if resp.hovered(){1.5}else{1.0},if resp.hovered()&&primary{b}else{b}),egui::StrokeKind::Inside);}
+ let font=if resp.is_pointer_button_down_on(){14.0}else{15.0};
+ painter.text(rect.center(),egui::Align2::CENTER_CENTER,label,egui::FontId::proportional(font),text_color);
+ resp
+}
+
 pub mod library_ui;
 
 /// Draw Home and dispatch what it asked for.
@@ -202,20 +219,20 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing.x = 14.0;
                             ui.label(egui::RichText::new(format!("Raff {}", pdfcraft_engine::build_info::version())).size(15.0).strong());
-                            if ui.add(egui::Button::new(egui::RichText::new(crate::i18n::t("Copy version info")).size(14.0)).fill(card).stroke(egui::Stroke::new(1.0, border)).corner_radius(10.0).min_size(egui::vec2(180.0, 44.0))).clicked() {
+                            if interactive_button(ui, crate::i18n::t("Copy version info"), egui::vec2(180.0,44.0), card, if data.dark {egui::Color32::from_rgb(0xF0,0xEE,0xE8)} else {egui::Color32::from_rgb(0x25,0x27,0x20)}, Some(border), false).clicked() {
                                 ui.ctx().copy_text(format!("Raff {}", pdfcraft_engine::build_info::version()));
                             }
                         });
                         ui.add_space(14.0);
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing.x = 12.0;
-                            if ui.add(egui::Button::new(egui::RichText::new(crate::i18n::t("Open GitHub")).size(15.0).strong()).fill(card).stroke(egui::Stroke::new(1.0, border)).corner_radius(11.0).min_size(egui::vec2(190.0, 52.0))).clicked() {
+                            if interactive_button(ui, crate::i18n::t("Open GitHub"), egui::vec2(190.0,52.0), card, if data.dark {egui::Color32::from_rgb(0xF0,0xEE,0xE8)} else {egui::Color32::from_rgb(0x25,0x27,0x20)}, Some(border), false).clicked() {
                                 ui.ctx().open_url(egui::OpenUrl::new_tab("https://github.com/sayedyman/RAFF"));
                             }
-                            if ui.add(egui::Button::new(egui::RichText::new(crate::i18n::t("Open Portfolio")).size(15.0).strong()).fill(card).stroke(egui::Stroke::new(1.0, border)).corner_radius(11.0).min_size(egui::vec2(200.0, 52.0))).clicked() {
+                            if interactive_button(ui, crate::i18n::t("Open Portfolio"), egui::vec2(200.0,52.0), card, if data.dark {egui::Color32::from_rgb(0xF0,0xEE,0xE8)} else {egui::Color32::from_rgb(0x25,0x27,0x20)}, Some(border), false).clicked() {
                                 ui.ctx().open_url(egui::OpenUrl::new_tab("https://sayedportfolio.online"));
                             }
-                            if ui.add(egui::Button::new(egui::RichText::new(crate::i18n::t("Check for updates")).size(15.0).strong().color(accent_text)).fill(accent).corner_radius(11.0).min_size(egui::vec2(220.0, 52.0))).clicked() {
+                            if interactive_button(ui, crate::i18n::t("Check for updates"), egui::vec2(220.0,52.0), accent, accent_text, None, true).clicked() {
                                 check_updates = true;
                             }
                         });

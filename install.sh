@@ -48,7 +48,7 @@ mv -f "$tmp" "$APP_IMAGE"
 trap - EXIT
 
 # Icon for the desktop entry (best effort: Raff still runs without it).
-curl -fsSL -o "$ICON_DIR/raff.png" \
+curl -fsSL -o "$ICON_DIR/online.sayedportfolio.raff.png" \
     "https://raw.githubusercontent.com/$REPO/main/assets/raff/raff-icon-256.png" \
     || echo "warning: could not download the Raff icon; continuing." >&2
 

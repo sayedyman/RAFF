@@ -849,7 +849,9 @@ pub fn show(lib: &mut Library, ui: &mut egui::Ui, progress_map: &HashMap<String,
         }
         let add_label = if collapsed { "+".to_string() } else { format!("+ {}", tl!("Import Books")) };
         let (add_rect, add) = side.allocate_exact_size(egui::vec2(side.available_width(), 44.0), egui::Sense::click());
-        side.painter().rect_filled(add_rect, 10.0, pal::accent());
+        let add = add.on_hover_cursor(egui::CursorIcon::PointingHand);
+        let add_bg = if add.is_pointer_button_down_on() { egui::Color32::from_rgb(0x65,0x73,0x4F) } else if add.hovered() { egui::Color32::from_rgb(0x9D,0xAC,0x7E) } else { pal::accent() };
+        side.painter().rect_filled(add_rect, 10.0, add_bg);
         side.painter().text(add_rect.center(), egui::Align2::CENTER_CENTER, add_label,
             egui::FontId::proportional(15.0), pal::accent_text());
         let add = if collapsed { add.on_hover_text(tl!("Import Books")) } else { add };
@@ -1379,12 +1381,7 @@ fn hero_card(lib: &Library, ui: &mut egui::Ui, book: &Book, page: usize, frac: f
         egui::vec2(160.0, 44.0),
     );
     let mut btn_ui = ui.new_child(egui::UiBuilder::new().max_rect(btn_rect).layout(egui::Layout::centered_and_justified(egui::Direction::LeftToRight)));
-    let go = btn_ui.add(
-        egui::Button::new(text(tl!("Continue").to_string(), 15.0, pal::accent_text()).strong())
-            .fill(pal::accent())
-            .corner_radius(10.0)
-            .min_size(egui::vec2(160.0, 44.0)),
-    );
+    let go = crate::home::interactive_button(&mut btn_ui, tl!("Continue"), egui::vec2(160.0,44.0), pal::accent(), pal::accent_text(), None, true);
     if go.clicked() {
         open_book(book, asked);
     }

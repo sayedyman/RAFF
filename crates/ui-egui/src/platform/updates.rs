@@ -92,6 +92,8 @@ impl PdfCraftApp {
             .frame(egui::Frame::new().fill(if ctx.global_style().visuals.dark_mode { egui::Color32::from_rgb(0x17,0x17,0x17) } else { egui::Color32::from_rgb(0xFF,0xFE,0xFA) }).stroke(egui::Stroke::new(1.0, if ctx.global_style().visuals.dark_mode { egui::Color32::from_rgb(0x39,0x42,0x39) } else { egui::Color32::from_rgb(0xDE,0xDC,0xD3) })).corner_radius(16.0).inner_margin(egui::Margin::same(26)))
             .show(ctx, |ui| {
                 ui.set_width(480.0);
+                ui.horizontal(|ui| { ui.label(egui::RichText::new("RAFF").size(13.0).strong().color(egui::Color32::from_rgb(0x87,0x96,0x6A))); ui.label(egui::RichText::new(crate::i18n::t("Check for updates")).size(13.0).weak()); });
+                ui.add_space(14.0);
                 match &popup {
                     UpdatePopup::Checking => {
                         ui.horizontal(|ui| {
@@ -100,11 +102,11 @@ impl PdfCraftApp {
                         });
                     }
                     UpdatePopup::UpToDate => {
-                        ui.label(egui::RichText::new(crate::i18n::t("Raff is up to date")).size(20.0).strong());
+                        ui.horizontal(|ui| { ui.label(egui::RichText::new("✓").size(22.0).strong().color(egui::Color32::from_rgb(0x87,0x96,0x6A))); ui.label(egui::RichText::new(crate::i18n::t("Raff is up to date")).size(20.0).strong()); });
                         ui.add_space(8.0);
                         ui.label(crate::i18n::t("You already have the latest version."));
                         ui.add_space(18.0);
-                        if ui.add(egui::Button::new(egui::RichText::new(crate::i18n::t("OK")).size(15.0).strong()).corner_radius(10.0).min_size(egui::vec2(140.0, 46.0))).clicked() {
+                        if ui.add(egui::Button::new(egui::RichText::new(crate::i18n::t("Got it")).size(15.0).strong()).fill(egui::Color32::from_rgb(0x87,0x96,0x6A)).corner_radius(10.0).min_size(egui::vec2(140.0, 46.0))).clicked() {
                             close = true;
                         }
                     }
@@ -121,7 +123,7 @@ impl PdfCraftApp {
                         ui.add_space(8.0);
                         ui.label(crate::i18n::t("The update could not be downloaded or installed. Try again later."));
                         ui.add_space(18.0);
-                        if ui.add(egui::Button::new(egui::RichText::new(crate::i18n::t("OK")).size(15.0).strong()).corner_radius(10.0).min_size(egui::vec2(140.0, 46.0))).clicked() {
+                        if ui.add(egui::Button::new(egui::RichText::new(crate::i18n::t("Got it")).size(15.0).strong()).fill(egui::Color32::from_rgb(0x87,0x96,0x6A)).corner_radius(10.0).min_size(egui::vec2(140.0, 46.0))).clicked() {
                             close = true;
                         }
                     }
@@ -135,10 +137,10 @@ impl PdfCraftApp {
                         });
                         ui.add_space(18.0);
                         ui.horizontal(|ui| {
-                            if ui.add(egui::Button::new(egui::RichText::new(crate::i18n::t("Download")).size(15.0).strong()).corner_radius(10.0).min_size(egui::vec2(170.0, 48.0))).clicked() {
+                            if ui.add(egui::Button::new(egui::RichText::new(crate::i18n::t("Update Now")).size(15.0).strong()).fill(egui::Color32::from_rgb(0x87,0x96,0x6A)).corner_radius(10.0).min_size(egui::vec2(170.0, 48.0))).clicked() {
                                 download = Some(asset.clone());
                             }
-                            if ui.add(egui::Button::new(egui::RichText::new(crate::i18n::t("Cancel")).size(15.0)).corner_radius(10.0).min_size(egui::vec2(140.0, 48.0))).clicked() {
+                            if ui.add(egui::Button::new(egui::RichText::new(crate::i18n::t("Later")).size(15.0)).corner_radius(10.0).min_size(egui::vec2(140.0, 48.0))).clicked() {
                                 close = true;
                             }
                         });

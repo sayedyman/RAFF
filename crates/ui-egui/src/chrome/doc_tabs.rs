@@ -124,7 +124,9 @@ pub(crate) fn strip(app: &mut PdfCraftApp, ui: &mut egui::Ui, place: Place) {
         painter.rect_filled(egui::Rect::from_x_y_ranges(rect.x_range(), pill.bottom()..=rect.bottom()), 0.0, bar_bg);
         painter.rect_filled(egui::Rect::from_x_y_ranges(rect.left()..=pill.left(), pill.y_range()), 0.0, bar_bg);
         painter.rect_filled(egui::Rect::from_x_y_ranges(pill.right()..=rect.right(), pill.y_range()), 0.0, bar_bg);
-        painter.rect_stroke(pill, 6.0, egui::Stroke::new(1.0, border), egui::StrokeKind::Inside);
+        // Erase the framework tab's outer frame entirely (frame-in-frame), corners included.
+        painter.rect_stroke(rect.expand(1.0), 0.0, egui::Stroke::new(3.0, bar_bg), egui::StrokeKind::Inside);
+        painter.rect_stroke(pill, 8.0, egui::Stroke::new(1.0, border), egui::StrokeKind::Inside);
     }
     let group_rects = paint_group_overlays(app, ui, &output.tab_rects);
     let response = output.response.response.clone();
@@ -248,7 +250,9 @@ fn show_strip_row<'a>(
             let left = after.min(slot.left()).min(end - held).max(start);
             // In Arabic the strip rect starts ~80px right of Home (hidden label
             // width); Open sits tight after Home like English (Sayed, 28 Dec 2026).
-            let left = if crate::i18n::current().rtl() && item_count == 0 { 53.0 } else { left };
+            let left = if crate::i18n::current().rtl() && item_count == 0 { 53.0 }
+                else if crate::i18n::current().rtl() { (clip.right() - held.max(84.0) - 16.0).max(start) }
+                else { left };
             {
                 let cy = strip.tab_rects.last().map_or(slot.center().y, |(_, tab)| tab.center().y);
                 (egui::Rect::from_min_max(egui::pos2(left, cy - 16.0), egui::pos2(left + held.max(84.0), cy + 16.0)), false)
