@@ -561,8 +561,149 @@ pub fn key_name(s: &str) -> &str {
     lang.i18n().get(lang.lang, "key", s).unwrap_or(s)
 }
 
+
+/// Raff's own strings (library home, About) in Arabic: not in craft-i18n, so they
+/// live here. RAFF the logo stays English.
+fn raff_ar(s: &str) -> Option<&'static str> {
+    Some(match s {
+        "My Library" => "مكتبتي", "Favorites" => "المفضلة", "Import Books" => "استيراد الكتب",
+        "All books" => "كل الكتب", "All Books" => "كل الكتب", "Continue reading" => "متابعة القراءة",
+        "Recently added" => "أضيف مؤخراً", "Recently read" => "قُرئ مؤخراً", "Tools" => "الأدوات",
+        "Settings" => "الإعدادات", "MAIN" => "الرئيسية", "SETTINGS" => "الإعدادات",
+        "Back to Library" => "العودة إلى المكتبة", "Library Folder" => "مجلد المكتبة",
+        "General and Interface" => "عام والواجهة", "Appearance" => "المظهر",
+        "Documents and View" => "المستندات والعرض", "Comments" => "التعليقات",
+        "Fill and Sign" => "التعبئة والتوقيع", "AI Integrations" => "تكاملات الذكاء الاصطناعي",
+        "About" => "حول", "About Raff" => "حول رَفّ", "Welcome to Raff" => "مرحباً بك في رَفّ",
+        "Get started" => "ابدأ", "Your library folder" => "مجلد مكتبتك",
+        "Choose library folder" => "اختر مجلد المكتبة", "Choose your books folder" => "اختر مجلد كتبك",
+        "Current folder" => "المجلد الحالي", "Change folder" => "تغيير المجلد",
+        "Search whole device" => "البحث في الجهاز كله", "No folder chosen yet" => "لم يُختر مجلد بعد",
+        "Search books, authors…" => "ابحث عن الكتب والمؤلفين…", "Filter" => "تصفية", "Sort" => "ترتيب",
+        "All" => "الكل", "All tags" => "كل الوسوم", "Title" => "العنوان", "Author" => "المؤلف",
+        "Pages" => "الصفحات", "pages" => "صفحة", "Page" => "صفحة", "of" => "من",
+        "Grid" => "شبكة", "List" => "قائمة", "Tags" => "الوسوم", "+ Tags" => "+ وسوم",
+        "Add tag" => "إضافة وسم", "New tag\u{2026}" => "وسم جديد…",
+        "Choose existing tags, or create a new one." => "اختر وسوماً موجودة أو أنشئ وسماً جديداً.",
+        "No tags yet. Create the first one below." => "لا وسوم بعد. أنشئ أول وسم بالأسفل.",
+        "Set status" => "تعيين الحالة", "No status" => "بدون حالة", "Reading" => "أقرأه",
+        "Finished" => "أنهيته", "Up next" => "التالي", "Continue" => "متابعة",
+        "CONTINUE READING" => "متابعة القراءة", "Last page" => "آخر صفحة",
+        "0% · Not started yet" => "0% · لم يبدأ بعد", "Recent" => "الأخيرة",
+        "Add to Favorites" => "إضافة إلى المفضلة", "Remove from Favorites" => "إزالة من المفضلة",
+        "Favorite" => "مفضل", "Favorited" => "في المفضلة",
+        "Collapse sidebar" => "طي الشريط الجانبي", "Show sidebar" => "إظهار الشريط الجانبي",
+        "Raff by Sayed Elghanam" => "رَفّ بواسطة سيد الغنام",
+        "Scanning your books…" => "جارٍ فحص كتبك…",
+        "Searching this device for books…" => "جارٍ البحث عن الكتب في هذا الجهاز…",
+        "Found on this device" => "وُجد على هذا الجهاز", "Close" => "إغلاق", "Open" => "فتح",
+        "Open file" => "فتح ملف", "Pinned Tools" => "الأدوات المثبتة", "Unpin" => "إلغاء التثبيت",
+        "Pin a tool…" => "تثبيت أداة…", "Pin a folder…" => "تثبيت مجلد…",
+        "Every PDF tool, one place. The library stays the home." => "كل أدوات PDF في مكان واحد. المكتبة هي البيت.",
+        "No books match. Add PDF or EPUB files to the folder, or clear the filters." => "لا كتب مطابقة. أضف ملفات PDF أو EPUB إلى المجلد أو امسح عوامل التصفية.",
+        "Choose the one folder that holds your books. Raff reads your library from it; your files stay where they are." => "اختر المجلد الواحد الذي يضم كتبك. يقرأ رَفّ مكتبتك منه وتبقى ملفاتك في مكانها.",
+        "Your books, your space. Choose the folder that holds your books and Raff reads your library from it; your files stay where they are." => "كتبك، مساحتك. اختر المجلد الذي يضم كتبك ويقرأ رَفّ مكتبتك منه وتبقى ملفاتك في مكانها.",
+        "Contributors" => "المساهمون", "Privacy" => "الخصوصية", "Copy version info" => "نسخ معلومات الإصدار",
+        "Raff works offline. No telemetry, no account, and no cloud processing unless you add a provider." => "يعمل رَفّ دون اتصال. لا تتبع ولا حساب ولا معالجة سحابية ما لم تضف مزوداً.",
+
+        // Settings, every tab (Sayed, 28 Dec 2026): anything craft-i18n leaves English.
+        "Theme & Surface" => "الثيم والسطح", "Appearance Mode" => "وضع المظهر",
+        "Motion" => "الحركة", "Dark Active" => "الداكن مفعّل", "Light Active" => "الفاتح مفعّل",
+        "Light" => "فاتح", "Dark" => "داكن", "System" => "النظام",
+        "Sync with system" => "مزامنة مع النظام", "Full" => "كاملة", "Reduced" => "مخفّضة",
+        "Library folder" => "مجلد المكتبة", "General & Interface" => "عام والواجهة",
+        "Documents and view" => "المستندات والعرض", "Comment" => "التعليقات",
+        "Fill & Sign" => "التعبئة والتوقيع", "Reset Section" => "إعادة تعيين القسم",
+        "Auto" => "تلقائي", "Auto ({percent}%)" => "تلقائي ({percent}%)",
+        "Interface language" => "لغة الواجهة", "Interface size" => "حجم الواجهة",
+        "Auto follows the system's text size. Pages always render at the display's full resolution." => "يتبع التلقائي حجم نص النظام. تُعرض الصفحات دائماً بدقة الشاشة الكاملة.",
+        "Tools panel side" => "جانب لوحة الأدوات", "Navigation rail side" => "جانب شريط التنقل",
+        "Page navigation controls" => "عناصر التنقل بين الصفحات", "Animation effects" => "تأثيرات الحركة",
+        "Left" => "يسار", "Right" => "يمين", "In the rail" => "في الشريط الجانبي",
+        "In a bar at the top" => "في شريط بالأعلى", "Use system setting" => "استخدام إعداد النظام",
+        "On" => "مفعّلة", "Off" => "معطّلة",
+        "Reopen the files that were open when Raff last closed" => "إعادة فتح الملفات التي كانت مفتوحة عند إغلاق رَفّ آخر مرة",
+        "Restore the last view (page, zoom and page display) when a document is opened again" => "استعادة آخر عرض (الصفحة والتكبير وعرض الصفحات) عند فتح المستند مرة أخرى",
+        "Reload documents when their files change on disk" => "إعادة تحميل المستندات عند تغيّر ملفاتها على القرص",
+        "Show a notice when a document is secured" => "إظهار إشعار عند تأمين مستند",
+        "Show validation marks over signed signatures" => "إظهار علامات التحقق فوق التوقيعات الموقّعة",
+        "Recent files to keep" => "الملفات الأخيرة المحفوظة",
+        "Lowering this forgets the oldest files. At 0 there is no list." => "تقليل هذا العدد ينسى أقدم الملفات. عند 0 لا توجد قائمة.",
+        "Use system title bar" => "استخدام شريط عنوان النظام",
+        "Show a basic title bar for the window buttons instead of the tab strip." => "إظهار شريط عنوان بسيط لأزرار النافذة بدلاً من شريط التبويبات.",
+        "Show a basic title bar for the window buttons instead of the tab strip. GNOME doesn't draw title bars for apps, so this one doesn't follow its theme." => "إظهار شريط عنوان بسيط لأزرار النافذة بدلاً من شريط التبويبات. لا يرسم GNOME أشرطة عنوان للتطبيقات، لذا لا يتبع هذا الشريط ثيمه.",
+        "Reading colours" => "ألوان القراءة", "Text" => "النص", "Page background" => "خلفية الصفحة",
+        "Only change the colour of black text or line art" => "تغيير لون النص الأسود أو الخطوط فقط",
+        "Change the colour of line art as well as text" => "تغيير لون الخطوط أيضاً إلى جانب النص",
+        "Show Page Edge Shadows" => "إظهار ظلال حواف الصفحة", "Highlight fields" => "تمييز الحقول",
+        "Custom" => "مخصص", "Black on white" => "أسود على أبيض", "White on black" => "أبيض على أسود",
+        "Yellow on black" => "أصفر على أسود", "Green on black" => "أخضر على أسود",
+        "Colours are remapped while rendering; the document itself never changes." => "تُعاد خريطة الألوان أثناء العرض؛ المستند نفسه لا يتغير أبداً.",
+        "Default workspace mode" => "وضع مساحة العمل الافتراضي",
+        "Used when opening PDFs. An explicit launch or control mode takes precedence for the session." => "يُستخدم عند فتح ملفات PDF. وضع التشغيل أو التحكم الصريح له الأولوية في الجلسة.",
+        "Show form field reminder" => "إظهار تذكير حقول النموذج",
+        "Default page display" => "عرض الصفحات الافتراضي", "Single page" => "صفحة واحدة",
+        "Two-page view" => "عرض صفحتين", "Continuous scrolling" => "التمرير المستمر",
+        "Show gaps between pages" => "إظهار فجوات بين الصفحات",
+        "Hide gaps to join page edges. Margins inside the PDF remain unchanged." => "إخفاء الفجوات لوصل حواف الصفحات. تبقى الهوامش داخل PDF كما هي.",
+        "Full screen fills the screen with one page at a time" => "ملء الشاشة يعرض صفحة واحدة في كل مرة",
+        "Turn off to keep the page display, such as continuous scrolling, in full screen." => "عطّله للحفاظ على عرض الصفحات، مثل التمرير المستمر، في ملء الشاشة.",
+        "Esc leaves full screen" => "Esc يخرج من ملء الشاشة",
+        "Turn off so that only Ctrl+L (⌘L on macOS) leaves full screen, as for a kiosk display." => "عطّله ليخرج Ctrl+L فقط (⌘L على macOS) من ملء الشاشة، كما في شاشات الأكشاك.",
+        "Default zoom" => "التكبير الافتراضي", "Fit to width" => "ملاءمة العرض",
+        "Zoom to page level" => "تكبير لمستوى الصفحة",
+        "Used when a PDF doesn't ask for a layout or zoom. Continuous scrolling never snaps between pages." => "يُستخدم عندما لا يطلب PDF تخطيطاً أو تكبيراً. التمرير المستمر لا يقفز بين الصفحات أبداً.",
+        "Custom zoom (%)" => "تكبير مخصص (%)",
+        "Always use my default zoom and page layout" => "استخدم دائماً التكبير وتخطيط الصفحات الافتراضيين",
+        "Open web and email addresses written in the page text" => "فتح عناوين الويب والبريد المكتوبة في نص الصفحة",
+        "Only web (http, https) and email addresses open, and Raff asks first, as for other links." => "تُفتح عناوين الويب (http وhttps) والبريد فقط، ويسأل رَفّ أولاً كما مع الروابط الأخرى.",
+        "Footer excluded from text selection (% of page height)" => "التذييل المستبعد من تحديد النص (% من ارتفاع الصفحة)",
+        "Skip text in the bottom part of each page when selecting and copying. Set to 0 to include the whole page." => "تخطَّ النص في الجزء السفلي من كل صفحة عند التحديد والنسخ. عيّنه 0 لشمل الصفحة كلها.",
+        "Units" => "الوحدات", "For page sizes and margins." => "لأحجام الصفحات والهوامش.",
+        "Show art, trim and bleed boxes" => "إظهار صناديق العمل والقص والهوامش",
+        "Box edge marks: bleed has one tick, trim has two, and art has three." => "علامات حواف الصناديق: الهامش له علامة واحدة، والقص علامتان، والعمل ثلاث.",
+        "Scroll speed (mouse wheel and arrow keys)" => "سرعة التمرير (عجلة الفأرة ومفاتيح الأسهم)",
+        "Slow" => "بطيئة", "Normal" => "عادية", "Fast" => "سريعة",
+        "Invert middle-button drag" => "عكس سحب الزر الأوسط",
+        "Panning or auto-scrolling with the middle (wheel) button moves the page the other way." => "التحريك أو التمرير التلقائي بالزر الأوسط (العجلة) يحرّك الصفحة في الاتجاه الآخر.",
+        "Name on new comments" => "الاسم على التعليقات الجديدة",
+        "Hide hover previews for highlights without comment text" => "إخفاء معاينات التمرير للتمييزات بلا نص تعليق",
+        "Flatten Fill & Sign when saving" => "تسطيح التعبئة والتوقيع عند الحفظ",
+        "Text, marks and signatures become part of the page. Other comments stay editable." => "يصبح النص والعلامات والتوقيعات جزءاً من الصفحة. تبقى التعليقات الأخرى قابلة للتحرير.",
+        "Otherwise, ask on the first save after a signature is placed" => "وإلا، اسأل عند أول حفظ بعد وضع توقيع",
+        "Fill & Sign dates" => "تواريخ التعبئة والتوقيع", "Pattern" => "النمط",
+        "Date format" => "تنسيق التاريخ", "Language" => "اللغة",
+        "Same as interface ({language})" => "مثل الواجهة ({language})",
+        "Today: {date}" => "اليوم: {date}",
+        "yyyy or yy year · m or mm month · mmm or mmmm month name · d or dd day · ddd or dddd weekday. H, h, M, s and t are time letters and can't be used on their own: put {escape} before a letter to show it as is." => "yyyy أو yy للسنة · m أو mm للشهر · mmm أو mmmm لاسم الشهر · d أو dd لليوم · ddd أو dddd ليوم الأسبوع. H وh وM وs وt حروف وقت ولا تُستخدم وحدها: ضع {escape} قبل الحرف لإظهاره كما هو.",
+        "{chars} can't be written into the PDF yet: Fill & Sign text is Western European only. Pick a numeric format such as dd.mm.yyyy." => "لا يمكن كتابة {chars} في PDF بعد: نص التعبئة والتوقيع بأوروبا الغربية فقط. اختر تنسيقاً رقمياً مثل dd.mm.yyyy.",
+        "Use JavaScript" => "استخدام JavaScript",
+        "Scripts run in a sandbox without file or network access. A script that asks to open a web page needs your permission first. With JavaScript off, Acrobat's standard format, validate and calculate functions still work." => "تعمل البرامج النصية في بيئة معزولة بلا وصول للملفات أو الشبكة. البرنامج الذي يطلب فتح صفحة ويب يحتاج إذنك أولاً. مع إيقاف JavaScript تبقى دوال Acrobat القياسية للتنسيق والتحقق والحساب تعمل.",
+        "Let AI agents use this window" => "السماح لوكلاء الذكاء الاصطناعي باستخدام هذه النافذة",
+        "Agents reach the open window through pdfcraft-cli mcp, on the Control Port (0: any free port)." => "يصل الوكلاء إلى النافذة المفتوحة عبر pdfcraft-cli mcp، على منفذ التحكم (0: أي منفذ حر).",
+        "Allow Agent Control" => "السماح بتحكم الوكلاء", "Control Port" => "منفذ التحكم",
+        "Folder agents can open from" => "المجلد الذي يفتح منه الوكلاء",
+        "Folder agents can save to" => "المجلد الذي يحفظ فيه الوكلاء",
+        "Browse..." => "استعراض...", "None" => "لا شيء", "When Raff is closed" => "عند إغلاق رَفّ",
+        "Open Raff" => "فتح رَفّ", "Work without a window" => "العمل بلا نافذة",
+        "Ask to open Raff" => "السؤال عن فتح رَفّ",
+        "All tools" => "كل الأدوات", "Read" => "قراءة", "Edit" => "تحرير",
+        "Convert" => "تحويل", "E-Sign" => "التوقيع الإلكتروني",
+
+        "Raff is a personal ebook library and PDF reader/editor for Linux: one folder of books as a cover grid, with tags, favorites, reading status and progress that resumes where you left off." => "رَفّ مكتبة كتب شخصية وقارئ ومحرر PDF للينكس: مجلد واحد من الكتب في شبكة أغلفة، مع وسوم ومفضلة وحالة قراءة وتقدم يستأنف من حيث توقفت.",
+        "Added in Raff: the library home (Continue Reading, Recently Added, Favorites), book tags and status, highlights and notes with Markdown export, and the Raff design system." => "المضاف في رَفّ: الرئيسية (متابعة القراءة، أضيف مؤخراً، المفضلة)، وسوم الكتب وحالتها، التمييزات والملاحظات مع تصدير Markdown، ونظام تصميم رَفّ.",
+        "By Sayed Elghanam." => "بواسطة سيد الغنام.",
+        "Raff is a fork of PdfCraft; the original PdfCraft contributors are credited in the Contributors tab." => "رَفّ فرع من PdfCraft؛ مساهمو PdfCraft الأصليون مذكورون في تبويب المساهمين.",
+        "Contents" => "المحتويات", "Highlights & Notes" => "التمييزات والملاحظات",
+        "Search in book" => "البحث في الكتاب", "Export notes" => "تصدير الملاحظات",
+        "Copy all notes" => "نسخ كل الملاحظات", "Home" => "الرئيسية",
+        _ => return None,
+    })
+}
+
 /// Translate an English UI string; unknown strings come back unchanged.
 pub fn tr(lang: Lang, s: &str) -> &str {
+    if lang.code() == "ar" { if let Some(ar) = raff_ar(s) { return ar; } }
     lang.i18n().t(lang.lang, s)
 }
 
@@ -579,6 +720,7 @@ pub fn words(wording: &str) -> String {
 
 /// Like [`tr`], for an English string that needs a disambiguating `context`.
 pub fn tr_ctx<'a>(lang: Lang, context: &str, s: &'a str) -> &'a str {
+    if lang.code() == "ar" { if let Some(ar) = raff_ar(s) { return ar; } }
     lang.i18n().tc(lang.lang, context, s)
 }
 
@@ -693,6 +835,13 @@ pub fn menu_label(id: &str, label: &str) -> String {
 /// The form is the language's CLDR category; `{n}` is written in `0`–`9` without grouping or
 /// isolate marks, as PdfCraft always has.
 pub fn trn(lang: Lang, n: u64, one: &str, other: &str) -> String {
+    if lang.code() == "ar" {
+        match other {
+            "{n} books" => return format!("{n} كتاب"),
+            "{n} authors" => return format!("{n} مؤلف"),
+            _ => {}
+        }
+    }
     lang.i18n().trn_plain(lang.lang, n, one, other)
 }
 
