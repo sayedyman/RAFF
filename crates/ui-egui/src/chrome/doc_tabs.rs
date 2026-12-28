@@ -175,7 +175,6 @@ fn build_strip_entries(app: &mut PdfCraftApp, ui: &egui::Ui, place: Place) -> (V
             icon: None,
         });
     }
-
     (entries, seen_groups, has_combine)
 }
 
@@ -202,6 +201,7 @@ fn show_strip_row<'a>(
     let bar_clip = ui.clip_rect();
     let height = craft::ui::runtime::env::Env::of(ui).tokens.size.bar.title;
     let mut shown = None;
+    ui.set_clip_rect(bar_clip.expand2(egui::vec2(0.0, 6.0)));
     let row = Row::new().sizing(Sizing::Fill).show(ui, |ui, _| {
         let strip = show_strip(ui, make_strip());
         let memory = ui.scope_id().with("document-tabs-trailing-width");
@@ -210,7 +210,8 @@ fn show_strip_row<'a>(
         // Centre Open in the whole bar, including when translated text is taller than a tab.
         let slot = egui::Rect::from_x_y_ranges(slot.x_range(), top..=top + height);
         let all_show = strip.tab_rects.len() == item_count;
-        let rtl = ui.layout().prefer_right_to_left();
+        // Home + tabs + Open fixed at the left even in Arabic RTL (Sayed, 28 Dec 2026).
+        let rtl = false;
         // Reflect the input rectangles into left-to-right coordinates, then reflect the result back.
         // This keeps the same room for the translated button on both sides of the title bar.
         let flow = Flow::new(strip.response.response.rect, rtl);
@@ -221,7 +222,10 @@ fn show_strip_row<'a>(
             let start = flow.rect().left();
             let after = strip.tab_rects.last().map_or(start, |(_, tab)| flow.to_physical(*tab).right() + ui.spacing().item_spacing.x);
             let left = after.min(slot.left()).min(end - held).max(start);
-            (egui::Rect::from_min_max(egui::pos2(left, slot.top()), egui::pos2(slot.right().max(left + 400.0), slot.bottom())), false)
+            // In Arabic the strip rect starts ~80px right of Home (hidden label
+            // width); Open sits tight after Home like English (Sayed, 28 Dec 2026).
+            let left = if crate::i18n::current().rtl() && item_count == 0 { 53.0 } else { left };
+            (egui::Rect::from_min_max(egui::pos2(left, slot.top()), egui::pos2(left + held.max(84.0), slot.bottom())), false)
         } else {
             // Overflow pins Open to the visible end of the row while the tabs scroll.
             (egui::Rect::from_min_max(egui::pos2(end - slot.width(), slot.top()), egui::pos2(end, slot.bottom())), true)
@@ -240,8 +244,8 @@ fn show_strip_row<'a>(
                 .response
                 .rect
         });
-        let drawn = shown_open.response.rect.width();
         let open = shown_open.inner;
+        let drawn = open.width();
         if all_show {
             let occupied = strip.tab_rects.iter().fold(open, |rect, (_, tab)| rect.union(*tab));
             window_drag_gap(ui, strip.response.response.rect, occupied);
