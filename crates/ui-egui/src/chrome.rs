@@ -32,9 +32,13 @@ pub(crate) fn shell(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     // Production's dialogs end with their buttons: no close x in the title row.
     craft::ui::dialog::set_close_button(ui.ctx(), false);
     let hidden = app.hidden_interface();
-    let modes_visible = !hidden.mode_bar(app.native_menu.is_some());
+    // Raff: no menu/mode bar on Home (or the Settings tab); it belongs to an open PDF tab.
+    let modes_visible = app.active.is_some() && !hidden.mode_bar(app.native_menu.is_some());
     let window_ui = !hidden.window_ui;
-    let fallback_rail = window_ui && !app.rail_controls_top && side_panels::rail_anchor(app).is_none();
+    // The fallback rail holds the active document's view controls; with no document (Home)
+    // it drew nothing but still reserved its ~49px column as an empty strip beside the
+    // library, so it only stands while a document is active.
+    let fallback_rail = window_ui && app.active_ids().is_some() && !app.rail_controls_top && side_panels::rail_anchor(app).is_none();
     // The view controls in a bar above the document (#5240): the bar is its own row, so it never covers the page.
     let controls_bar = window_ui && app.rail_controls_top && app.active_ids().is_some() && !app.full_screen_document();
     let out = AppShell::new(WindowKey::main())
@@ -46,6 +50,25 @@ pub(crate) fn shell(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
         // with them, Home beside the lights and the tabs reading from the right (production 4448ee940).
         .title_follows_lights(true)
         .title_bar(|_| None, |ui, _, app: &mut PdfCraftApp| title_bar(app, ui))
+        .top(
+            Slot::new("update-banner").visible(app.update_banner.is_some()),
+            |_| None,
+            |ui, _, app: &mut PdfCraftApp| {
+                if let Some((version, url)) = app.update_banner.clone() {
+                    ui.horizontal(|ui| {
+                        ui.label(format!("Raff {version} is available"));
+                        if ui.button(crate::i18n::t("Download")).clicked() {
+                            app.open_url(&url);
+                            app.update_banner = None;
+                        }
+                        if ui.button(crate::i18n::t("Dismiss")).clicked() {
+                            app.update_banner = None;
+                        }
+                    });
+                }
+            },
+        )
+        .top(Slot::new("menus").visible(false), |_| None, |ui, _, app: &mut PdfCraftApp| mode_bar::show_menus(app, ui))
         .top(Slot::new("modes").visible(modes_visible), |_| None, |ui, _, app: &mut PdfCraftApp| mode_bar::show(app, ui))
         .top(
             Slot::new("view-rail-top").visible(controls_bar),
@@ -117,35 +140,30 @@ fn window_body(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
 /// Preferences buttons. The window's caption buttons are the bar's own.
 fn title_bar(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     let ctx = ui.ctx().clone();
-    let (theme_icon, theme_label) = match app.theme_preference {
-        ModeChoice::System => ("monitor", tl!("Use system setting")),
-        ModeChoice::Light => ("sun", tl!("Light gray")),
-        ModeChoice::Dark => ("moon", tl!("Dark gray")),
-    };
-    // The button names the choice it shows; a click steps to the next one.
-    let theme_label = format!("{}: {theme_label}", tl!("Display theme"));
     let embedded = app.embedded;
     // The title bar sits a step darker than the menu and tool bars, so the shown tab, on the panel surface,
     // stands out from the rest and joins the bars under it (#9111, #10264).
     let out = TitleBar::new()
         .surface(SurfaceKind::Background)
-        .trailing(|ui, _| {
-            IconButton::command(IconId::new("circle-help"), "help.shortcuts").show(ui);
-            let theme_button = IconButton::command(IconId::new(theme_icon), ThemeChoice::NextMode.command()).label(theme_label.clone()).show(ui);
-            let opener = theme_button.response().clone();
-            Menu::context(tl!("Appearance"), &opener).show(ui, |ui, _| {
-                let appearance = CommandRef::with_params("app.preferences", serde_json::json!({ "tab": "appearance" }));
-                MenuItem::command(appearance).label(tl!("Appearance settings…")).show(ui);
-            });
-            IconButton::command(IconId::new("settings"), "app.preferences").show(ui);
-        })
         .show(ui, |ui, _| {
+            // Home + tabs + Open stay fixed at the left, home first, even in Arabic
+            // RTL (Sayed, 28 Dec 2026); only the caption buttons keep their side.
+            ui.allocate_ui_with_layout(ui.available_size(), egui::Layout::left_to_right(egui::Align::Center), |ui| {
             let home = app.active.is_none() && !app.combine_showing();
-            if IconButton::new(IconId::new(HOME_ICON)).label(tl!("Home")).selected(home).show(ui).clicked() {
+            // Exact width: in Arabic the hidden label otherwise reserves its text
+            // width and pushes Open far from Home (Sayed, 28 Dec 2026).
+            let (home_rect, _) = ui.allocate_exact_size(egui::vec2(36.0, 36.0), egui::Sense::hover());
+            let mut home_ui = ui.new_child(egui::UiBuilder::new().max_rect(home_rect)
+                .layout(egui::Layout::left_to_right(egui::Align::Center)));
+            home_ui.set_clip_rect(home_rect);
+            let home_clicked = IconButton::new(IconId::new(HOME_ICON)).label(tl!("Home")).selected(home).show(&mut home_ui).clicked();
+            if home_clicked {
                 app.active = None;
                 app.combine_tab.focused = false;
+                app.library.borrow_mut().show_settings = false;
             }
             doc_tabs::strip(app, ui, Place::Main);
+            });
         })
         .output;
     // The current pin can report the move cursor under controls. Reuse the platform hit regions,
