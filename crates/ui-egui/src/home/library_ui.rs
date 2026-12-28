@@ -94,6 +94,8 @@ struct LibraryFile {
     welcomed: bool,
     #[serde(default)]
     welcomed_v2: bool,
+    #[serde(default)]
+    welcomed_v3: bool,
 }
 
 /// A book found in the library folder.
@@ -181,6 +183,7 @@ pub struct Library {
     pub list_view: bool,
     pub welcomed: bool,
     pub welcomed_v2: bool,
+    pub welcomed_v3: bool,
 }
 
 fn config_file() -> Option<PathBuf> {
@@ -218,13 +221,14 @@ impl Library {
             self.books = saved.cached_books;
             self.welcomed = saved.welcomed;
             self.welcomed_v2 = saved.welcomed_v2;
+            self.welcomed_v3 = saved.welcomed_v3;
             self.save();
         }
     }
 
     pub fn save(&self) {
         let Some(file) = config_file() else { return };
-        let saved = LibraryFile { folder: self.folder.clone(), books: self.meta.clone(), cached_books: self.books.clone(), welcomed: self.welcomed, welcomed_v2: self.welcomed_v2 };
+        let saved = LibraryFile { folder: self.folder.clone(), books: self.meta.clone(), cached_books: self.books.clone(), welcomed: self.welcomed, welcomed_v2: self.welcomed_v2, welcomed_v3: self.welcomed_v3 };
         if let Ok(text) = serde_json::to_string_pretty(&saved) {
             if let Some(parent) = file.parent() {
                 let _ = std::fs::create_dir_all(parent);
@@ -902,23 +906,62 @@ pub fn show(lib: &mut Library, ui: &mut egui::Ui, progress_map: &HashMap<String,
 }
 
 fn library_view(lib: &mut Library, ui: &mut egui::Ui, progress_map: &HashMap<String, f32>, data: &HomeData, asked: &mut Vec<LibAsked>) {
-    if !lib.welcomed_v2 {
-        egui::Frame::new().fill(pal::card()).stroke(egui::Stroke::new(1.0, pal::border())).corner_radius(14.0)
-            .inner_margin(egui::Margin::same(20)).show(ui, |ui| {
-                ui.label(strong(tl!("Welcome to Raff").to_string(), 20.0));
-                ui.add_space(6.0);
-                ui.label(text(tl!("Your books, your space. Choose the folder that holds your books and Raff reads your library from it; your files stay where they are.").to_string(), 14.0, pal::muted()));
-                ui.add_space(6.0);
-                ui.label(text(tl!("By Sayed Elghanam.").to_string(), 13.0, pal::muted()));
-                ui.add_space(12.0);
-                if ui.add(egui::Button::new(text(tl!("Get started").to_string(), 14.0, pal::accent_text()).strong())
-                    .fill(pal::accent()).corner_radius(10.0).min_size(egui::vec2(160.0, 42.0))).clicked() {
-                    lib.welcomed = true;
-                    lib.welcomed_v2 = true;
-                    lib.save();
+    // First-launch welcome POPUP only (Sayed, 28 Dec 2026): modal over the app,
+    // never a card inside the home page. Shown once, then gone for good.
+    if !lib.welcomed_v3 {
+        let screen = ui.ctx().content_rect();
+        egui::Area::new(egui::Id::new("raff-welcome-dim")).order(egui::Order::Middle).fixed_pos(screen.min).show(ui.ctx(), |ui| {
+            ui.painter().rect_filled(screen, 0.0, egui::Color32::from_black_alpha(170));
+            ui.allocate_rect(screen, egui::Sense::click());
+        });
+        let mut dismiss = false;
+        egui::Window::new("raff-welcome")
+            .title_bar(false).collapsible(false).resizable(false).movable(false).order(egui::Order::Foreground)
+            .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+            .frame(egui::Frame::new().fill(pal::surface()).stroke(egui::Stroke::new(1.0, pal::border())).corner_radius(16.0).inner_margin(egui::Margin::same(28)))
+            .show(ui.ctx(), |ui| {
+                ui.set_width(520.0);
+                ui.vertical_centered(|ui| {
+                    raff_mark(ui, 64.0);
+                    ui.add_space(14.0);
+                    ui.label(strong(tl!("Welcome to Raff").to_string(), 26.0));
+                    ui.add_space(4.0);
+                    ui.label(text(tl!("Your Books. Your Space.").to_string(), 14.0, pal::accent()));
+                });
+                ui.add_space(16.0);
+                ui.label(text(tl!("Raff is your personal ebook library and PDF/EPUB reader. Choose one folder of books and Raff reads your library from it; your files stay where they are.").to_string(), 14.0, pal::muted()));
+                ui.add_space(14.0);
+                for f in [
+                    "A cover library with tags, favorites, reading status and progress",
+                    "Continue Reading and Recently Read, resuming where you left off",
+                    "Highlights and notes you can export to Markdown",
+                    "Every PDF tool in one place: edit, convert, sign, organize and more",
+                    "Arabic and English, light and dark, fully offline and private",
+                ] {
+                    ui.label(text(format!("\u{2022}  {}", tl!(f)), 14.0, pal::text()));
+                    ui.add_space(4.0);
                 }
+                ui.add_space(12.0);
+                ui.label(text(tl!("By Sayed Elghanam.").to_string(), 14.0, pal::muted()));
+                ui.add_space(18.0);
+                ui.horizontal(|ui| {
+                    if ui.add(egui::Button::new(text(tl!("Open GitHub").to_string(), 14.0, pal::text())).fill(pal::card()).stroke(egui::Stroke::new(1.0, pal::border())).corner_radius(10.0).min_size(egui::vec2(150.0, 44.0))).clicked() {
+                        ui.ctx().open_url(egui::OpenUrl::new_tab("https://github.com/sayedyman/RAFF"));
+                    }
+                    if ui.add(egui::Button::new(text(tl!("Open Portfolio").to_string(), 14.0, pal::text())).fill(pal::card()).stroke(egui::Stroke::new(1.0, pal::border())).corner_radius(10.0).min_size(egui::vec2(160.0, 44.0))).clicked() {
+                        ui.ctx().open_url(egui::OpenUrl::new_tab("https://sayedportfolio.online"));
+                    }
+                    if ui.add(egui::Button::new(text(tl!("Get started").to_string(), 14.0, pal::accent_text()).strong()).fill(pal::accent()).corner_radius(10.0).min_size(egui::vec2(170.0, 44.0))).clicked() {
+                        dismiss = true;
+                    }
+                });
             });
-        ui.add_space(20.0);
+        if dismiss {
+            lib.welcomed = true;
+            lib.welcomed_v2 = true;
+            lib.welcomed_v3 = true;
+            lib.save();
+        }
     }
     // Top bar: search + add book, spanning the full width.
     // One Import Books in the app: the sidebar's lime button (Sayed, 27 Dec 2026).
