@@ -348,8 +348,10 @@ impl DocView {
     }
 
     /// The idle page box and unchanged-input lookup share the same label fallback.
-    pub(crate) fn current_page_label(&self, label: Option<&str>) -> String {
-        label.filter(|l| !l.is_empty()).map(str::to_owned).unwrap_or_else(|| (self.view.current + 1).to_string())
+    pub(crate) fn current_page_label(&self, _label: Option<&str>) -> String {
+        // Raff shows the physical page in Arabic numerals (5, not the PDF's Roman label IV);
+        // typing a label still resolves in `go_to_typed` (Sayed, 27 Dec 2026).
+        (self.view.current + 1).to_string()
     }
 
     /// Retain the current page when `typed` exactly matches its displayed label, even if
