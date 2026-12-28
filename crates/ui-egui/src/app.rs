@@ -981,6 +981,13 @@ impl PdfCraftApp {
         // never show. Its default follows debug_assertions, but the option persists in
         // egui storage, so a debug build's `true` survived into release builds (27 Dec 2026).
         ui.ctx().options_mut(|o| o.warn_on_id_clash = false);
+        // Every button shows the pointing hand on hover (Sayed, 28 Dec 2026).
+        // theme::apply sets this too, but the framework root env rewrites the
+        // style each frame, so set it here, after that and before any drawing.
+        ui.ctx().global_style_mut(|s| s.visuals.interact_cursor = Some(egui::CursorIcon::PointingHand));
+        let style = ui.ctx().global_style();
+        ui.ctx().set_style_of(egui::Theme::Light, style.clone());
+        ui.ctx().set_style_of(egui::Theme::Dark, style);
         // Ctrl+S / Ctrl+P / Ctrl+D must always reach Save/Print/Properties with a
         // document open (Sayed, 28 Dec 2026); consume so nothing else eats them.
         if self.active.is_some() {

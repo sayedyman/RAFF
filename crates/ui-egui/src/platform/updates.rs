@@ -92,7 +92,7 @@ impl PdfCraftApp {
             .frame(egui::Frame::new().fill(if ctx.global_style().visuals.dark_mode { egui::Color32::from_rgb(0x17,0x17,0x17) } else { egui::Color32::from_rgb(0xFF,0xFE,0xFA) }).stroke(egui::Stroke::new(1.0, if ctx.global_style().visuals.dark_mode { egui::Color32::from_rgb(0x39,0x42,0x39) } else { egui::Color32::from_rgb(0xDE,0xDC,0xD3) })).corner_radius(16.0).inner_margin(egui::Margin::same(26)))
             .show(ctx, |ui| {
                 ui.set_width(480.0);
-                ui.horizontal(|ui| { ui.label(egui::RichText::new("RAFF").size(13.0).strong().color(egui::Color32::from_rgb(0x87,0x96,0x6A))); ui.label(egui::RichText::new(crate::i18n::t("Check for updates")).size(13.0).weak()); });
+                ui.horizontal(|ui| { crate::home::library_ui::raff_mark(ui, 34.0); ui.add_space(4.0); ui.label(egui::RichText::new("RAFF").size(13.0).strong().color(egui::Color32::from_rgb(0x87,0x96,0x6A))); ui.label(egui::RichText::new(crate::i18n::t("Check for updates")).size(13.0).weak()); });
                 ui.add_space(14.0);
                 match &popup {
                     UpdatePopup::Checking => {

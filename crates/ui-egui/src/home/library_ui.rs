@@ -616,7 +616,7 @@ fn side_item(ui: &mut egui::Ui, icon: &'static str, label: &str, selected: bool,
 
 /// The Raff mark (assets/raff/raff-mark.svg): two shelves of books, one leaning,
 /// drawn with the painter so it needs no texture loading.
-fn raff_mark(ui: &mut egui::Ui, size: f32) {
+pub(crate) fn raff_mark(ui: &mut egui::Ui, size: f32) {
     let (rect, _) = ui.allocate_exact_size(egui::vec2(size, size), egui::Sense::hover());
     let p = ui.painter();
     let u = size / 512.0;

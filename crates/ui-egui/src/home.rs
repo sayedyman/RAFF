@@ -173,23 +173,17 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                     ui.add_space(14.0);
                     ui.with_layout(if crate::i18n::current().rtl() { egui::Layout::right_to_left(egui::Align::Min) } else { egui::Layout::left_to_right(egui::Align::Min) }, |ui| {
                         ui.spacing_mut().item_spacing.x = 12.0;
-                        let change = ui.add(
-                            egui::Button::new(egui::RichText::new(crate::i18n::t("Change folder")).size(14.0).strong().color(egui::Color32::from_rgb(0x0D, 0x0D, 0x0D)))
-                                .fill(if data.dark { egui::Color32::from_rgb(0x87,0x96,0x6A) } else { egui::Color32::from_rgb(0x65,0x73,0x4F) })
-                                .corner_radius(10.0)
-                                .min_size(egui::vec2(190.0, 46.0)),
-                        );
-                        if change.clicked() {
+                        let (accent, accent_text, card, border) = if data.dark {
+                            (egui::Color32::from_rgb(0x87,0x96,0x6A), egui::Color32::from_rgb(0x0D,0x0D,0x0D), egui::Color32::from_rgb(0x17,0x17,0x17), egui::Color32::from_rgb(0x29,0x29,0x29))
+                        } else {
+                            (egui::Color32::from_rgb(0x65,0x73,0x4F), egui::Color32::from_rgb(0xFF,0xFE,0xFA), egui::Color32::from_rgb(0xFF,0xFF,0xFF), egui::Color32::from_rgb(0xDE,0xDC,0xD3))
+                        };
+                        // interactive_button centres its label in the rect (egui::Button
+                        // with min_size left the label at the top) and shows the hand.
+                        if interactive_button(ui, crate::i18n::t("Change folder"), egui::vec2(190.0,46.0), accent, accent_text, None, true).clicked() {
                             app.library_choose_folder();
                         }
-                        let search = ui.add(
-                            egui::Button::new(egui::RichText::new(crate::i18n::t("Search whole device")).size(14.0))
-                                .fill(egui::Color32::from_rgb(0x17, 0x17, 0x17))
-                                .stroke(egui::Stroke::new(1.0, egui::Color32::from_rgb(0x29, 0x29, 0x29)))
-                                .corner_radius(10.0)
-                                .min_size(egui::vec2(210.0, 46.0)),
-                        );
-                        if search.clicked() {
+                        if interactive_button(ui, crate::i18n::t("Search whole device"), egui::vec2(210.0,46.0), card, if data.dark {egui::Color32::from_rgb(0xF0,0xEE,0xE8)} else {egui::Color32::from_rgb(0x25,0x27,0x20)}, Some(border), false).clicked() {
                             app.library.borrow_mut().show_settings = false;
                             app.library_search_device();
                         }
