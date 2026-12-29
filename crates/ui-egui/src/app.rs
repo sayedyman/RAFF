@@ -1056,12 +1056,20 @@ impl PdfCraftApp {
             crate::canvas::organize::finish_reveal(view, &ctx);
         }
         // Pointing hand on every button hover, conclusively (Sayed, 29 Dec 2026):
-        // interact_cursor alone never landed because framework controls and the
-        // title-bar cursor request override it. After all drawing, if egui is
-        // using the pointer (a control is hovered/pressed) and nothing chose a
-        // specific cursor (text, crosshair, resize...), show the hand.
-        if ctx.egui_is_using_pointer() && ctx.output(|o| o.cursor_icon) == egui::CursorIcon::Default {
+        // interact_cursor and egui's own cursor never landed on the About buttons
+        // (Check for updates, Open GitHub, Open Portfolio) because the framework
+        // cursor system applies its requests after this pass and overrides egui.
+        // So request the hand through that same system at Hover priority, and set
+        // egui's too. Specific cursors (text, crosshair, resize...) still win.
+        if ctx.egui_is_using_pointer()
+            && matches!(ctx.output(|o| o.cursor_icon), egui::CursorIcon::Default | egui::CursorIcon::PointingHand)
+        {
             ctx.set_cursor_icon(egui::CursorIcon::PointingHand);
+            craft::ui::runtime::cursor::request(
+                &ctx,
+                craft::behavior::Cursor::System(craft::behavior::CursorIcon::PointingHand),
+                craft::behavior::CursorPriority::Hover,
+            );
         }
         // A whole-document text copy read off the UI thread reaches the clipboard once its pages are read (after this
         // pass's own copies, which replace it).

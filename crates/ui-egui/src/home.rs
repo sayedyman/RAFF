@@ -10,6 +10,11 @@ pub mod folders_ui;
 pub(crate) fn interactive_button(ui:&mut egui::Ui,label:&str,size:egui::Vec2,fill:egui::Color32,text_color:egui::Color32,border:Option<egui::Color32>,primary:bool)->egui::Response{
  let (rect,resp)=ui.allocate_exact_size(size,egui::Sense::click());
  let resp=resp.on_hover_cursor(egui::CursorIcon::PointingHand);
+ if resp.hovered() {
+     // The framework cursor system overrides egui after the pass; ask it too.
+     ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+     craft::ui::runtime::cursor::request(ui.ctx(), craft::behavior::Cursor::System(craft::behavior::CursorIcon::PointingHand), craft::behavior::CursorPriority::Hover);
+ }
  let t=ui.ctx().animate_bool(resp.id.with("hover"),resp.hovered()||resp.is_pointer_button_down_on());
  let lerp=|a:egui::Color32,b:egui::Color32| egui::Color32::from_rgb((a.r() as f32+(b.r() as f32-a.r() as f32)*t) as u8,(a.g() as f32+(b.g() as f32-a.g() as f32)*t) as u8,(a.b() as f32+(b.b() as f32-a.b() as f32)*t) as u8);
  let hover=if primary{egui::Color32::from_rgb(0x9D,0xAC,0x7E)}else{egui::Color32::from_rgb(0x25,0x25,0x25)};

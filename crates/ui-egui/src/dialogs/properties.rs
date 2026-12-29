@@ -3,13 +3,17 @@
 
 use craft::behavior::{DisplayOrder, ItemSource, Selection};
 use craft::ui::buttons::Button;
-use craft::ui::contract::{Bind, Gap, LeastWidth, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, clicked};
+use craft::ui::contract::{
+    Bind, Gap, LabelScheme, LeastWidth, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, clicked,
+};
 use craft::ui::dialog::{DialogId, dialog_id};
 use craft::ui::display::Text;
 use craft::ui::form::Field;
 use craft::ui::layout_components::{Row, Stack};
 use craft::ui::list::{List, ListRow};
-use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamKind, PropertiesDialog, PropertiesTab, PropertyRow};
+use craft::ui::patterns::form_dialogs::{
+    DialogFields, HostedParamDialog, Param, ParamKind, ParamRows, PropertiesDialog, PropertiesTab, PropertyRow,
+};
 use craft::ui::runtime::env::Label;
 use craft::ui::runtime::focus::Initial;
 use craft::ui::text::TextField;
@@ -27,6 +31,67 @@ pub(crate) const PROPERTIES_KEY: &str = "file.properties";
 
 /// The most custom properties the Custom tab lists, which the engine's own listing stops at.
 const CUSTOM_LIMIT: usize = 256;
+
+/// The dialog's fixed frame on every tab: Sayed's Figma Document Properties frame
+/// (672x560, header pinned, nav, 380px scrollable body, footer pinned). Longer tabs
+/// scroll inside [`PROPERTIES_BODY_HEIGHT`]; Cancel/Save Changes never overlap them.
+const PROPERTIES_WIDTH: f32 = 672.0;
+const PROPERTIES_HEIGHT: f32 = 560.0;
+
+/// The fixed height of a tab's scrollable body inside the 560px frame.
+const PROPERTIES_BODY_HEIGHT: f32 = 380.0;
+
+/// One tab's rows as parameters, keying rows that hold no value of their own by position.
+fn tab_params(rows: Vec<PropertyRow>, at: usize) -> Vec<Param> {
+    rows.into_iter()
+        .enumerate()
+        .map(|(row, entry)| match entry {
+            PropertyRow::Value { label, text, .. } => Param::read_only_text(format!("properties.{at}.{row}"), label, text),
+            PropertyRow::Field(param) => *param,
+            PropertyRow::Heading(label) => Param::section(label),
+            PropertyRow::Space => Param::custom(format!("properties.{at}.{row}"), String::new(), |ui, _, _| {
+                Text::new(String::new()).show(ui)
+            }),
+            _ => Param::section(String::new()),
+        })
+        .collect()
+}
+
+/// A tab whose rows scroll inside a fixed-height body. The framework's tabbed dialog
+/// disables its own body scroll (the tab strip is a collection), so each tab is one
+/// custom row holding an egui scroll area over its rows; the tab strip above and the
+/// OK/Cancel footer below stay pinned and never overlap the content.
+fn scrolling_tab(title: String, rows: Vec<PropertyRow>, at: usize, read_only: bool) -> PropertiesTab {
+    let mut params = tab_params(rows, at);
+    // Trailing spacer: ParamRows under-reports content height inside the
+    // scroll area, which clamped scrolling before the last rows.
+    params.push(Param::custom(format!("properties.tab.{at}.spacer"), String::new(), |ui, _, _| {
+        ui.allocate_exact_size(egui::vec2(1.0, 220.0), egui::Sense::hover()).1
+    }));
+    let mut companions: Vec<String> = params.iter().map(|param| param.key.clone()).collect();
+    companions.extend(["custom.name".to_owned(), "custom.value".to_owned(), "custom.unlisted".to_owned()]);
+    let label = title.clone();
+    let row = Param::custom(format!("properties.tab.{at}"), String::new(), move |ui, fields, cx| {
+        let shown = egui::ScrollArea::vertical()
+            .id_salt(("raff-properties-scroll", at))
+            .max_height(PROPERTIES_BODY_HEIGHT)
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                ParamRows::new(label.clone(), &params, Bind::bound(fields))
+                    .labels(LabelScheme::Inspector)
+                    .gap(Gap::Item)
+                    .read_only(read_only)
+                    .show(ui)
+            });
+        let response = shown.inner.response.clone();
+        for action in shown.inner.actions {
+            cx.request_action(action);
+        }
+        response
+    })
+    .companions(companions);
+    PropertiesTab::new(title, vec![PropertyRow::field(row)])
+}
 
 /// The tabs of Document Properties, in the order of the tab strip.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -85,10 +150,49 @@ fn value(label: &str, text: String) -> PropertyRow {
 
 fn text_row(key: &str, label: &str, lines: Option<usize>) -> PropertyRow {
     let param = Param::new(key, tl!(label).to_string(), ParamKind::text(""));
+    // Figma Description placeholders.
+    let param = match label {
+        "Title" => param.hint(tl!("Enter document title").to_string()),
+        "Author" => param.hint(tl!("Enter author name").to_string()),
+        "Subject" => param.hint(tl!("Brief summary or topic of the document").to_string()),
+        _ => param,
+    };
     PropertyRow::field(match lines {
         Some(lines) => param.multiline(lines),
         None => param,
     })
+}
+
+/// Application and PDF Producer as two side-by-side read-only cards (Figma Description).
+fn metadata_cards(application: String, producer: String) -> PropertyRow {
+    let show = |value: &str| if value.is_empty() { "—".to_owned() } else { value.to_owned() };
+    let (application, producer) = (show(&application), show(&producer));
+    PropertyRow::field(Param::custom("properties.metadata", String::new(), move |ui, _, _| {
+        let visuals = ui.visuals().clone();
+        let card = |ui: &mut egui::Ui, label: &str, text: &str, width: f32| {
+            egui::Frame::new()
+                .fill(visuals.widgets.inactive.bg_fill)
+                .stroke(egui::Stroke::new(1.0, visuals.widgets.inactive.bg_stroke.color))
+                .corner_radius(egui::CornerRadius::same(8))
+                .inner_margin(egui::Margin::same(12))
+                .show(ui, |ui| {
+                    ui.set_width(width);
+                    ui.vertical(|ui| {
+                        ui.label(egui::RichText::new(label).size(13.0).color(visuals.weak_text_color()));
+                        ui.label(egui::RichText::new(text).size(13.0));
+                    });
+                })
+                .response
+        };
+        let gap = 16.0;
+        let width = ((ui.available_width() - gap) / 2.0 - 26.0).max(80.0);
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = gap;
+            card(ui, &tl!("Application").to_string(), &application, width);
+            card(ui, &tl!("PDF Producer").to_string(), &producer, width);
+        })
+        .response
+    }))
 }
 
 fn bool_row(key: &str, label: &str) -> PropertyRow {
@@ -253,8 +357,9 @@ impl PdfCraftApp {
         let dialog = HostedParamDialog::new(ctx, PROPERTIES_KEY, fields, move |fields| {
             PropertiesDialog::new(PROPERTIES_KEY, tl!("Document Properties").to_string(), tabs.clone(), Bind::bound(fields))
                 .into_param_dialog()
+                .ok_label(Label::from(tl!("Save Changes").to_string()))
                 .row_gap(Gap::Item)
-                .shaped(|dialog| dialog.roomy(true).least_width(LeastWidth::WideDialog).initial_focus(Initial::Keep).resizable(true).overlay(|o| o.size(egui::vec2(860.0, 740.0)).size_limits(craft::ui::contract::SizeLimits::new(egui::vec2(860.0,740.0), egui::vec2(860.0,740.0))).resizable(false)))
+                .shaped(|dialog| dialog.roomy(true).least_width(LeastWidth::Dialog).initial_focus(Initial::Keep).resizable(true).overlay(|o| o.size(egui::vec2(PROPERTIES_WIDTH, PROPERTIES_HEIGHT)).size_limits(craft::ui::contract::SizeLimits::new(egui::vec2(PROPERTIES_WIDTH,PROPERTIES_HEIGHT), egui::vec2(PROPERTIES_WIDTH,PROPERTIES_HEIGHT))).resizable(false)))
         })
         .tab(tab.index())
         .held_ok();
@@ -352,34 +457,21 @@ impl PdfCraftApp {
     /// The seven tabs, in strip order, from `doc`.
     fn properties_tabs(&self, doc: &Document, space: Param) -> Vec<PropertiesTab> {
         let editable = doc.allows_modification();
-        let tab = |title: &str, rows| PropertiesTab::new(tl!(title).to_string(), rows);
-        let own = |tab: PropertiesTab| if editable { tab } else { tab.read_only(None) };
-        // Fixed dialog size on every tab (Sayed, 28 Dec 2026): pad short tabs
-        // with blank space so switching tabs never resizes the popup; long
-        // tabs scroll inside. Empty stays empty.
-        // Size follows the first tab (Description); other tabs match it.
-        let first_rows = self.description_rows(doc);
-        let target = first_rows.len();
-        let pad = move |mut rows: Vec<PropertyRow>| {
-            let missing = target.saturating_sub(rows.len());
-            if missing > 0 {
-                let h = missing as f32 * 34.0;
-                rows.push(PropertyRow::field(Param::custom("raff.pad", String::new(), move |ui, _, _| {
-                    Stack::new().show(ui, |ui, _| {
-                        ui.allocate_exact_size(egui::vec2(1.0, h), egui::Sense::hover());
-                    }).output
-                })));
-            }
-            rows
-        };
+        // Fixed dialog size on every tab, sized to the first tab (Description);
+        // longer tabs scroll inside their body (Sayed, 29 Dec 2026).
         vec![
-            own(tab("Description", first_rows)),
-            own(tab("Initial View", pad(initial_view_rows(doc)))),
-            tab("Security", pad(security_rows(doc))),
-            tab("Fonts", pad(font_rows(doc))),
-            tab("Custom", pad(vec![custom_row(doc.custom_info().len(), editable, doc.custom_info())])),
-            tab("Advanced", pad(self.advanced_rows(doc, editable))),
-            tab("Space Audit", pad(vec![PropertyRow::field(space)])),
+            scrolling_tab(tl!("Description").to_string(), self.description_rows(doc), 0, !editable),
+            scrolling_tab(tl!("Initial View").to_string(), initial_view_rows(doc), 1, !editable),
+            scrolling_tab(tl!("Security").to_string(), security_rows(doc), 2, false),
+            scrolling_tab(tl!("Fonts").to_string(), font_rows(doc), 3, false),
+            scrolling_tab(
+                tl!("Custom").to_string(),
+                vec![custom_row(doc.custom_info().len(), editable, doc.custom_info())],
+                4,
+                false,
+            ),
+            scrolling_tab(tl!("Advanced").to_string(), self.advanced_rows(doc, editable), 5, false),
+            scrolling_tab(tl!("Space Audit").to_string(), vec![PropertyRow::field(space)], 6, false),
         ]
     }
 
@@ -387,19 +479,27 @@ impl PdfCraftApp {
         let i = &doc.info;
         let mut rows = vec![value("File", doc.name.clone())];
         for key in crate::properties_session::INFO_KEYS {
-            let lines = matches!(key, "Subject" | "Keywords").then_some(3);
+            let lines = matches!(key, "Subject" | "Keywords").then_some(2);
             rows.push(text_row(&description_key(key), key, lines));
+            if key == "Keywords" {
+                // Figma Description helper under Keywords.
+                rows.push(PropertyRow::field(Param::custom("properties.keywords.help", String::new(), |ui, _, _| {
+                    Text::new(tl!("Separate keywords with commas for faster library search.").to_string()).show(ui)
+                })));
+            }
         }
-        rows.push(value("Application", i.creator.clone().unwrap_or_default()));
-        rows.push(value("PDF producer", i.producer.clone().unwrap_or_default()));
+        rows.push(metadata_cards(i.creator.clone().unwrap_or_default(), i.producer.clone().unwrap_or_default()));
         rows
     }
 
     fn advanced_rows(&self, doc: &Document, editable: bool) -> Vec<PropertyRow> {
         let i = &doc.info;
+        // Figma Advanced sections: File & Structure, Document Capabilities,
+        // Reading Options (below the scroll fold).
         let mut rows = vec![
-            value("PDF version", i.pdf_version.clone()),
+            PropertyRow::heading(tl!("File & Structure").to_string()),
             value("Location", doc.path.clone().unwrap_or_default()),
+            value("PDF version", i.pdf_version.clone()),
             value("File size", format!("{} ({})", crate::panels::human_size(i.file_size), crate::panels::byte_count(i.file_size))),
         ];
         if let Some(page) = i.pages.first() {
@@ -407,6 +507,7 @@ impl PdfCraftApp {
         }
         rows.extend([
             value("Number of pages", i.pages.len().to_string()),
+            PropertyRow::heading(tl!("Document Capabilities").to_string()),
             value("Tagged PDF", yes(i.tagged)),
             value("Form fields", i.fields.len().to_string()),
             value("Comments", i.annotations.len().to_string()),
@@ -428,6 +529,7 @@ impl PdfCraftApp {
             PropertyRow::Field(param) if !editable => PropertyRow::field(param.disabled()),
             row => row,
         };
+        rows.push(PropertyRow::heading(tl!("Reading Options").to_string()));
         rows.push(reading(radio_row("binding", "Binding", [("left", "Left Edge"), ("right", "Right Edge")])));
         rows.push(reading(PropertyRow::field(
             Param::new("language", tl!("Language").to_string(), ParamKind::text("")).hint(tl!("e.g. en-US").to_string()),
@@ -482,10 +584,21 @@ fn initial_view_rows(doc: &Document) -> Vec<PropertyRow> {
 fn security_rows(doc: &Document) -> Vec<PropertyRow> {
     let button = |id: &str, text: &str| (id.to_owned(), tl!(text).to_string());
     let Some(sec) = doc.security_summary() else {
+        // Figma Security: No Security card, then Document Restrictions Summary.
         let mut rows =
-            vec![value("Security method", tl!("No security").to_string()), value("Restrictions", tl!("None — everything is allowed").to_string())];
+            vec![value("Security method", tl!("No Security").to_string()), value("Restrictions", tl!("None — everything is allowed on this document.").to_string())];
         if doc.allows_security_change() {
             rows.push(action_row("security.actions", "Security", None, vec![button("protect.password", "Protect using password…")]));
+        }
+        rows.push(PropertyRow::heading(tl!("Document Restrictions Summary").to_string()));
+        for label in [
+            "Printing",
+            "Changing the Document",
+            "Document Assembly & Page Extraction",
+            "Content Copying & Accessibility",
+            "Commenting, Filling Forms & Signing",
+        ] {
+            rows.push(value(label, tl!("Allowed").to_string()));
         }
         return rows;
     };
@@ -535,7 +648,33 @@ fn security_rows(doc: &Document) -> Vec<PropertyRow> {
 fn font_rows(doc: &Document) -> Vec<PropertyRow> {
     let fonts = &doc.info.fonts;
     if fonts.is_empty() {
-        return vec![value("Fonts", tl!("No fonts are referenced by the pages.").to_string())];
+        // Figma Fonts empty state: centered card.
+        return vec![PropertyRow::field(Param::custom("properties.fonts.empty", String::new(), |ui, _, _| {
+            let visuals = ui.visuals().clone();
+            egui::Frame::new()
+                .fill(visuals.widgets.inactive.bg_fill)
+                .stroke(egui::Stroke::new(1.0, visuals.widgets.inactive.bg_stroke.color))
+                .corner_radius(egui::CornerRadius::same(12))
+                .inner_margin(egui::Margin::same(24))
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.vertical_centered(|ui| {
+                        ui.label(egui::RichText::new("Tt").size(18.0).strong());
+                        ui.add_space(8.0);
+                        ui.label(egui::RichText::new(tl!("No fonts are referenced by the pages").to_string()).size(14.0).strong());
+                        ui.add_space(4.0);
+                        ui.label(
+                            egui::RichText::new(
+                                tl!("This document does not contain embedded or referenced font resources. Pages appear to be image-based or scanned.")
+                                    .to_string(),
+                            )
+                            .size(12.0)
+                            .color(visuals.weak_text_color()),
+                        );
+                    });
+                })
+                .response
+        }))];
     }
     fonts
         .iter()

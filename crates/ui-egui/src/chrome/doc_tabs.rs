@@ -100,13 +100,40 @@ pub(crate) fn strip(app: &mut PdfCraftApp, ui: &mut egui::Ui, place: Place) {
         })
     };
 
+    // Reserve a paint slot before the strip draws, so the active tab's pill
+    // fill lands behind its icon, label and close button.
+    let pill_slot = ui.painter().add(egui::Shape::Noop);
     let shown = show_strip_row(ui, place, entries.len(), make_strip, show_strip);
     let Ok(output) = shown else { return };
+    paint_active_tab(ui, pill_slot, selected.as_ref(), &output.tab_rects);
     let group_rects = paint_group_overlays(app, ui, &output.tab_rects);
     let response = output.response.response.clone();
     handle_strip_output(app, ui, place, &entries, output);
     show_group_editor(app, ui, place, &seen_groups, &group_rects);
     show_tab_context_menu(app, ui, place, &response);
+}
+
+/// The active document tab as Sayed's Stitch PDF Reader design draws it: a rounded
+/// pill (radius 8) with a surface fill and a 1px outline border, inside the 44px
+/// tab bar. Written into the paint slot reserved before the strip drew, so it
+/// sits behind the icon, label and close button.
+fn paint_active_tab(ui: &egui::Ui, slot: egui::layers::ShapeIdx, selected: Option<&StripTab>, tab_rects: &[(StripTab, egui::Rect)]) {
+    let Some(selected) = selected else { return };
+    let Some((_, rect)) = tab_rects.iter().find(|(key, _)| key == selected) else { return };
+    // Figma Header - Top Tab Bar: the active tab is 34px tall in the 44px bar,
+    // radius 8, surface fill, 1px outline border (approved palette via visuals).
+    let visuals = ui.visuals();
+    let pill = egui::Rect::from_center_size(rect.center(), egui::vec2(rect.width(), 34.0));
+    ui.painter().set(
+        slot,
+        egui::Shape::Rect(egui::epaint::RectShape::new(
+            pill,
+            egui::CornerRadius::same(8),
+            visuals.widgets.inactive.bg_fill,
+            egui::Stroke::new(1.0, visuals.widgets.inactive.bg_stroke.color),
+            egui::StrokeKind::Inside,
+        )),
+    );
 }
 
 fn build_strip_entries(app: &mut PdfCraftApp, ui: &egui::Ui, place: Place) -> (Vec<StripEntry>, HashSet<TabGroupId>, bool) {
