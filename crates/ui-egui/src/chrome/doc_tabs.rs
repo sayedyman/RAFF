@@ -100,12 +100,11 @@ pub(crate) fn strip(app: &mut PdfCraftApp, ui: &mut egui::Ui, place: Place) {
         })
     };
 
-    // Reserve a paint slot before the strip draws, so the active tab's pill
-    // fill lands behind its icon, label and close button.
-    let pill_slot = ui.painter().add(egui::Shape::Noop);
     let shown = show_strip_row(ui, place, entries.len(), make_strip, show_strip);
     let Ok(output) = shown else { return };
-    paint_active_tab(ui, pill_slot, selected.as_ref(), &output.tab_rects);
+    // Remove the original framework tab completely and draw only the new
+    // Figma tab, one frame (Sayed, 29 Dec 2026).
+    paint_figma_tabs(ui, &entries, selected.as_ref(), &output.tab_rects);
     let group_rects = paint_group_overlays(app, ui, &output.tab_rects);
     let response = output.response.response.clone();
     handle_strip_output(app, ui, place, &entries, output);
@@ -113,27 +112,51 @@ pub(crate) fn strip(app: &mut PdfCraftApp, ui: &mut egui::Ui, place: Place) {
     show_tab_context_menu(app, ui, place, &response);
 }
 
-/// The active document tab as Sayed's Stitch PDF Reader design draws it: a rounded
-/// pill (radius 8) with a surface fill and a 1px outline border, inside the 44px
-/// tab bar. Written into the paint slot reserved before the strip drew, so it
-/// sits behind the icon, label and close button.
-fn paint_active_tab(ui: &egui::Ui, slot: egui::layers::ShapeIdx, selected: Option<&StripTab>, tab_rects: &[(StripTab, egui::Rect)]) {
-    let Some(selected) = selected else { return };
-    let Some((_, rect)) = tab_rects.iter().find(|(key, _)| key == selected) else { return };
-    // Figma Header - Top Tab Bar: the active tab is 34px tall in the 44px bar,
-    // radius 8, surface fill, 1px outline border (approved palette via visuals).
-    let visuals = ui.visuals();
-    let pill = egui::Rect::from_center_size(rect.center(), egui::vec2(rect.width(), 34.0));
-    ui.painter().set(
-        slot,
-        egui::Shape::Rect(egui::epaint::RectShape::new(
-            pill,
-            egui::CornerRadius::same(8),
-            visuals.widgets.inactive.bg_fill,
-            egui::Stroke::new(1.0, visuals.widgets.inactive.bg_stroke.color),
-            egui::StrokeKind::Inside,
-        )),
-    );
+/// Draw only the Figma Header - Top Tab Bar tab: cover the framework tab
+/// entirely with the bar colour, then one 34px pill (radius 8, surface fill,
+/// 1px outline) with document icon, label and close mark. Inactive tabs are
+/// plain label + close, no frame.
+fn paint_figma_tabs(ui: &egui::Ui, entries: &[StripEntry], selected: Option<&StripTab>, tab_rects: &[(StripTab, egui::Rect)]) {
+    let visuals = ui.visuals().clone();
+    let bar = visuals.panel_fill;
+    let fill = visuals.widgets.inactive.bg_fill;
+    let stroke = visuals.widgets.inactive.bg_stroke.color;
+    let text_color = if visuals.dark_mode { egui::Color32::from_rgb(0xF0, 0xEE, 0xE8) } else { egui::Color32::from_rgb(0x25, 0x27, 0x20) };
+    for (key, rect) in tab_rects {
+        let Some(entry) = entries.iter().find(|e| &e.key == key) else { continue };
+        let painter = ui.painter();
+        painter.rect_filled(*rect, egui::CornerRadius::ZERO, bar);
+        let active = selected == Some(key);
+        let pill = egui::Rect::from_center_size(rect.center(), egui::vec2(rect.width(), 34.0));
+        if active {
+            painter.rect(pill, egui::CornerRadius::same(8), fill, egui::Stroke::new(1.0, stroke), egui::StrokeKind::Inside);
+        }
+        // Document icon: small outlined page in olive, as the Figma frame.
+        let icon = egui::Rect::from_center_size(egui::pos2(pill.left() + 18.0, pill.center().y), egui::vec2(12.0, 15.0));
+        painter.rect_stroke(icon, egui::CornerRadius::same(2), egui::Stroke::new(1.4, egui::Color32::from_rgb(0x87, 0x96, 0x6A)), egui::StrokeKind::Inside);
+        for i in 0..3 {
+            let y = icon.top() + 4.0 + i as f32 * 3.5;
+            painter.line_segment([egui::pos2(icon.left() + 2.5, y), egui::pos2(icon.right() - 2.5, y)], egui::Stroke::new(1.0, egui::Color32::from_rgb(0x87, 0x96, 0x6A)));
+        }
+        let label = if entry.modified { format!("{} \u{2022}", entry.label) } else { entry.label.clone() };
+        let clip = egui::Rect::from_min_max(egui::pos2(pill.left() + 30.0, pill.top()), egui::pos2(pill.right() - 26.0, pill.bottom()));
+        painter.with_clip_rect(clip).text(
+            egui::pos2(clip.left(), pill.center().y),
+            egui::Align2::LEFT_CENTER,
+            label,
+            egui::FontId::proportional(13.5),
+            if active { text_color } else { visuals.weak_text_color() },
+        );
+        if entry.closable {
+            painter.text(
+                egui::pos2(pill.right() - 14.0, pill.center().y),
+                egui::Align2::CENTER_CENTER,
+                "\u{00d7}",
+                egui::FontId::proportional(15.0),
+                visuals.weak_text_color(),
+            );
+        }
+    }
 }
 
 fn build_strip_entries(app: &mut PdfCraftApp, ui: &egui::Ui, place: Place) -> (Vec<StripEntry>, HashSet<TabGroupId>, bool) {

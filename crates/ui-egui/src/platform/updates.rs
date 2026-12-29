@@ -90,7 +90,7 @@ impl PdfCraftApp {
             .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
             .frame(egui::Frame::new().fill(if ctx.global_style().visuals.dark_mode { egui::Color32::from_rgb(0x17,0x17,0x17) } else { egui::Color32::from_rgb(0xFF,0xFE,0xFA) }).stroke(egui::Stroke::new(1.0, if ctx.global_style().visuals.dark_mode { egui::Color32::from_rgb(0x39,0x42,0x39) } else { egui::Color32::from_rgb(0xDE,0xDC,0xD3) })).corner_radius(16.0).inner_margin(egui::Margin::same(26)))
             .show(ctx, |ui| {
-                ui.set_width(480.0);
+                ui.set_width(540.0);
                 ui.horizontal(|ui| { crate::home::library_ui::raff_mark(ui, 34.0); ui.add_space(4.0); ui.label(egui::RichText::new("RAFF").size(13.0).strong().color(egui::Color32::from_rgb(0x87,0x96,0x6A))); ui.label(egui::RichText::new(crate::i18n::t("Check for updates")).size(13.0).weak()); });
                 ui.add_space(14.0);
                 match &popup {
@@ -128,11 +128,30 @@ impl PdfCraftApp {
                     }
                     UpdatePopup::Found { version, url: _, notes, asset } => {
                         ui.label(egui::RichText::new(format!("{} {version}", crate::i18n::t("Update available: Raff"))).size(20.0).strong());
-                        ui.add_space(10.0);
+                        ui.add_space(12.0);
                         ui.label(egui::RichText::new(crate::i18n::t("What's new")).size(15.0).strong());
-                        ui.add_space(6.0);
-                        egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
-                            ui.label(if notes.trim().is_empty() { crate::i18n::t("See the release page for details.").to_string() } else { notes.clone() });
+                        ui.add_space(10.0);
+                        // Release notes as spaced paragraphs/bullets, not one
+                        // cramped block (Sayed, 29 Dec 2026: text overlapped
+                        // and was hard to read).
+                        egui::ScrollArea::vertical().max_height(300.0).show(ui, |ui| {
+                            ui.set_width(500.0);
+                            ui.spacing_mut().item_spacing.y = 12.0;
+                            let body = if notes.trim().is_empty() { crate::i18n::t("See the release page for details.").to_string() } else { notes.clone() };
+                            for raw in body.lines() {
+                                let line = raw.trim();
+                                if line.is_empty() { continue; }
+                                if let Some(item) = line.strip_prefix("- ").or_else(|| line.strip_prefix("* ")) {
+                                    ui.horizontal_top(|ui| {
+                                        ui.label(egui::RichText::new("•").size(14.5).color(egui::Color32::from_rgb(0x87,0x96,0x6A)));
+                                        ui.allocate_ui(egui::vec2(468.0, 22.0), |ui| {
+                                            ui.add(egui::Label::new(egui::RichText::new(item).size(14.5).line_height(Some(22.0))).wrap());
+                                        });
+                                    });
+                                } else {
+                                    ui.label(egui::RichText::new(line.trim_start_matches('#').trim()).size(14.5).line_height(Some(22.0)));
+                                }
+                            }
                         });
                         ui.add_space(18.0);
                         ui.horizontal(|ui| {

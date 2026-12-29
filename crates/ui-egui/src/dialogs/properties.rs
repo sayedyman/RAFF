@@ -62,12 +62,10 @@ fn tab_params(rows: Vec<PropertyRow>, at: usize) -> Vec<Param> {
 /// custom row holding an egui scroll area over its rows; the tab strip above and the
 /// OK/Cancel footer below stay pinned and never overlap the content.
 fn scrolling_tab(title: String, rows: Vec<PropertyRow>, at: usize, read_only: bool) -> PropertiesTab {
-    let mut params = tab_params(rows, at);
-    // Trailing spacer: ParamRows under-reports content height inside the
-    // scroll area, which clamped scrolling before the last rows.
-    params.push(Param::custom(format!("properties.tab.{at}.spacer"), String::new(), |ui, _, _| {
-        ui.allocate_exact_size(egui::vec2(1.0, 220.0), egui::Sense::hover()).1
-    }));
+    let params = tab_params(rows, at);
+    // No trailing spacer (Sayed, 29 Dec 2026): scroll only when content is
+    // actually hidden below; a tab that fits must not scroll at all, and
+    // scrolling must move the content, never into blank space.
     let mut companions: Vec<String> = params.iter().map(|param| param.key.clone()).collect();
     companions.extend(["custom.name".to_owned(), "custom.value".to_owned(), "custom.unlisted".to_owned()]);
     let label = title.clone();
@@ -77,17 +75,114 @@ fn scrolling_tab(title: String, rows: Vec<PropertyRow>, at: usize, read_only: bo
             .max_height(PROPERTIES_BODY_HEIGHT)
             .auto_shrink([false, false])
             .show(ui, |ui| {
-                ParamRows::new(label.clone(), &params, Bind::bound(fields))
-                    .labels(LabelScheme::Inspector)
-                    .gap(Gap::Item)
-                    .read_only(read_only)
-                    .show(ui)
+                // Rows drawn directly, not through ParamRows: its rows do
+                // not move with the scroll area, leaving blank gaps and
+                // unreachable bottom rows (Sayed, 29 Dec 2026). Custom
+                // rows still go through ParamRows one at a time.
+                let mut last = None;
+                let mut actions = Vec::new();
+                for param in &params {
+                    let label = param.label.as_str().to_owned();
+                    let key = param.key.clone();
+                    ui.add_enabled_ui(!read_only, |ui| {
+                        match &param.kind {
+                            ParamKind::Section => {
+                                ui.add_space(10.0);
+                                ui.separator();
+                                ui.label(egui::RichText::new(&label).size(14.0).strong());
+                                ui.add_space(4.0);
+                            }
+                            ParamKind::ReadOnlyText { text, .. } => {
+                                ui.horizontal_top(|ui| {
+                                    ui.allocate_ui(egui::vec2(170.0, 20.0), |ui| { ui.label(&label); });
+                                    ui.label(text.as_str());
+                                });
+                                ui.add_space(6.0);
+                            }
+                            ParamKind::Text { .. } => {
+                                let mut value = fields.text(&key).unwrap_or_default().to_owned();
+                                ui.horizontal_top(|ui| {
+                                    ui.allocate_ui(egui::vec2(110.0, 20.0), |ui| { ui.label(&label); });
+                                    let hint = match key.as_str() {
+                                        "title" => "Enter document title",
+                                        "author" => "Enter author name",
+                                        "subject" => "Brief summary or topic of the document",
+                                        "language" => "e.g. en-US",
+                                        _ => "",
+                                    };
+                                    let edit = if matches!(key.as_str(), "subject" | "keywords") {
+                                        egui::TextEdit::multiline(&mut value).desired_rows(2).hint_text(hint)
+                                    } else {
+                                        egui::TextEdit::singleline(&mut value).hint_text(hint)
+                                    };
+                                    ui.add_sized([ui.available_width(), 30.0], edit);
+                                });
+                                if fields.text(&key) != Some(value.as_str()) {
+                                    fields.set(key.clone(), value);
+                                }
+                                ui.add_space(6.0);
+                            }
+                            ParamKind::Bool { .. } => {
+                                let mut value = fields.bool(&key).unwrap_or(false);
+                                if ui.checkbox(&mut value, &label).changed() {
+                                    fields.set(key.clone(), value);
+                                }
+                                ui.add_space(4.0);
+                            }
+                            ParamKind::Choice { options, .. } => {
+                                let current = fields.text(&key).unwrap_or_default().to_owned();
+                                let shown = options.iter().find(|(id, _)| *id == current).map(|(_, l)| l.as_str().to_owned()).unwrap_or_default();
+                                ui.horizontal(|ui| {
+                                    ui.allocate_ui(egui::vec2(150.0, 20.0), |ui| { ui.label(&label); });
+                                    egui::ComboBox::from_id_salt(&key).selected_text(shown).width(ui.available_width()).show_ui(ui, |ui| {
+                                        for (id, text) in options {
+                                            if ui.selectable_label(*id == current, text.as_str()).clicked() {
+                                                fields.set(key.clone(), id.clone());
+                                            }
+                                        }
+                                    });
+                                });
+                                ui.add_space(6.0);
+                            }
+                            ParamKind::Int { .. } => {
+                                let mut value = fields.int(&key).unwrap_or(1);
+                                ui.horizontal(|ui| {
+                                    ui.allocate_ui(egui::vec2(150.0, 20.0), |ui| { ui.label(&label); });
+                                    if ui.add(egui::DragValue::new(&mut value).range(1..=100000)).changed() {
+                                        fields.set(key.clone(), value);
+                                    }
+                                });
+                                ui.add_space(6.0);
+                            }
+                            ParamKind::Radio { options, .. } => {
+                                let current = fields.text(&key).unwrap_or_default().to_owned();
+                                ui.label(&label);
+                                for (id, text) in options {
+                                    if ui.radio(*id == current, text.as_str()).clicked() {
+                                        fields.set(key.clone(), id.clone());
+                                    }
+                                }
+                                ui.add_space(6.0);
+                            }
+                            _ => {
+                                let out = ParamRows::new(label.clone(), std::slice::from_ref(param), Bind::bound(&mut *fields))
+                                    .labels(LabelScheme::Inspector)
+                                    .gap(Gap::Item)
+                                    .read_only(read_only)
+                                    .show(ui);
+                                actions.extend(out.actions);
+                                last = Some(out.response);
+                            }
+                        }
+                    });
+                }
+                (last, actions)
             });
-        let response = shown.inner.response.clone();
-        for action in shown.inner.actions {
+        let (last, actions) = shown.inner;
+        for action in actions {
             cx.request_action(action);
         }
-        response
+        last.unwrap_or_else(|| ui.allocate_exact_size(egui::vec2(1.0, 1.0), egui::Sense::hover()).1)
     })
     .companions(companions);
     PropertiesTab::new(title, vec![PropertyRow::field(row)])
@@ -650,6 +745,8 @@ fn font_rows(doc: &Document) -> Vec<PropertyRow> {
     if fonts.is_empty() {
         // Figma Fonts empty state: centered card.
         return vec![PropertyRow::field(Param::custom("properties.fonts.empty", String::new(), |ui, _, _| {
+            // Empty state centered in the middle of the frame (Sayed).
+            ui.add_space(110.0);
             let visuals = ui.visuals().clone();
             egui::Frame::new()
                 .fill(visuals.widgets.inactive.bg_fill)
