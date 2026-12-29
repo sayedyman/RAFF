@@ -326,18 +326,30 @@ fn install_desktop_integration() {
     let Some(home) = std::env::var_os("HOME") else { return };
     let data = std::env::var_os("XDG_DATA_HOME").map(std::path::PathBuf::from)
         .unwrap_or_else(|| std::path::PathBuf::from(&home).join(".local/share"));
-    let icon_dir = data.join("icons/hicolor/256x256/apps");
     let apps_dir = data.join("applications");
-    if std::fs::create_dir_all(&icon_dir).is_err() || std::fs::create_dir_all(&apps_dir).is_err() { return; }
-    let _ = std::fs::write(icon_dir.join(format!("{}.png", app_id())), app_icon_png());
-    let _ = std::fs::write(icon_dir.join("raff.png"), app_icon_png());
+    if std::fs::create_dir_all(&apps_dir).is_err() { return; }
+    // Every hicolor size, so GNOME's dock lookup finds the logo at its size.
+    let mut icon_path = None;
+    for size in [32, 48, 64, 128, 256, 512] {
+        let dir = data.join(format!("icons/hicolor/{size}x{size}/apps"));
+        if std::fs::create_dir_all(&dir).is_err() { continue; }
+        for name in [app_id(), "raff"] {
+            let path = dir.join(format!("{name}.png"));
+            if std::fs::write(&path, app_icon_png()).is_ok() && size == 256 && name == app_id() {
+                icon_path = Some(path);
+            }
+        }
+    }
     let exec = std::env::var("APPIMAGE").ok()
         .or_else(|| std::env::current_exe().ok().map(|p| p.display().to_string()))
         .unwrap_or_else(|| "raff".to_string());
-    let desktop = format!("[Desktop Entry]\nType=Application\nName={}\nComment=Your Books. Your Space. — personal library and PDF reader\nExec=\"{}\" %F\nIcon={}\nTerminal=false\nCategories=Office;Viewer;\nMimeType=application/pdf;application/epub+zip;\nStartupWMClass={}\n", app_title(), exec, app_id(), app_id());
-    let _ = std::fs::remove_file(apps_dir.join("raff.desktop"));
-    let _ = std::fs::write(apps_dir.join(format!("{}.desktop", app_id())), desktop);
-    // GNOME may keep a stale icon/desktop cache from an older generic icon.
+    // Absolute Icon path: no icon-theme lookup can miss it. Both desktop names
+    // exist (window app id and plain raff), so GNOME matches either way.
+    let icon = icon_path.map(|p| p.display().to_string()).unwrap_or_else(|| app_id().to_string());
+    for (file, wm_class) in [(format!("{}.desktop", app_id()), app_id()), ("raff.desktop".to_string(), "raff")] {
+        let desktop = format!("[Desktop Entry]\nType=Application\nName={}\nComment=Your Books. Your Space. — personal library and PDF reader\nExec=\"{}\" %F\nIcon={}\nTerminal=false\nCategories=Office;Viewer;\nMimeType=application/pdf;application/epub+zip;\nStartupWMClass={}\n", app_title(), exec, icon, wm_class);
+        let _ = std::fs::write(apps_dir.join(file), desktop);
+    }
     let _ = std::process::Command::new("gtk-update-icon-cache").arg("-q").arg(data.join("icons/hicolor")).status();
     let _ = std::process::Command::new("update-desktop-database").arg(&apps_dir).status();
 }
@@ -383,6 +395,32 @@ fn main() -> eframe::Result {
             let _ = std::io::Write::write_fmt(&mut std::io::stderr(), format_args!("pdfcraft: {report}\n"));
         }
     }));
+    if raw_args.iter().any(|a| a == "--uninstall") {
+        // Remove the installed app (AppImage, command, desktop entry, icons).
+        // Books, library and settings stay untouched.
+        let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
+        if let Some(home) = home {
+            let data = std::env::var_os("XDG_DATA_HOME").map(std::path::PathBuf::from)
+                .unwrap_or_else(|| home.join(".local/share"));
+            let mut targets = vec![
+                home.join("Applications/Raff.AppImage"),
+                home.join(".local/bin/raff"),
+                data.join("applications/online.sayedportfolio.raff.desktop"),
+                data.join("applications/raff.desktop"),
+            ];
+            for size in [32, 48, 64, 128, 256, 512] {
+                for name in ["online.sayedportfolio.raff", "raff"] {
+                    targets.push(data.join(format!("icons/hicolor/{size}x{size}/apps/{name}.png")));
+                }
+            }
+            for target in targets {
+                let _ = std::fs::remove_file(&target);
+            }
+            let _ = std::process::Command::new("update-desktop-database").arg(data.join("applications")).status();
+            println!("Raff uninstalled. Your books, library and settings were kept.");
+        }
+        std::process::exit(0);
+    }
     if raw_args.iter().any(|a| a == "--update") {
         // Distinct update command (like `dnf upgrade`): re-run the installer, which
         // downloads the latest release and replaces the AppImage in place.

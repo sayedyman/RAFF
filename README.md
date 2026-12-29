@@ -47,6 +47,15 @@ library and settings.
 You can also download the AppImage directly from
 [Releases](https://github.com/sayedyman/RAFF/releases).
 
+## Uninstall
+
+```sh
+raff --uninstall
+```
+
+This removes the AppImage, the `raff` command, the desktop entry and the
+icons. Your books, library and settings are kept.
+
 ## Screenshots
 
 <p align="center">

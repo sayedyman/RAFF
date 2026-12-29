@@ -148,7 +148,7 @@ fn title_bar(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
         .show(ui, |ui, _| {
             // Home + tabs + Open stay fixed at the left, home first, even in Arabic
             // RTL (Sayed, 28 Dec 2026); only the caption buttons keep their side.
-            ui.allocate_ui_with_layout(ui.available_size(), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+            ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
             let home = app.active.is_none() && !app.combine_showing();
             // Exact width: in Arabic the hidden label otherwise reserves its text
             // width and pushes Open far from Home (Sayed, 28 Dec 2026).

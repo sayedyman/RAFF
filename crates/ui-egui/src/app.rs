@@ -981,6 +981,15 @@ impl PdfCraftApp {
         // never show. Its default follows debug_assertions, but the option persists in
         // egui storage, so a debug build's `true` survived into release builds (27 Dec 2026).
         ui.ctx().options_mut(|o| o.warn_on_id_clash = false);
+        // The shell cycles screen modes on plain F / Shift+F; while a text field
+        // has the keyboard, F is typing, not a shortcut (Sayed, 29 Dec 2026).
+        // Consuming the key event leaves the text event for the field.
+        if ui.ctx().egui_wants_keyboard_input() {
+            ui.ctx().input_mut(|i| {
+                i.consume_key(egui::Modifiers::NONE, egui::Key::F);
+                i.consume_key(egui::Modifiers::SHIFT, egui::Key::F);
+            });
+        }
         // Every button shows the pointing hand on hover (Sayed, 28 Dec 2026).
         // theme::apply sets this too, but the framework root env rewrites the
         // style each frame, so set it here, after that and before any drawing.

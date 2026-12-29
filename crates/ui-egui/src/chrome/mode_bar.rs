@@ -61,7 +61,7 @@ pub(super) fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                 // Stitch reader header: File/Edit/View/Sign/Window/Help, divider, then
                 // All tools/Edit/Convert/E-Sign lime-dark pills, one row with breathing space.
                 ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 8.0;
+                    ui.spacing_mut().item_spacing.x = 2.0;
                     ui.style_mut().spacing.button_padding = egui::vec2(8.0, 7.0);
                     if app.native_menu.is_none() {
                         app.menu_bar_ui(ui);
@@ -82,7 +82,7 @@ pub(super) fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                         let btn = egui::Button::new(egui::RichText::new(tl!(*label)).size(13.0).color(color))
                             .fill(fill)
                             .stroke(if active { egui::Stroke::new(1.5, if dark { egui::Color32::from_rgb(0x87,0x96,0x6A) } else { egui::Color32::from_rgb(0x65,0x73,0x4F) }) } else { egui::Stroke::NONE }).corner_radius(999.0)
-                            .min_size(egui::vec2(104.0, 32.0));
+                            .min_size(egui::vec2(0.0, 32.0));
                         if ui.add(btn).clicked() {
                             app.switch_mode(ui.ctx(), *mode, true);
                         }

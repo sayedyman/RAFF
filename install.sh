@@ -56,6 +56,11 @@ curl -fsSL -o "$ICON_DIR/online.sayedportfolio.raff.png" \
 # Without FUSE the AppImage cannot mount, so fall back to extract-and-run.
 cat > "$BIN_DIR/raff" <<'WRAPPER'
 #!/bin/sh
+if [ "${1:-}" = "--uninstall" ]; then
+    "$HOME/Applications/Raff.AppImage" --uninstall || true
+    rm -f "$HOME/Applications/Raff.AppImage" "$HOME/.local/bin/raff"
+    exit 0
+fi
 if [ "${1:-}" = "--update" ]; then
     exec sh -c 'curl -fsSL https://raw.githubusercontent.com/sayedyman/RAFF/main/install.sh | sh'
 fi
@@ -67,19 +72,20 @@ fi
 WRAPPER
 chmod +x "$BIN_DIR/raff"
 
-rm -f "$DESKTOP_DIR/raff.desktop"
-cat > "$DESKTOP_DIR/online.sayedportfolio.raff.desktop" <<DESKTOP
+for entry in online.sayedportfolio.raff raff; do
+cat > "$DESKTOP_DIR/$entry.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
 Name=Raff
 Comment=Your Books. Your Space. — personal library and PDF reader
 Exec=$BIN_DIR/raff %F
-Icon=online.sayedportfolio.raff
+Icon=$ICON_DIR/online.sayedportfolio.raff.png
 Terminal=false
 Categories=Office;Viewer;
 MimeType=application/pdf;application/epub+zip;
-StartupWMClass=online.sayedportfolio.raff
+StartupWMClass=$entry
 DESKTOP
+done
 
 # Refresh caches when the tools exist (GNOME/Fedora pick changes up anyway).
 command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$DESKTOP_DIR" || true
