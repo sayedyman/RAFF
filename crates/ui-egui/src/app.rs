@@ -1055,6 +1055,14 @@ impl PdfCraftApp {
         for view in &mut self.views {
             crate::canvas::organize::finish_reveal(view, &ctx);
         }
+        // Pointing hand on every button hover, conclusively (Sayed, 29 Dec 2026):
+        // interact_cursor alone never landed because framework controls and the
+        // title-bar cursor request override it. After all drawing, if egui is
+        // using the pointer (a control is hovered/pressed) and nothing chose a
+        // specific cursor (text, crosshair, resize...), show the hand.
+        if ctx.egui_is_using_pointer() && ctx.output(|o| o.cursor_icon) == egui::CursorIcon::Default {
+            ctx.set_cursor_icon(egui::CursorIcon::PointingHand);
+        }
         // A whole-document text copy read off the UI thread reaches the clipboard once its pages are read (after this
         // pass's own copies, which replace it).
         self.drain_text_copies(&ctx);

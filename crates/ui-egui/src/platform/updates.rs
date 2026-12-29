@@ -1,4 +1,4 @@
-//! Raff's own update check: once a day on launch (Preferences permitting) it asks
+//! Raff's own update check: on every launch (Preferences permitting) it asks
 //! GitHub for the latest release of sayedyman/RAFF and, when that is newer than the
 //! running build, raises a banner offering the release page. No upstream endpoint is
 //! contacted; offline or any failure is silent. The fetch runs on a background thread
@@ -7,7 +7,6 @@
 use crate::PdfCraftApp;
 
 const RELEASES_API: &str = "https://api.github.com/repos/sayedyman/RAFF/releases/latest";
-const DAY_SECS: i64 = 24 * 60 * 60;
 
 #[derive(Clone)]
 pub enum UpdatePopup {
@@ -182,29 +181,9 @@ impl PdfCraftApp {
     }
 }
 
-/// The stamp file that keeps the launch check to once a day.
-fn stamp_file() -> Option<std::path::PathBuf> {
-    crate::app::settings::resolution().dir.as_ref().map(|d| d.join("update-check.txt"))
-}
-
-fn due(force: bool) -> bool {
-    if force {
-        return true;
-    }
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
-    let last = stamp_file()
-        .and_then(|f| std::fs::read_to_string(f).ok())
-        .and_then(|t| t.trim().parse::<i64>().ok())
-        .unwrap_or(0);
-    if now - last < DAY_SECS {
-        return false;
-    }
-    if let Some(file) = stamp_file() {
-        if let Some(parent) = file.parent() {
-            let _ = std::fs::create_dir_all(parent);
-        }
-        let _ = std::fs::write(file, now.to_string());
-    }
+fn due(_force: bool) -> bool {
+    // Every launch, no daily gate (Sayed, 29 Dec 2026): releases land more
+    // often than once a day and he should never have to check by hand.
     true
 }
 

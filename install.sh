@@ -58,7 +58,9 @@ cat > "$BIN_DIR/raff" <<'WRAPPER'
 #!/bin/sh
 if [ "${1:-}" = "--uninstall" ]; then
     "$HOME/Applications/Raff.AppImage" --uninstall || true
-    rm -f "$HOME/Applications/Raff.AppImage" "$HOME/.local/bin/raff"
+    rm -f "$HOME/Applications/Raff.AppImage" "$HOME/.local/bin/raff" \
+        "$HOME/.local/share/applications/online.sayedportfolio.raff.desktop" \
+        "$HOME/.local/share/applications/raff.desktop"
     exit 0
 fi
 if [ "${1:-}" = "--update" ]; then
@@ -72,8 +74,10 @@ fi
 WRAPPER
 chmod +x "$BIN_DIR/raff"
 
-for entry in online.sayedportfolio.raff raff; do
-cat > "$DESKTOP_DIR/$entry.desktop" <<DESKTOP
+# Exactly one desktop entry (named after the window app id, so the dock logo
+# matches); remove the stale raff.desktop duplicate from earlier versions.
+rm -f "$DESKTOP_DIR/raff.desktop"
+cat > "$DESKTOP_DIR/online.sayedportfolio.raff.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
 Name=Raff
@@ -83,9 +87,8 @@ Icon=$ICON_DIR/online.sayedportfolio.raff.png
 Terminal=false
 Categories=Office;Viewer;
 MimeType=application/pdf;application/epub+zip;
-StartupWMClass=$entry
+StartupWMClass=online.sayedportfolio.raff
 DESKTOP
-done
 
 # Refresh caches when the tools exist (GNOME/Fedora pick changes up anyway).
 command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$DESKTOP_DIR" || true

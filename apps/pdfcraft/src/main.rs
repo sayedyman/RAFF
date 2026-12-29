@@ -343,13 +343,14 @@ fn install_desktop_integration() {
     let exec = std::env::var("APPIMAGE").ok()
         .or_else(|| std::env::current_exe().ok().map(|p| p.display().to_string()))
         .unwrap_or_else(|| "raff".to_string());
-    // Absolute Icon path: no icon-theme lookup can miss it. Both desktop names
-    // exist (window app id and plain raff), so GNOME matches either way.
+    // Absolute Icon path: no icon-theme lookup can miss it. Exactly ONE desktop
+    // entry, named after the window app id so GNOME matches the dock icon to it;
+    // a second raff.desktop showed Raff twice in the app grid. Remove that
+    // stale duplicate from earlier versions.
+    let _ = std::fs::remove_file(apps_dir.join("raff.desktop"));
     let icon = icon_path.map(|p| p.display().to_string()).unwrap_or_else(|| app_id().to_string());
-    for (file, wm_class) in [(format!("{}.desktop", app_id()), app_id()), ("raff.desktop".to_string(), "raff")] {
-        let desktop = format!("[Desktop Entry]\nType=Application\nName={}\nComment=Your Books. Your Space. — personal library and PDF reader\nExec=\"{}\" %F\nIcon={}\nTerminal=false\nCategories=Office;Viewer;\nMimeType=application/pdf;application/epub+zip;\nStartupWMClass={}\n", app_title(), exec, icon, wm_class);
-        let _ = std::fs::write(apps_dir.join(file), desktop);
-    }
+    let desktop = format!("[Desktop Entry]\nType=Application\nName={}\nComment=Your Books. Your Space. — personal library and PDF reader\nExec=\"{}\" %F\nIcon={}\nTerminal=false\nCategories=Office;Viewer;\nMimeType=application/pdf;application/epub+zip;\nStartupWMClass={}\n", app_title(), exec, icon, app_id());
+    let _ = std::fs::write(apps_dir.join(format!("{}.desktop", app_id())), desktop);
     let _ = std::process::Command::new("gtk-update-icon-cache").arg("-q").arg(data.join("icons/hicolor")).status();
     let _ = std::process::Command::new("update-desktop-database").arg(&apps_dir).status();
 }
