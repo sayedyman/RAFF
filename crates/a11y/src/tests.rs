@@ -50,7 +50,7 @@ fn autotag_text_writes_marked_content_and_parent_tree_across_pages() {
         "",
     );
     let result = autotag_text(&mut doc).unwrap();
-    assert_eq!(result, AutoTagResult { pages: 2, paragraphs: 2, headings: 1, headers: 0, footers: 0 });
+    assert_eq!(result, AutoTagResult { pages: 2, paragraphs: 2, headings: 1, headers: 0, footers: 0, fields: 0, annotations: 0 });
     let catalog = doc.get(doc.root().unwrap());
     let root = catalog.as_dict().unwrap().reference(b"StructTreeRoot").unwrap();
     let tree = doc.get(root);
@@ -126,7 +126,7 @@ fn autotag_text_marks_running_headers_and_footers_as_pagination_artifacts() {
         ]
     );
     let result = autotag_text(&mut doc).unwrap();
-    assert_eq!(result, AutoTagResult { pages: 3, paragraphs: 6, headings: 0, headers: 3, footers: 3 });
+    assert_eq!(result, AutoTagResult { pages: 3, paragraphs: 6, headings: 0, headers: 3, footers: 3, fields: 0, annotations: 0 });
     for page in pdfcraft_model::pages(&doc) {
         let content = doc.resolve(page.dict.get(b"Contents").unwrap());
         let Object::Stream(stream) = &*content else { panic!("marked page content") };
@@ -199,7 +199,7 @@ fn autotag_text_gives_a_page_of_running_text_alone_no_struct_parents() {
         "",
     );
     let result = autotag_text(&mut doc).unwrap();
-    assert_eq!(result, AutoTagResult { pages: 1, paragraphs: 1, headings: 0, headers: 2, footers: 0 });
+    assert_eq!(result, AutoTagResult { pages: 1, paragraphs: 1, headings: 0, headers: 2, footers: 0, fields: 0, annotations: 0 });
     let keys: Vec<Option<i64>> = pdfcraft_model::pages(&doc).iter().map(|p| p.dict.get(b"StructParents").and_then(Object::as_int)).collect();
     assert_eq!(keys, [None, Some(0)]);
     assert_eq!(status(&check(&doc, &Options::default()), Rule::TaggedContent), Status::Passed);
@@ -296,7 +296,7 @@ fn autotag_text_reads_content_with_parameters_given_by_reference() {
     let mut predicted = pdfcraft_cos::Stream::flate(Dict::new(), &rows);
     predicted.dict.set(b"DecodeParms".to_vec(), Object::Ref(parms));
     doc.set(ObjRef::new(4, 0), predicted);
-    assert_eq!(autotag_text(&mut doc).unwrap(), AutoTagResult { pages: 1, paragraphs: 1, headings: 0, headers: 0, footers: 0 });
+    assert_eq!(autotag_text(&mut doc).unwrap(), AutoTagResult { pages: 1, paragraphs: 1, headings: 0, headers: 0, footers: 0, fields: 0, annotations: 0 });
     let page = &pdfcraft_model::pages(&doc)[0];
     let written = doc.resolve(page.dict.get(b"Contents").unwrap());
     let Object::Stream(written) = &*written else { panic!("page content") };
@@ -349,7 +349,7 @@ fn autotag_text_marks_vector_graphics_and_images_as_artifacts() {
         "",
     );
     let result = autotag_text(&mut doc).unwrap();
-    assert_eq!(result, AutoTagResult { pages: 1, paragraphs: 1, headings: 0, headers: 0, footers: 0 });
+    assert_eq!(result, AutoTagResult { pages: 1, paragraphs: 1, headings: 0, headers: 0, footers: 0, fields: 0, annotations: 0 });
     let report = check(&doc, &Options { rules: [Rule::TaggedPdf, Rule::TaggedContent].into(), pages: None });
     assert_eq!(status(&report, Rule::TaggedPdf), Status::Passed);
     assert_eq!(status(&report, Rule::TaggedContent), Status::Passed);
@@ -523,6 +523,90 @@ fn autotag_form_fields_extends_a_direct_existing_structure_tree() {
     let document_object = doc.get(pdfcraft_cos::ObjRef::new(7, 0));
     let document = document_object.as_dict().unwrap();
     assert_eq!(document.get(b"K").and_then(Object::as_array).unwrap().len(), 2, "the existing paragraph and new form remain siblings");
+}
+
+/// A page of text with one form field, a link and a comment, as the round-2
+/// smoke sample had.
+fn text_and_field_pdf(catalog_extra: &str) -> Document {
+    pdf(
+        &[
+            format!("<< /Type /Catalog /Pages 2 0 R {catalog_extra} >>"),
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".into(),
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> /Annots [6 0 R 7 0 R 8 0 R] >>".into(),
+            stream("BT /F1 12 Tf 20 160 Td (Your name) Tj ET"),
+            FONT.into(),
+            "<< /Type /Annot /Subtype /Widget /FT /Tx /T (name) /Rect [20 60 120 80] >>".into(),
+            "<< /Type /Annot /Subtype /Link /Rect [20 140 120 155] /A << /S /URI /URI (https://example.com/) >> >>".into(),
+            "<< /Type /Annot /Subtype /Text /Rect [160 160 180 180] /Contents (A note) >>".into(),
+        ],
+        "",
+    )
+}
+
+#[test]
+fn autotag_text_tags_form_fields_in_the_same_edit() {
+    let mut doc = text_and_field_pdf("/AcroForm << /Fields [6 0 R] >>");
+    let result = autotag_text(&mut doc).unwrap();
+    assert_eq!(result, AutoTagResult { pages: 1, paragraphs: 1, headings: 0, headers: 0, footers: 0, fields: 1, annotations: 2 });
+    let kinds: Vec<String> = tags(&doc).iter().map(|t| t.kind.clone()).collect();
+    assert_eq!(kinds, ["Document", "P", "Form", "Link", "Annot"], "text first, then field, link and comment");
+    // Page and widget hold different parent-tree keys, both in the tree.
+    let page_key = pdfcraft_model::pages(&doc)[0].dict.get(b"StructParents").and_then(Object::as_int).unwrap();
+    let widget_key = doc.get(pdfcraft_cos::ObjRef::new(6, 0)).as_dict().unwrap().get(b"StructParent").and_then(Object::as_int).unwrap();
+    assert_ne!(page_key, widget_key);
+    let report = check(
+        &doc,
+        &Options { rules: [Rule::TaggedPdf, Rule::TaggedContent, Rule::TaggedFormFields, Rule::TaggedAnnotations, Rule::TabOrder].into(), pages: None },
+    );
+    assert_eq!(status(&report, Rule::TaggedPdf), Status::Passed);
+    assert_eq!(status(&report, Rule::TaggedContent), Status::Passed);
+    assert_eq!(status(&report, Rule::TaggedFormFields), Status::Passed);
+    assert_eq!(status(&report, Rule::TaggedAnnotations), Status::Passed);
+    assert_eq!(status(&report, Rule::TabOrder), Status::Passed);
+    // And now it is tagged: a second run refuses for review, as before.
+    assert_eq!(autotag_text(&mut doc), Err(AutoTagError::AlreadyTagged));
+}
+
+#[test]
+fn autotag_text_extends_a_form_only_tree() {
+    // Tagging the fields first used to be a dead end: the tree it wrote made the
+    // text action refuse with "already has a structure tree".
+    let mut doc = text_and_field_pdf("/AcroForm << /Fields [6 0 R] >>");
+    assert_eq!(tag_form_fields(&mut doc).unwrap(), 1);
+    let result = autotag_text(&mut doc).unwrap();
+    assert_eq!(result.fields, 0, "the field was already tagged");
+    assert_eq!(result.annotations, 2);
+    assert_eq!(result.paragraphs, 1);
+    let kinds: Vec<String> = tags(&doc).iter().map(|t| t.kind.clone()).collect();
+    assert_eq!(kinds, ["Document", "Form", "P", "Link", "Annot"]);
+    // The widget kept key 0; the page's content took the next key.
+    assert_eq!(doc.get(pdfcraft_cos::ObjRef::new(6, 0)).as_dict().unwrap().get(b"StructParent").and_then(Object::as_int), Some(0));
+    assert_eq!(pdfcraft_model::pages(&doc)[0].dict.get(b"StructParents").and_then(Object::as_int), Some(1));
+    let report = check(&doc, &Options { rules: [Rule::TaggedPdf, Rule::TaggedContent, Rule::TaggedFormFields].into(), pages: None });
+    assert_eq!(status(&report, Rule::TaggedContent), Status::Passed);
+    assert_eq!(status(&report, Rule::TaggedFormFields), Status::Passed);
+    assert_eq!(autotag_text(&mut doc), Err(AutoTagError::AlreadyTagged));
+}
+
+#[test]
+fn autotag_text_ignores_an_empty_acroform() {
+    // Deleting the last field leaves the AcroForm behind; it must not refuse the text.
+    let mut doc = pdf(
+        &[
+            "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [] >> >>".into(),
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".into(),
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>".into(),
+            stream("BT /F1 12 Tf 20 160 Td (Your name) Tj ET"),
+            FONT.into(),
+        ],
+        "",
+    );
+    let result = autotag_text(&mut doc).unwrap();
+    assert_eq!(result.paragraphs, 1);
+    assert_eq!(result.fields, 0);
+    // A widget annotation missing from /Fields is still a field on the page: tag it.
+    let mut doc = text_and_field_pdf("/AcroForm << /Fields [] >>");
+    assert_eq!(autotag_text(&mut doc).unwrap().fields, 1);
 }
 
 #[test]

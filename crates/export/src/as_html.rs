@@ -140,6 +140,7 @@ mod tests {
             color: [0.0; 3],
             rotation: 0.0,
             space_around: [false; 2],
+            font: String::new(),
         }
     }
 
@@ -184,8 +185,8 @@ mod tests {
             rect: [0.0, 0.0, 100.0, 20.0],
             cols: vec![0.0, 50.0],
             rows: vec![vec![
-                Cell { text: "\u{1}".into(), size: 11.0, bold: true, italic: true, color: [0.0; 3], span: 1 },
-                Cell { text: "Val".into(), size: 11.0, bold: true, italic: false, color: [0.0; 3], span: 1 },
+                Cell { text: "\u{1}".into(), size: 11.0, bold: true, italic: true, color: [0.0; 3], span: 1, font: String::new() },
+                Cell { text: "Val".into(), size: 11.0, bold: true, italic: false, color: [0.0; 3], span: 1, font: String::new() },
             ]],
             ruled: None,
         };

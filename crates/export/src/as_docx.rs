@@ -1,6 +1,6 @@
 //! Word (.docx) through craft-docx (storytold/craft-libs#793): the pages are mapped onto a
 //! `craft_wordmodel::Document` ([`super::as_word`]); pages that can't flow keep their layout as
-//! positioned text boxes and pictures.
+//! positioned text boxes. Text only: no pictures are embedded.
 
 use super::as_word::{Meta, word_doc};
 use super::layout::{Image, Page};
@@ -48,8 +48,9 @@ const FONT: &str = "Arial";
 /// The application `docProps/app.xml` names.
 const APPLICATION: &str = "PdfCraft";
 
-/// A Word document (.docx, Office Open XML). Ordinary pages flow as paragraphs and tables;
-/// pages with rotated text, or text that overlaps artwork, use floating shapes to retain their layout.
+/// A Word document (.docx, Office Open XML), text only: pictures are left out, as in the
+/// Markdown export. Ordinary pages flow as paragraphs and tables; pages with rotated text,
+/// or text that overlaps watermark-sized text, use floating shapes to retain their layout.
 pub fn docx(pages: &[Page], title: &str) -> Vec<u8> {
     docx_with_language(pages, title, None)
 }

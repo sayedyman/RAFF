@@ -13,7 +13,7 @@
 //! column and the items in the other. [`bullet_items`] pairs each bullet with its text, so the
 //! text runs on from its bullet and the bullets stay out of table detection.
 
-use super::layout::{Block, Run};
+use super::layout::{Block, Run, blocks_are_rtl, line_span, texts_are_rtl};
 
 /// Bullets that mark a list item wherever they stand, including the Symbol and Wingdings bullets
 /// Word writes into its PDFs (U+F0B7, U+F0A7).
@@ -70,11 +70,12 @@ fn is_bullet(b: &Block) -> bool {
 /// step from `budget`; when the budget runs out the answer is no.
 fn opens_line(i: usize, blocks: &[Block], budget: &mut usize) -> bool {
     let Some(a) = blocks.get(i) else { return false };
+    let rtl = blocks_are_rtl(blocks);
     for (j, b) in blocks.iter().enumerate() {
         if !step(budget) {
             return false;
         }
-        if j != i && b.rect[0] < a.rect[0] && on_one_line(a.rect, b.rect) {
+        if j != i && line_span(b.rect, rtl).0 < line_span(a.rect, rtl).0 && on_one_line(a.rect, b.rect) {
             return false;
         }
     }
@@ -87,18 +88,22 @@ fn opens_line(i: usize, blocks: &[Block], budget: &mut usize) -> bool {
 /// punctuation, or a table cell's "none". The items' texts of a list all start at one tab stop,
 /// so the search looks through every block that starts there, within [`BULLET_BUDGET`].
 pub(crate) fn bullet_items(blocks: &[Block]) -> Vec<(usize, usize)> {
-    let mut by_start: Vec<(f64, usize)> = blocks.iter().enumerate().map(|(i, b)| (b.rect[0], i)).collect();
+    // In reading coordinates: on a right-to-left page the bullet stands at the right and
+    // its text runs on to its left.
+    let rtl = blocks_are_rtl(blocks);
+    let mut by_start: Vec<(f64, usize)> = blocks.iter().enumerate().map(|(i, b)| (line_span(b.rect, rtl).0, i)).collect();
     by_start.sort_by(|a, b| a.0.total_cmp(&b.0));
     let mut budget = BULLET_BUDGET;
     let mut out = Vec::new();
     for (ai, a) in blocks.iter().enumerate().filter(|(_, b)| is_bullet(b)) {
+        let a_end = line_span(a.rect, rtl).1;
         // The text may start a point inside the bullet's box, as a run that continues another can.
-        let k = by_start.partition_point(|(x, _)| *x < a.rect[2] - 1.0);
+        let k = by_start.partition_point(|(x, _)| *x < a_end - 1.0);
         let text = by_start
             .get(k..)
             .unwrap_or_default()
             .iter()
-            .take_while(|(x, _)| *x <= a.rect[2] + BULLET_GAP * a.size)
+            .take_while(|(x, _)| *x <= a_end + BULLET_GAP * a.size)
             .take_while(|_| step(&mut budget))
             .filter(|(_, bi)| *bi != ai)
             .filter_map(|(_, bi)| blocks.get(*bi).map(|b| (*bi, b)))
@@ -182,20 +187,23 @@ fn unspaced(c: char) -> bool {
 /// `paras` (a page's paragraphs, in any order) top to bottom, with each paragraph that wraps onto
 /// the next line joined to it. `level` is a paragraph's heading level (0 for body text).
 pub(crate) fn join_wrapped<'a>(mut paras: Vec<Vec<Run<'a>>>, level: impl Fn(&[Run<'a>]) -> u8) -> Vec<Vec<Run<'a>>> {
-    // The left and right edges of the page's text: where a full line starts and ends.
+    // In reading coordinates ([`line_span`]): on a right-to-left page a full line ends at
+    // the left edge of the text and the next line starts again at the right.
+    let rtl = texts_are_rtl(paras.iter().flatten().map(|r| r.text.as_str()));
+    // The start and end edges of the page's text: where a full line starts and ends.
     let (left, right) = paras
         .iter()
         .flatten()
-        .map(|r| r.block.rect)
-        .filter(|r| r[0].is_finite() && r[2].is_finite())
-        .fold((f64::INFINITY, f64::NEG_INFINITY), |(l, r), x| (l.min(x[0]), r.max(x[2])));
+        .map(|r| line_span(r.block.rect, rtl))
+        .filter(|(a, b)| a.is_finite() && b.is_finite())
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(l, r), (a, b)| (l.min(a), r.max(b)));
     if right <= left || !(right - left).is_finite() {
         return paras;
     }
-    // Top to bottom, then left to right, by each paragraph's first run.
+    // Top to bottom, then in reading order, by each paragraph's first run.
     paras.sort_by(|a, b| {
-        let top_left = |p: &[Run]| p.first().map_or([0.0; 2], |r| [r.block.rect[3], r.block.rect[0]]);
-        let (a, b) = (top_left(a), top_left(b));
+        let top_start = |p: &[Run]| p.first().map_or([0.0; 2], |r| [r.block.rect[3], line_span(r.block.rect, rtl).0]);
+        let (a, b) = (top_start(a), top_start(b));
         b[0].total_cmp(&a[0]).then(a[1].total_cmp(&b[1]))
     });
     // Each paragraph with its heading level. A joined paragraph is body text: only body text joins.
@@ -203,7 +211,7 @@ pub(crate) fn join_wrapped<'a>(mut paras: Vec<Vec<Run<'a>>>, level: impl Fn(&[Ru
     for para in paras {
         let lvl = level(&para);
         match out.last_mut() {
-            Some((prev, 0)) if lvl == 0 && wraps_into(prev, &para, [left, right]) => {
+            Some((prev, 0)) if lvl == 0 && wraps_into(prev, &para, [left, right], rtl) => {
                 // The line break was a word space, unless the line ends in a hyphen; the hyphen
                 // stays, as it may belong to the word ("well-known"). Chinese and Japanese text
                 // wraps between characters, with no space.
@@ -228,7 +236,7 @@ pub(crate) fn join_wrapped<'a>(mut paras: Vec<Vec<Run<'a>>>, level: impl Fn(&[Ru
 
 /// Whether the body text paragraph `prev` ends in a full line whose text runs on in `next`, the
 /// body text paragraph just below it. `[left, right]` are the edges of the page's text.
-fn wraps_into(prev: &[Run], next: &[Run], [left, right]: [f64; 2]) -> bool {
+fn wraps_into(prev: &[Run], next: &[Run], [left, right]: [f64; 2], rtl: bool) -> bool {
     let (Some(last), Some(first)) = (prev.last(), next.first()) else { return false };
     let (a, b) = (last.block, first.block);
     let size = a.size;
@@ -242,9 +250,18 @@ fn wraps_into(prev: &[Run], next: &[Run], [left, right]: [f64; 2]) -> bool {
         .iter()
         .rev()
         .take_while(|r| on_one_line(r.block.rect, a.rect))
-        .fold((f64::INFINITY, f64::NEG_INFINITY), |(l, r), x| (l.min(x.block.rect[0]), r.max(x.block.rect[2])));
+        .map(|r| line_span(r.block.rect, rtl))
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(l, r), (a, b)| (l.min(a), r.max(b)));
     let full = line_right >= right - (FULL_LINE.0 * size).max(FULL_LINE.1 * (right - left));
-    let same_left = (b.rect[0] - line_left).abs() <= SAME_LEFT;
+    // The next line's start edge is its runs' earliest reading start, not its first
+    // run's: a line that opens with a Latin segment on a right-to-left page puts
+    // that segment at the far end from where the line starts.
+    let next_left = next
+        .iter()
+        .take_while(|r| on_one_line(r.block.rect, b.rect))
+        .map(|r| line_span(r.block.rect, rtl).0)
+        .fold(f64::INFINITY, f64::min);
+    let same_left = (next_left - line_left).abs() <= SAME_LEFT;
     // Just below: no paragraph space between the two lines.
     let gap = a.rect[1] - b.rect[3];
     full && same_left && (-LINE_GAP * size..=LINE_GAP * size).contains(&gap)
@@ -255,7 +272,7 @@ mod tests {
     use super::*;
 
     fn block(text: &str, rect: [f64; 4], bold: bool, italic: bool) -> Block {
-        Block { text: text.to_string(), rect, size: 12.0, bold, italic, color: [0.0, 0.0, 0.0], rotation: 0.0, space_around: [false, false] }
+        Block { text: text.to_string(), rect, size: 12.0, bold, italic, color: [0.0, 0.0, 0.0], rotation: 0.0, space_around: [false, false], font: String::new() }
     }
 
     fn run<'a>(b: &'a Block) -> Run<'a> {

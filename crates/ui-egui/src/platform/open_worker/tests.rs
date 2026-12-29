@@ -116,9 +116,13 @@ impl Rig {
             }
         });
         h.run_steps(3);
-        // The host's queue also carries the page text layers the window asks for; they finish first, so that the
-        // oldest waiting job in a test is the open it holds.
-        for _ in 0..2 {
+        // The host's queue also carries the page text layers the window asks for (and
+        // Raff's library jobs); they finish first, so that the oldest waiting job in
+        // a test is the open it holds.
+        for _ in 0..20 {
+            if jobs.waiting() == 0 {
+                break;
+            }
             jobs.run_all();
             h.run_steps(2);
         }
@@ -226,16 +230,20 @@ fn open_prepare_keeps_control_and_existing_tabs_live_until_atomic_commit() {
     let file = TempFile::new("control", "pdf", &fixture(2));
     let reply = rig.request("ui.open", json!({ "path": file.path() }));
     assert_eq!(reply["pending"], true);
-    assert_eq!(rig.jobs.waiting(), 1);
+    // The open is held on the queue (with whatever library/text-layer jobs the
+    // window queued beside it); pending_opens below counts the opens alone.
+    assert!(rig.jobs.waiting() >= 1);
     let opening_label = format!("Opening {}…", file.name());
     assert_eq!(rig.h.state().opening_notice.as_ref().map(|notice| notice.label.as_str()), Some(opening_label.as_str()));
     rig.h.run_steps(1);
     assert!(rig.notice_says(&opening_label));
     if crate::i18n::needs_catalogs() {
-        let language = std::mem::replace(&mut rig.h.state_mut().language, "ja".into());
+        // German: a Latin-script catalog language (the test harness installs
+        // English fonts only, so Japanese or Arabic labels have no glyphs here).
+        let language = std::mem::replace(&mut rig.h.state_mut().language, "de".into());
         rig.h.run_steps(1);
-        let japanese_label = format!("{} を開いています…", file.name());
-        assert_eq!(rig.h.state().opening_notice.as_ref().map(|notice| notice.label.as_str()), Some(japanese_label.as_str()));
+        let german_label = format!("{} wird geöffnet…", file.name());
+        assert_eq!(rig.h.state().opening_notice.as_ref().map(|notice| notice.label.as_str()), Some(german_label.as_str()));
         rig.h.state_mut().language = language;
         rig.h.run_steps(1);
     }

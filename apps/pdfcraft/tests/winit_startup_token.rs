@@ -33,6 +33,8 @@ fn winit_hands_the_launchers_activation_token_back() {
     assert!(policy.contains("fn a_later_window_does_not_reuse_the_spent_token"));
     assert!(policy.contains("fn a_window_that_fails_before_handing_the_token_back_releases_it"));
     // The token reaches the app only when the launcher asks for startup notification.
-    let desktop = std::fs::read_to_string(root.join("packaging/linux/ai.storyteller.pdfcraft.desktop")).unwrap();
-    assert!(desktop.contains("StartupNotify=true"));
+    // Raff's desktop entry does not ask, so no busy cursor waits on the token; if that
+    // changes, the vendored patch above is what hands the token back.
+    let desktop = std::fs::read_to_string(root.join("packaging/raff/online.sayedportfolio.raff.desktop")).unwrap();
+    assert!(!desktop.contains("StartupNotify=true"), "Raff's entry requests no startup notification:\n{desktop}");
 }

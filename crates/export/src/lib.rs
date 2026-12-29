@@ -4,9 +4,12 @@
 //! images (encoded bytes and box), in reading order. The writers turn that into a flowing
 //! document: headings are the paragraphs set larger than the body text; a block that
 //! continues another on its line (an italic word, a link) is a run of that block's paragraph, and
-//! a paragraph that wraps onto the next line runs on there. Word keeps pages with
-//! rotated text, or text overlapped by artwork or watermark-sized text, as positioned, editable
-//! shapes to avoid reflowing overlays; other pages flow with images inline.
+//! a paragraph that wraps onto the next line runs on there. Word is text-only, like
+//! Markdown: no pictures are embedded. It keeps pages with rotated text, or text
+//! overlapped by watermark-sized text, as positioned, editable shapes to avoid reflowing
+//! overlays; other pages flow. Right-to-left pages read right to left throughout: segment
+//! and column order mirror, and Word paragraphs, runs, tables and sections carry their
+//! bidi direction.
 
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 

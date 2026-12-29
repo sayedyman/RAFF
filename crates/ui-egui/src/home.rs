@@ -192,6 +192,14 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                             app.library.borrow_mut().show_settings = false;
                             app.library_search_device();
                         }
+                        if folder.is_some() {
+                            if interactive_button(ui, crate::i18n::t("Rescan"), egui::vec2(150.0,46.0), card, if data.dark {egui::Color32::from_rgb(0xF0,0xEE,0xE8)} else {egui::Color32::from_rgb(0x25,0x27,0x20)}, Some(border), false).clicked() {
+                                app.library_rescan();
+                            }
+                            if interactive_button(ui, crate::i18n::t("Remove folder"), egui::vec2(190.0,46.0), card, if data.dark {egui::Color32::from_rgb(0xF0,0xEE,0xE8)} else {egui::Color32::from_rgb(0x25,0x27,0x20)}, Some(border), false).clicked() {
+                                app.library_clear_folder();
+                            }
+                        }
                     });
                 });
             main.add_space(20.0);
@@ -208,7 +216,7 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                         ui.label(crate::i18n::t("Added in Raff: the library home (Continue Reading, Recently Added, Favorites), book tags and status, highlights and notes with Markdown export, and the Raff design system."));
                         ui.add_space(8.0);
                         ui.label(crate::i18n::t("By Sayed Elghanam."));
-                        ui.label(crate::i18n::t("Raff is a fork of PdfCraft; the original PdfCraft contributors are credited in the Contributors tab."));
+                        ui.label(crate::i18n::t("Raff is a fork of PdfCraft."));
                         ui.add_space(12.0);
                         let (accent, accent_text, card, border) = if data.dark {
                             (egui::Color32::from_rgb(0x87,0x96,0x6A), egui::Color32::from_rgb(0x0D,0x0D,0x0D), egui::Color32::from_rgb(0x1E,0x1E,0x1E), egui::Color32::from_rgb(0x29,0x29,0x29))
@@ -219,7 +227,10 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                             ui.spacing_mut().item_spacing.x = 14.0;
                             ui.label(egui::RichText::new(format!("Raff {}", pdfcraft_engine::build_info::version())).size(15.0).strong());
                             if interactive_button(ui, crate::i18n::t("Copy version info"), egui::vec2(180.0,44.0), card, if data.dark {egui::Color32::from_rgb(0xF0,0xEE,0xE8)} else {egui::Color32::from_rgb(0x25,0x27,0x20)}, Some(border), false).clicked() {
-                                ui.ctx().copy_text(format!("Raff {}", pdfcraft_engine::build_info::version()));
+                                // Full build string: version, commit, date, OS, renderer.
+                                ui.ctx().copy_text(pdfcraft_engine::build_info::about_text_here(
+                                    app.build_version.as_deref(), app.build_commit.as_deref(),
+                                    app.build_date.as_deref(), app.renderer.as_deref()));
                             }
                         });
                         ui.add_space(14.0);

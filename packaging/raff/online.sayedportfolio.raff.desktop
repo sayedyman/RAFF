@@ -7,3 +7,4 @@ Icon=online.sayedportfolio.raff
 Terminal=false
 Categories=Office;Viewer;
 MimeType=application/pdf;application/epub+zip;
+StartupWMClass=online.sayedportfolio.raff

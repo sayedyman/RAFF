@@ -294,6 +294,12 @@ pub struct PdfCraftApp {
     /// A field refused the typing committed this frame: the shortcuts pressed in the same frame
     /// (⌘S right after Enter), which fire at the start of the next, don't run behind the refusal.
     pub(crate) typing_refused: bool,
+    /// A text field had the keyboard at the end of the last UI pass, recorded there
+    /// because neither egui's focus nor the runtime's typing record still shows a
+    /// raw egui field by the next frame's raw-input hook, where
+    /// `prepare_raw_input` keeps plain typing presses from firing single-letter
+    /// shortcuts (F, V, H) while the field is being typed in.
+    pub(crate) text_input_active: bool,
     pub mode: Mode,
     /// Workspace used for newly opened PDFs; independent of PDF Initial View metadata.
     pub default_mode: Mode,

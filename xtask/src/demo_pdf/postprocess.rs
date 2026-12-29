@@ -23,6 +23,34 @@ const PAGE_SETTING_TEXT: usize = 3;
 const PAGE_REVIEW: usize = 11;
 const CHROME_PAGES: usize = 12;
 
+/// The sample data embedded in the showcase (its attachment demo). Inlined: the
+/// `assets/demo/` files were removed with the upstream showcase, and this was the
+/// last compile-time reference to them, which broke every xtask build.
+const SHOWCASE_DATA_CSV: &str = r#"# Illustrative sample data behind the charts on page 7 of the PdfCraft showcase.
+# These are made-up numbers for demonstration, not measurements.
+chart,series,label,value
+pages_per_second,throughput,Text,189
+pages_per_second,throughput,Forms,139
+pages_per_second,throughput,Vector,94
+pages_per_second,throughput,Scans,70
+pages_per_second,throughput,Maps,43
+conformance_percent,Text,0.1,74
+conformance_percent,Text,0.2,82
+conformance_percent,Text,0.3,89
+conformance_percent,Text,0.4,94
+conformance_percent,Text,0.5,97
+conformance_percent,Vector,0.1,66
+conformance_percent,Vector,0.2,73
+conformance_percent,Vector,0.3,80
+conformance_percent,Vector,0.4,87
+conformance_percent,Vector,0.5,92
+conformance_percent,Forms,0.1,62
+conformance_percent,Forms,0.2,65
+conformance_percent,Forms,0.3,71
+conformance_percent,Forms,0.4,79
+conformance_percent,Forms,0.5,85
+"#;
+
 pub struct Summary {
     pub pages: usize,
     pub annotations: usize,
@@ -130,7 +158,7 @@ pub fn enhance(doc: &mut Document, now: Stamp) -> Result<Summary> {
     let outline = extend_outline(doc, &all_pages, form_page.page)?;
 
     // 5. Embedded file, metadata and catalog entries.
-    let csv = include_str!("../../../assets/demo/showcase-data.csv");
+    let csv = SHOWCASE_DATA_CSV;
     let csv_spec = embedded_file(doc, "showcase-data.csv", "text/csv", csv.as_bytes(), "Sample data behind the charts on page 7", &now);
     doc.get_dictionary_mut(csv_spec)?.set("AFRelationship", "Data");
     add_embedded_file_name(doc, "showcase-data.csv", csv_spec)?;

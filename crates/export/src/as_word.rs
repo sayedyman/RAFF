@@ -2,29 +2,124 @@
 //! (storytold/craft-libs#793): paragraphs with their runs and heading levels, tables, pictures,
 //! and a section per page with that page's size. RTF writes it with craft-rtf's full writer, every
 //! page flowing ([`flow_doc`]); Word writes it with craft-docx, pages that can't flow kept as
-//! positioned text boxes and pictures ([`word_doc`]).
+//! positioned text boxes ([`word_doc`]). Word is a text-only export, like Markdown: its
+//! pictures are left out entirely, so a page is never kept positioned for its artwork.
+//!
+//! Right-to-left text (Arabic, Hebrew) is written as Word expects it: paragraphs that read
+//! right to left carry `w:bidi` and right (or centred/justified) alignment, runs carry the
+//! complex-script size, bold, italic, font and bidi language (`w:szCs`, `w:bCs`, `w:iCs`,
+//! `w:rFonts/@w:cs`, `w:lang/@w:bidi`), a right-to-left page's section is `w:bidi`, and
+//! presentation-form characters are decomposed to the standard letters. The run direction
+//! itself (`w:rtl`) is left to the DOCX writer, which splits a mixed run where the bidi
+//! level changes; marking a whole mixed run would stop that split.
 
 mod pictures;
+mod presentation;
 
 use super::as_docx::{rgb8, room_for};
 use super::as_html::{allowed, language_tag};
-use super::layout::{Image, Item, Page, Table, body_size, items, reading_order};
+use super::clip::font_family;
+use super::layout::{
+    Image, Item, Page, Table, bidi_language, blocks_are_rtl, body_size, is_complex_char, is_rtl_char, items, reading_order, text_is_rtl,
+};
 use craft_wordmodel::para::{Anchor, Float, ShapeKind, Wrap};
-use craft_wordmodel::props::{Border, BorderStyle, Borders, CellProps, LineSpacing, TableProps};
+use craft_wordmodel::props::{Align, Border, BorderStyle, Borders, CellProps, LineSpacing, TableProps};
 use craft_wordmodel::{Block, CharProps, Document, InlineObject, ParaProps, Paragraph, PartKind, Rgb, SectionProps, Style, StyleSheet, TextColor};
 
-/// A run's formatting: its size, bold, italic and colour (none for black, the default).
-fn chr(size: f64, bold: bool, italic: bool, color: [f64; 3]) -> CharProps {
+/// A run's formatting: its size, bold, italic and colour (none for black, the default),
+/// the family of its source font, and, for complex-script text, the same size, weight,
+/// slant and family in the complex-script properties Word actually reads for Arabic and
+/// Hebrew (`w:szCs`, `w:bCs`, `w:iCs`, `w:rFonts/@w:cs`), with its bidi language.
+/// `doc_lang_bidi` is the document's own bidi language (`/Lang`), which wins over the
+/// script's usual one.
+fn chr(text: &str, size: f64, bold: bool, italic: bool, color: [f64; 3], font: &str, doc_lang_bidi: Option<&str>) -> CharProps {
     let [r, g, b] = rgb8(color);
     // Half points, as Word and RTF store sizes; one that is not finite gets the 12 pt default.
     let half_points = if size.is_finite() { (size * 2.0).round().clamp(2.0, 3276.0) } else { 24.0 };
+    let points = half_points as f32 / 2.0;
+    let family = font_family(font).into_iter().next();
+    let complex = text.chars().any(is_complex_char);
+    let lang_bidi = text
+        .chars()
+        .any(is_rtl_char)
+        .then(|| doc_lang_bidi.map(str::to_string).or_else(|| bidi_language(text).map(str::to_string)))
+        .flatten();
     CharProps {
-        size: Some(half_points as f32 / 2.0),
+        size: Some(points),
         bold: bold.then_some(true),
         italic: italic.then_some(true),
         color: (r | g | b != 0).then_some(TextColor::Rgb(Rgb(r, g, b))),
+        font_cs: if complex { family.clone() } else { None },
+        font: family,
+        // A run that reads right to left as a whole is complex-script text throughout.
+        cs: (complex && text_is_rtl(text)).then_some(true),
+        size_cs: complex.then_some(points),
+        // Said outright, false included: a non-bold Arabic run in a bold heading style
+        // must not inherit the style's complex-script bold.
+        bold_cs: complex.then_some(bold),
+        italic_cs: complex.then_some(italic),
+        lang_bidi,
         ..CharProps::default()
     }
+}
+
+/// A paragraph's direction and alignment from its text and where it sits: `span` is the
+/// page text's left and right edges, when known. A right-to-left paragraph is `w:bidi`
+/// and right-aligned; one set in the middle of the page (a title) stays centred, and a
+/// body paragraph whose lines reach both edges stays justified, in either direction.
+fn para_direction(text: &str, rects: &[[f64; 4]], span: Option<(f64, f64)>, heading: bool, size: f64) -> ParaProps {
+    let rtl = text_is_rtl(text);
+    let align = span.and_then(|(left, right)| {
+        let width = right - left;
+        if !(width > 0.0 && width.is_finite()) || rects.is_empty() {
+            return None;
+        }
+        let x0 = rects.iter().map(|r| r[0]).fold(f64::INFINITY, f64::min);
+        let x1 = rects.iter().map(|r| r[2]).fold(f64::NEG_INFINITY, f64::max);
+        let (gap_left, gap_right) = (x0 - left, right - x1);
+        if gap_left > 0.07 * width && gap_right > 0.07 * width && (gap_left - gap_right).abs() < 0.05 * width {
+            return Some(Align::Center);
+        }
+        if !heading && (justified(rects, width) || justified_block(rects, width, gap_left, gap_right, size)) {
+            return Some(Align::Justify);
+        }
+        None
+    });
+    ParaProps {
+        bidi: rtl.then_some(true),
+        align: align.or_else(|| rtl.then_some(Align::Right)),
+        ..ParaProps::default()
+    }
+}
+
+/// Whether a paragraph's lines are justified: at least two lines, every line but the
+/// last reaching (nearly) the full width of the page's text. The last line of a
+/// justified paragraph is short, as a ragged paragraph's lines are throughout.
+fn justified(rects: &[[f64; 4]], width: f64) -> bool {
+    // Lines top to bottom: runs whose boxes overlap vertically share a line.
+    let mut sorted: Vec<[f64; 4]> = rects.iter().copied().filter(|r| r.iter().all(|v| v.is_finite())).collect();
+    sorted.sort_by(|a, b| b[3].total_cmp(&a[3]));
+    let mut lines: Vec<[f64; 4]> = Vec::new();
+    for r in sorted {
+        match lines.last_mut() {
+            Some(line) if line[3].min(r[3]) - line[1].max(r[1]) > 0.5 * (line[3] - line[1]).min(r[3] - r[1]) => {
+                line[0] = line[0].min(r[0]);
+                line[2] = line[2].max(r[2]);
+            }
+            _ => lines.push(r),
+        }
+    }
+    lines.len() >= 2 && lines[..lines.len() - 1].iter().all(|l| l[2] - l[0] >= 0.92 * width)
+}
+
+/// A paragraph the reader grouped into one block: several rows tall, reaching both
+/// edges of the page's text. A ragged paragraph's longest row rarely reaches the
+/// far edge as exactly as justified rows do on every line.
+fn justified_block(rects: &[[f64; 4]], width: f64, gap_left: f64, gap_right: f64, size: f64) -> bool {
+    size > 0.0
+        && gap_left < 0.01 * width
+        && gap_right < 0.01 * width
+        && rects.iter().any(|r| r[3] - r[1] > 2.4 * size)
 }
 
 /// Appends `text` to `p` as a run (`Paragraph::push_text` drops U+FFFC, the model's object mark,
@@ -34,21 +129,45 @@ fn push_text(p: &mut Paragraph, text: &str, props: CharProps) {
     // A hard line ending in the text (LF, CR or CRLF) is a line break, the model's `\n`, which the
     // writers keep inside its paragraph or cell (storytold/pdfcraft#4723).
     let text = text.replace("\r\n", "\n").replace('\r', "\n");
-    let text: String = text.chars().filter(|c| allowed(*c)).collect();
-    p.push_text(&text, &props);
+    // Presentation forms become the standard letters they stand for, and bidi embedding,
+    // override and isolate controls (which steer reordering and are never drawn) are
+    // dropped: the paragraph's own direction does that work in Word.
+    let mut clean = String::with_capacity(text.len());
+    for c in text.chars() {
+        if matches!(c, '\u{061C}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}') {
+            continue;
+        }
+        match presentation::decompose(c) {
+            Some(standard) => clean.extend(standard.chars().filter(|c| allowed(*c))),
+            None if allowed(c) => clean.push(c),
+            None => {}
+        }
+    }
+    p.push_text(&clean, &props);
 }
 
 /// A table: its grid from the column edges, ruled where the PDF draws rules, one paragraph per
-/// cell.
-pub(crate) fn table(t: &Table) -> craft_wordmodel::Table {
+/// cell. A table that reads right to left is a right-to-left table (`w:bidiVisual`): its
+/// first logical column is the page's rightmost, so the cells and grid widths reverse
+/// into logical order and Word lays the first column at the right edge again.
+pub(crate) fn table(t: &Table, doc_lang_bidi: Option<&str>) -> craft_wordmodel::Table {
+    let rtl = {
+        let text: String = t.rows.iter().flatten().map(|c| c.text.as_str()).collect();
+        text_is_rtl(&text)
+    };
     let mut edges = t.cols.clone();
     edges.push(t.rect[2]);
     // Whole twips, at least 20 pt wide, and within Word's range of 3 pt to 22 inches.
-    let widths: Vec<f32> = edges.windows(2).map(|w| (((w[1] - w[0]).max(20.0) * 20.0).round().clamp(60.0, 31680.0) / 20.0) as f32).collect();
+    let mut widths: Vec<f32> = edges.windows(2).map(|w| (((w[1] - w[0]).max(20.0) * 20.0).round().clamp(60.0, 31680.0) / 20.0) as f32).collect();
+    if rtl {
+        widths.reverse();
+    }
     let [top, left, bottom, right] = t.ruled.unwrap_or_default();
+    let (left, right) = if rtl { (right, left) } else { (left, right) };
     let inside = t.ruled.is_some();
     let rule = |drawn: bool| Some(if drawn { Border { style: BorderStyle::Single, width: 0.5, color: None, space: 0.0 } } else { Border::default() });
     let props = TableProps {
+        bidi_visual: rtl,
         borders: Some(Borders {
             top: rule(top),
             left: rule(left),
@@ -65,11 +184,14 @@ pub(crate) fn table(t: &Table) -> craft_wordmodel::Table {
         .map(|row| {
             let mut cells = Vec::new();
             let mut column = 0usize;
-            for c in row {
+            // Logical order: rightmost cell first in a right-to-left table.
+            let ordered: Vec<&super::layout::Cell> = if rtl { row.iter().rev().collect() } else { row.iter().collect() };
+            for c in ordered {
                 let span = c.span.max(1);
                 let w: f32 = widths.iter().skip(column).take(span).sum();
                 let mut p = Paragraph::new();
-                push_text(&mut p, &c.text, chr(c.size, c.bold, c.italic, c.color));
+                p.props = para_direction(&c.text, &[], None, false, c.size);
+                push_text(&mut p, &c.text, chr(&c.text, c.size, c.bold, c.italic, c.color, &c.font, doc_lang_bidi));
                 cells.push(craft_wordmodel::Cell {
                     props: CellProps { width: Some(w), span: span as u32, ..CellProps::default() },
                     blocks: vec![craft_wordmodel::para_block(p)],
@@ -91,7 +213,9 @@ pub(crate) fn table(t: &Table) -> craft_wordmodel::Table {
     craft_wordmodel::Table { props, grid: widths, rows, ..Default::default() }
 }
 
-/// A page's section: its size, with margins of an eighth of each side, at most an inch.
+/// A page's section: its size, with margins of an eighth of each side, at most an inch,
+/// and right-to-left (`w:bidi` in the section properties) when the page reads that way,
+/// so Word's rulers, indents and column order follow the text.
 fn section(page: &Page) -> SectionProps {
     let twips = |pt: f64| if pt.is_finite() { (pt * 20.0).round().clamp(144.0, 31680.0) as i64 } else { 12240 };
     let (w, h) = (twips(page.width), twips(page.height));
@@ -107,6 +231,7 @@ fn section(page: &Page) -> SectionProps {
         margin_right: pt(mx),
         header: pt(my / 2),
         footer: pt(my / 2),
+        rtl: blocks_are_rtl(&page.blocks),
         ..SectionProps::default()
     }
 }
@@ -138,7 +263,9 @@ fn language(tag: &str) -> CharProps {
 /// The styles: the body text in `font`, in the document's language, and two heading levels.
 fn styles(font: &str, lang: Option<&str>) -> StyleSheet {
     let mut s = StyleSheet { styles: Vec::new(), ..StyleSheet::default() };
-    s.default_chr = CharProps { font: Some(font.to_string()), ..language_tag(lang).map(language).unwrap_or_default() };
+    // The complex-script default font too: Arabic text whose source font is unknown
+    // still gets a named face instead of Word's theme fallback.
+    s.default_chr = CharProps { font: Some(font.to_string()), font_cs: Some(font.to_string()), ..language_tag(lang).map(language).unwrap_or_default() };
     // As `as_docx` set them: lines at 1.16 and 6 pt after each paragraph.
     s.default_para = ParaProps { line_spacing: Some(LineSpacing::Multiple(1.16)), ..ParaProps::default() };
     s.default_para_present = true;
@@ -151,7 +278,7 @@ fn styles(font: &str, lang: Option<&str>) -> StyleSheet {
             based_on: Some("Normal".into()),
             next: Some("Normal".into()),
             para: ParaProps { keep_next: Some(true), space_before: Some(before), outline_level: Some(lvl - 1), ..ParaProps::default() },
-            chr: CharProps { bold: Some(true), ..CharProps::default() },
+            chr: CharProps { bold: Some(true), bold_cs: Some(true), ..CharProps::default() },
             builtin: true,
             ..Style::default()
         });
@@ -181,6 +308,26 @@ struct Builder<'a> {
     /// picture that couldn't be prepared.
     page: usize,
     omitted: Vec<usize>,
+    /// Word's text-only export: pictures are left out and no media is embedded.
+    text_only: bool,
+    /// The document's bidi language from its `/Lang`, when it names one.
+    lang_bidi: Option<String>,
+    /// The current page text's left and right edges, for alignment ([`para_direction`]).
+    span: Option<(f64, f64)>,
+}
+
+/// The left and right edges of a page's text.
+fn page_span(page: &Page) -> Option<(f64, f64)> {
+    let mut span: Option<(f64, f64)> = None;
+    for b in &page.blocks {
+        if b.rect[0].is_finite() && b.rect[2].is_finite() {
+            span = Some(match span {
+                Some((l, r)) => (l.min(b.rect[0]), r.max(b.rect[2])),
+                None => (b.rect[0], b.rect[2]),
+            });
+        }
+    }
+    span
 }
 
 impl<'a> Builder<'a> {
@@ -194,13 +341,15 @@ impl<'a> Builder<'a> {
         if let Some(c) = shared.filter(|c| *c != [255; 3] && pages.iter().all(|p| p.background.map(rgb8) == Some(*c))) {
             doc.settings.page_color = Some(Rgb(c[0], c[1], c[2]));
         }
-        Builder { doc, body: Vec::new(), media: Vec::new(), rtf, page: 0, omitted: Vec::new() }
+        let lang_bidi = language_tag(meta.language).map(language).and_then(|c| c.lang_bidi);
+        let span = pages.first().and_then(page_span);
+        Builder { doc, body: Vec::new(), media: Vec::new(), rtf, page: 0, omitted: Vec::new(), text_only: false, lang_bidi, span }
     }
 
     /// The media key for `im`, or `None` for an empty picture, and past the limits or for one that
     /// can't be prepared, which marks the page as having lost it.
     fn add_media(&mut self, im: &'a Image) -> Option<String> {
-        if im.bytes.is_empty() {
+        if self.text_only || im.bytes.is_empty() {
             return None;
         }
         let prepared = if !room_for(&self.media, im) {
@@ -227,11 +376,15 @@ impl<'a> Builder<'a> {
         match it {
             Item::Para(runs, lvl) => {
                 let mut p = Paragraph::new();
+                let text: String = runs.iter().map(|r| r.text.as_str()).collect();
+                let rects: Vec<[f64; 4]> = runs.iter().map(|r| r.block.rect).collect();
+                p.props = para_direction(&text, &rects, self.span, matches!(lvl, 1 | 2), runs.iter().map(|r| r.block.size).fold(0.0, f64::max));
                 if matches!(lvl, 1 | 2) {
                     p.props.style = Some(format!("Heading{lvl}"));
                 }
                 for r in &runs {
-                    push_text(&mut p, &r.text, chr(r.block.size, r.block.bold, r.block.italic, r.block.color));
+                    let props = chr(&r.text, r.block.size, r.block.bold, r.block.italic, r.block.color, &r.block.font, self.lang_bidi.as_deref());
+                    push_text(&mut p, &r.text, props);
                 }
                 self.body.push(Block::Para(p));
             }
@@ -240,7 +393,7 @@ impl<'a> Builder<'a> {
                 if matches!(self.body.last(), Some(Block::Table(_))) {
                     self.body.push(Block::Para(Paragraph::new()));
                 }
-                self.body.push(Block::Table(table(&t)));
+                self.body.push(Block::Table(table(&t, self.lang_bidi.as_deref())));
             }
             Item::Img(im) => {
                 let Some(media) = self.add_media(im) else { return };
@@ -310,6 +463,7 @@ fn flow_doc_with_budget(pages: &[Page], meta: &Meta, budget: pictures::Budget) -
             b.end_page(sec);
             b.page += 1;
             sec = pages.get(b.page).map(section).unwrap_or_default();
+            b.span = pages.get(b.page).and_then(page_span);
         } else {
             b.flow(it, &sec);
         }
@@ -318,20 +472,17 @@ fn flow_doc_with_budget(pages: &[Page], meta: &Meta, budget: pictures::Budget) -
     (b.finish(sec), omitted)
 }
 
-/// Pages with rotated text, or text that actually overlaps an image or an oversized
+/// Pages with rotated text, or text that actually overlaps an oversized
 /// (watermark-like) text block, cannot be put in paragraph flow without changing their layout.
-/// Keep those pages as editable, absolutely positioned text boxes. Every other page, including
-/// one with a logo or a big title that sits clear of the text, flows as paragraphs and tables.
+/// Keep those pages as editable, absolutely positioned text boxes. Every other page flows
+/// as paragraphs and tables. Pictures never keep a page positioned: Word's export is
+/// text-only, so artwork overlapping the text is simply not there to reflow around.
 pub(crate) fn positioned(page: &Page) -> bool {
     if page.blocks.iter().any(|b| b.rotation.abs() > 0.1) {
         return true;
     }
     let body = body_size(std::slice::from_ref(page)).max(1.0);
-    let overlays = page
-        .images
-        .iter()
-        .map(|im| (im.rect, None))
-        .chain(page.blocks.iter().enumerate().filter(|(_, b)| b.size >= 2.0 * body).map(|(i, b)| (b.rect, Some(i))));
+    let overlays = page.blocks.iter().enumerate().filter(|(_, b)| b.size >= 2.0 * body).map(|(i, b)| (b.rect, Some(i)));
     // Bound the pairwise test on hostile pages (many overlays times many blocks): past the
     // budget, keep the default flowing layout.
     let mut budget: usize = 1_000_000;
@@ -395,8 +546,9 @@ fn positioned_page<'a>(b: &mut Builder<'a>, page: &'a Page) {
         let w = layout_number(w).max(1.0);
         let (x, y) = (layout_number(bl.rect[0] + (bw - w) / 2.0), layout_number(page.height - bl.rect[3] + (bh - h) / 2.0));
         let mut p = Paragraph::new();
-        p.props = ParaProps { space_before: Some(0.0), space_after: Some(0.0), ..ParaProps::default() };
-        push_text(&mut p, &bl.text, chr(bl.size, bl.bold, bl.italic, bl.color));
+        p.props = ParaProps { space_before: Some(0.0), space_after: Some(0.0), ..para_direction(&bl.text, &[], None, false, bl.size) };
+        let props = chr(&bl.text, bl.size, bl.bold, bl.italic, bl.color, &bl.font, b.lang_bidi.as_deref());
+        push_text(&mut p, &bl.text, props);
         let story = b.doc.add_part(PartKind::TextBox, vec![craft_wordmodel::para_block(p)]);
         if let Some(part) = b.doc.parts.get_mut(&story) {
             // No inset, and the box grows to fit its text.
@@ -454,14 +606,17 @@ fn positioned_page<'a>(b: &mut Builder<'a>, page: &'a Page) {
     b.body.push(Block::Para(anchor));
 }
 
-/// The pages as a Word document: a page that can't flow ([`positioned`]) keeps its layout as
-/// positioned text boxes and pictures, and the others flow as paragraphs, tables and pictures.
-/// Each page is a section of its own size, and its headings are told from its own body size.
+/// The pages as a Word document, text only: a page that can't flow ([`positioned`]) keeps
+/// its layout as positioned text boxes, and the others flow as paragraphs and tables.
+/// Pictures are left out, as in the Markdown export. Each page is a section of its own
+/// size, and its headings are told from its own body size.
 pub(crate) fn word_doc(pages: &[Page], meta: &Meta) -> Document {
     let mut b = Builder::new(pages, meta, None);
+    b.text_only = true;
     let mut last = SectionProps::default();
     for (i, page) in pages.iter().enumerate() {
         b.page = i;
+        b.span = page_span(page);
         let sec = section(page);
         if positioned(page) {
             positioned_page(&mut b, page);

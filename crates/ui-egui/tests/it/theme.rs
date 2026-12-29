@@ -67,21 +67,12 @@ fn assert_theme(h: &mut Harness<'static, PdfCraftApp>, c: &ControlClient, prefer
     assert_eq!(saved_choice(h), choice, "the saved choice follows the preference");
 }
 
-/// A click on the title bar's theme button cycles Light, Dark, System.
-fn click_toolbar(h: &mut Harness<'static, PdfCraftApp>, label: &str) {
-    // The button, not the tip that shows while the pointer is still over it from the last click.
-    h.get_by_role_and_label(egui::accesskit::Role::Button, &format!("Display theme: {label}")).click();
+/// Runs a View ▸ Display theme command (Raff has no title-bar theme button, and the
+/// menu bar itself only shows with a document open).
+fn pick_view_theme(h: &mut Harness<'static, PdfCraftApp>, command: &str) {
+    use crate::support::AppHarness as _;
+    assert!(h.execute(command), "{command} runs");
     h.run_steps(3);
-}
-
-fn open_view_menu(h: &mut Harness<'static, PdfCraftApp>) {
-    crate::support::open_menu(h, "View");
-    assert!(h.query_by_label("Switch light / dark theme").is_none());
-    crate::support::menu_row(h, "Display theme").hover();
-    h.run_steps(3);
-    for choice in ["Use system setting", "Light gray", "Dark gray"] {
-        h.get_by_label(choice);
-    }
 }
 
 /// Raff is dark by default (DESIGN.md): a fresh profile starts Dark whatever the desktop
@@ -99,36 +90,26 @@ fn a_fresh_install_starts_dark() {
 }
 
 #[test]
-fn toolbar_and_view_menu_share_three_state_preferences() {
+fn theme_commands_share_three_state_preferences() {
     let (mut h, c) = harness();
-    // Fresh: Dark by default. The toolbar button cycles Dark, System, Light.
-    assert_theme(&mut h, &c, "Dark", "Dark");
-    click_toolbar(&mut h, "Dark gray");
-    assert_theme(&mut h, &c, "System", "Dark");
-    click_toolbar(&mut h, "Use system setting");
-    assert_theme(&mut h, &c, "Light", "Light");
-    click_toolbar(&mut h, "Light gray");
+    // Fresh: Dark by default, whatever the desktop says.
     assert_theme(&mut h, &c, "Dark", "Dark");
 
-    open_view_menu(&mut h);
-    h.get_by_label("Light gray").click();
-    h.run_steps(3);
-    assert_theme(&mut h, &c, "Light", "Light");
-    click_toolbar(&mut h, "Light gray");
-    assert_theme(&mut h, &c, "Dark", "Dark");
-
-    open_view_menu(&mut h);
-    h.get_by_label("Use system setting").click();
-    h.run_steps(3);
+    pick_view_theme(&mut h, "view.theme.system");
     assert_theme(&mut h, &c, "System", "Dark");
     os_theme(&mut h, Some(egui::Theme::Light));
     h.run_steps(3);
     assert_theme(&mut h, &c, "System", "Light");
-    click_toolbar(&mut h, "Use system setting");
-    click_toolbar(&mut h, "Light gray");
+
+    pick_view_theme(&mut h, "view.theme.light");
+    assert_theme(&mut h, &c, "Light", "Light");
     // A manual choice exits system mode and survives subsequent OS changes.
     os_theme(&mut h, Some(egui::Theme::Dark));
     h.run_steps(2);
+    assert_theme(&mut h, &c, "Light", "Light");
+
+    pick_view_theme(&mut h, "view.theme.dark");
+    assert_theme(&mut h, &c, "Dark", "Dark");
     os_theme(&mut h, Some(egui::Theme::Light));
     h.run_steps(2);
     assert_theme(&mut h, &c, "Dark", "Dark");
@@ -213,58 +194,50 @@ fn restored_system_tracks_native_input_without_rewriting_saved_preference() {
     assert!(call(&mut h, &c, "ui.set", json!({"key": "theme", "value": "purple"})).is_err());
 }
 
-/// Preferences ▸ Appearance: manual Light/Dark mode choices stay fixed across OS changes,
-/// Sync with system follows the OS both ways, and the Active badge tracks the active mode row.
+/// Settings ▸ Appearance: the Appearance Mode segmented control (System/Dark/Light)
+/// stays in sync with the preference; manual choices stay fixed across OS changes,
+/// System follows the OS both ways, and the Active badge tracks the resolved mode.
 #[test]
 fn preferences_theme_cards_and_use_system_setting_stay_in_sync() {
-    use egui::accesskit::Role;
-    fn mode_shown(h: &Harness<'static, PdfCraftApp>) -> String {
-        h.get_by_role_and_label(Role::ComboBox, "Appearance Mode").value().unwrap_or_default()
+    // Settings draws the Arabic language name; without an Arabic face in the test
+    // font stack egui panics on the missing glyph instead of drawing tofu.
+    if crate::support::skip_without_glyphs("preferences_theme_cards_and_use_system_setting_stay_in_sync", "en", "العربية") {
+        return;
     }
     fn pick_mode(h: &mut Harness<'static, PdfCraftApp>, choice: &str) {
-        h.get_by_role_and_label(Role::ComboBox, "Appearance Mode").scroll_to_me();
+        // The segmented control's buttons; the last match is the control's, not a
+        // same-named label elsewhere on the page.
+        let node = h.query_all_by_label(choice).last().unwrap_or_else(|| panic!("mode option {choice}"));
+        node.scroll_to_me();
         h.run_steps(2);
-        h.get_by_role_and_label(Role::ComboBox, "Appearance Mode").click();
-        h.run_steps(3);
-        h.get_all_by_label(choice).last().expect("mode option").click();
+        h.query_all_by_label(choice).last().expect("mode option").click();
         h.run_steps(3);
     }
     let (mut h, c) = harness();
-    h.get_by_label("Display theme: Use system setting").click_secondary();
-    h.run_steps(4);
-    h.get_by_label("Appearance settings…").click();
-    h.run_steps(10);
-    // A fresh install follows the OS (#1248), which is dark here.
-    assert_theme(&mut h, &c, "System", "Dark");
-    assert_eq!(mode_shown(&h), "Sync with system");
-    assert_eq!(h.query_all_by_label("Active").count(), 1);
-
-    // Choosing Dark locks Dark even though the OS is already dark.
-    pick_mode(&mut h, "Dark");
+    h.state_mut().open_preferences();
+    h.run_steps(5);
+    h.query_all_by_label("Appearance").next().expect("Appearance in Settings").click();
+    h.run_steps(5);
+    // A fresh install is Dark by default, and the badge says so.
     assert_theme(&mut h, &c, "Dark", "Dark");
-    assert_eq!(mode_shown(&h), "Dark");
+    assert!(h.query_by_label("Dark Active").is_some(), "badge tracks the resolved mode");
 
-    // Choosing Light locks Light, and OS changes leave it alone.
     pick_mode(&mut h, "Light");
-    os_theme(&mut h, Some(egui::Theme::Light));
-    h.run_steps(2);
+    assert_theme(&mut h, &c, "Light", "Light");
+    assert!(h.query_by_label("Light Active").is_some());
+    // OS changes leave a manual choice alone.
     os_theme(&mut h, Some(egui::Theme::Dark));
     h.run_steps(2);
     assert_theme(&mut h, &c, "Light", "Light");
-    assert_eq!(mode_shown(&h), "Light");
 
-    // Sync with system follows the OS both ways after a manual choice.
-    pick_mode(&mut h, "Sync with system");
+    pick_mode(&mut h, "System");
     assert_theme(&mut h, &c, "System", "Dark");
-    assert_eq!(mode_shown(&h), "Sync with system");
+    assert!(h.query_by_label("Dark Active").is_some());
     os_theme(&mut h, Some(egui::Theme::Light));
     h.run_steps(3);
     assert_theme(&mut h, &c, "System", "Light");
-    // Only the Light row is marked Active while the OS is light.
-    assert_eq!(h.query_all_by_label("Active").count(), 1);
+    assert!(h.query_by_label("Light Active").is_some());
 
-    // Choosing Dark leaves system mode again.
     pick_mode(&mut h, "Dark");
     assert_theme(&mut h, &c, "Dark", "Dark");
-    assert_eq!(mode_shown(&h), "Dark");
 }

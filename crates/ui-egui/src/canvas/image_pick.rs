@@ -188,9 +188,9 @@ mod picture_tests {
         out
     }
 
-    /// The page open with the Select tool on an app whose jobs wait in `jobs`, once it is on screen, and where a point
-    /// on it is. The jobs are run only while the page settles.
-    fn open_page(ctx: &egui::Context) -> (Harness<'static, PdfCraftApp>, Arc<ManualJobs>, impl Fn(f32, f32) -> egui::Pos2) {
+    /// The page open with the Select tool on an app whose jobs wait in `jobs`, once it is on screen.
+    /// The jobs are run only while the page settles.
+    fn open_page(ctx: &egui::Context) -> (Harness<'static, PdfCraftApp>, Arc<ManualJobs>) {
         let jobs = Arc::new(ManualJobs::new());
         let host_jobs = jobs.clone();
         let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
@@ -207,6 +207,9 @@ mod picture_tests {
                 );
                 let mut app = PdfCraftApp::with_host(Arc::new(host), services);
                 app.set_option(&cc.egui_ctx, "language", "en").unwrap();
+                // Raff reads at fit-width, which puts this page's comment below the
+                // window; these clicks are about picking, so fit the page instead.
+                app.set_option(&cc.egui_ctx, "default-zoom", "fit-page").unwrap();
                 app.open_bytes(ctx, "marks.pdf", None, page_with_a_comment_and_a_link()).unwrap();
                 app
             }
@@ -220,9 +223,17 @@ mod picture_tests {
                 break;
             }
         }
-        let r = on_screen.expect("the page is on screen");
+        on_screen.expect("the page is on screen");
+        (h, jobs)
+    }
+
+    /// Where a point of the page (200 × 300) is on screen now: the layout can still
+    /// settle after the page first shows (panels, the floating toolbar), so this is
+    /// measured at click time, not when the page opened.
+    fn at(h: &Harness<'static, PdfCraftApp>, x: f32, y: f32) -> egui::Pos2 {
+        let r = h.state().views[0].page_screen_rect(0).expect("the page is on screen");
         let k = r.width() / 200.0;
-        (h, jobs, move |x, y| r.min + egui::vec2(x * k, (300.0 - y) * k))
+        r.min + egui::vec2(x * k, (300.0 - y) * k)
     }
 
     fn click(h: &mut Harness<'static, PdfCraftApp>, p: egui::Pos2) {
@@ -236,8 +247,9 @@ mod picture_tests {
 
     /// A click on a blank part of the page whose pictures are still being found, as on a dense drawing: the search waits
     /// in the jobs, which the test does not run.
-    fn click_still_being_looked_into(h: &mut Harness<'static, PdfCraftApp>, at: &impl Fn(f32, f32) -> egui::Pos2) {
-        click(h, at(100.0, 150.0));
+    fn click_still_being_looked_into(h: &mut Harness<'static, PdfCraftApp>) {
+        let p = at(h, 100.0, 150.0);
+        click(h, p);
         h.run_steps(2);
         let _test = std::thread::current().name().and_then(|n| n.rsplit("::").next()).unwrap_or_default().to_owned();
         let _s = h.state();
@@ -249,8 +261,8 @@ mod picture_tests {
     #[test]
     fn a_slow_page_does_not_hold_up_the_window() {
         let ctx = &egui::Context::default();
-        let (mut h, jobs, at) = open_page(ctx);
-        click_still_being_looked_into(&mut h, &at);
+        let (mut h, jobs) = open_page(ctx);
+        click_still_being_looked_into(&mut h);
         assert!(jobs.waiting() > 0, "the search is queued as a job");
         assert_eq!(h.state().views[0].session.picked_image, None);
         jobs.run_all();
@@ -262,8 +274,8 @@ mod picture_tests {
     #[test]
     fn escape_cancels_a_click_on_a_page_still_being_read() {
         let ctx = &egui::Context::default();
-        let (mut h, _jobs, at) = open_page(ctx);
-        click_still_being_looked_into(&mut h, &at);
+        let (mut h, _jobs) = open_page(ctx);
+        click_still_being_looked_into(&mut h);
         h.key_press(egui::Key::Escape);
         h.run_steps(2);
         assert_eq!(h.state().views[0].session.pending_pick, None);
@@ -273,8 +285,8 @@ mod picture_tests {
     #[test]
     fn another_tool_takes_back_a_click_on_a_page_not_drawn() {
         let ctx = &egui::Context::default();
-        let (mut h, _jobs, at) = open_page(ctx);
-        click_still_being_looked_into(&mut h, &at);
+        let (mut h, _jobs) = open_page(ctx);
+        click_still_being_looked_into(&mut h);
         let ctx = h.ctx.clone();
         assert!(h.state_mut().execute(&ctx, "page.organize"));
         h.run_steps(2);
@@ -291,11 +303,12 @@ mod picture_tests {
     #[test]
     fn a_click_on_a_comment_takes_back_the_earlier_click() {
         let ctx = &egui::Context::default();
-        let (mut h, _jobs, at) = open_page(ctx);
-        click_still_being_looked_into(&mut h, &at);
+        let (mut h, _jobs) = open_page(ctx);
+        click_still_being_looked_into(&mut h);
         h.run_steps(30);
-        click(&mut h, at(50.0, 50.0));
-        assert!(h.state().views[0].session.comments.primary().is_some(), "the comment is selected");
+        let p = at(&h, 50.0, 50.0);
+        click(&mut h, p);
+        assert!(h.state().views[0].session.comments.primary().is_some(), "the comment is selected (page at {:?}, clicked {p:?})", h.state().views[0].page_screen_rect(0));
         assert_eq!(h.state().views[0].session.pending_pick, None);
     }
 
@@ -303,10 +316,11 @@ mod picture_tests {
     #[test]
     fn a_click_on_a_link_takes_back_the_earlier_click() {
         let ctx = &egui::Context::default();
-        let (mut h, _jobs, at) = open_page(ctx);
-        click_still_being_looked_into(&mut h, &at);
+        let (mut h, _jobs) = open_page(ctx);
+        click_still_being_looked_into(&mut h);
         h.run_steps(30);
-        click(&mut h, at(150.0, 250.0));
+        let p = at(&h, 150.0, 250.0);
+        click(&mut h, p);
         assert!(h.state().pending_link.is_some(), "the link is followed");
         assert_eq!(h.state().views[0].session.pending_pick, None);
     }

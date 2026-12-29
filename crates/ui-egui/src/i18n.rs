@@ -21,9 +21,8 @@
 //! 1. craft-i18n gets `locales/<code>/pdfcraft.tsv` with its `@id language.name` row.
 //! 2. Add one row to [`LANGUAGES`] (code, right to left), and its English name to
 //!    [`Lang::english_name`].
-//! 3. Add its BCP 47 code to `CFBundleLocalizations` in `packaging/macos/Info.plist.in`, so
-//!    AppKit can select the language for its native file panels (checked by
-//!    `tests/it/macos_localizations.rs`).
+//! 3. Nothing in packaging: Raff ships a Linux desktop entry only
+//!    (`packaging/raff/online.sayedportfolio.raff.desktop`), with no per-language list.
 //!
 //! The Preferences dropdown and the system-locale match pick it up from there.
 //!
@@ -567,6 +566,9 @@ pub fn key_name(s: &str) -> &str {
 fn raff_ar(s: &str) -> Option<&'static str> {
     Some(match s {
         "My Library" => "مكتبتي", "Favorites" => "المفضلة", "Import Books" => "استيراد الكتب",
+        // Reworded for Raff, so craft-i18n's PdfCraft-keyed row no longer matches.
+        "This field's font can't draw “{c}” ({code}), so Raff shows ? in its place. The value is saved, and other PDF viewers redraw the field from it." =>
+            "خط هذا الحقل لا يستطيع رسم «{c}» ({code})، لذا يعرض رَفّ علامة ? مكانه. القيمة محفوظة، وتعيد برامج عرض PDF الأخرى رسم الحقل منها.",
         "All books" => "كل الكتب", "All Books" => "كل الكتب", "Continue reading" => "متابعة القراءة",
         "Recently added" => "أضيف مؤخراً", "Recently read" => "قُرئ مؤخراً", "Tools" => "الأدوات",
         "Settings" => "الإعدادات", "MAIN" => "الرئيسية", "SETTINGS" => "الإعدادات",

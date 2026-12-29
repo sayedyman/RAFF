@@ -9321,6 +9321,9 @@ fn hebrew_lines_read_in_typing_order() {
     assert_eq!(lines, ["בדיוק", "שלום בדיוק"]);
     let blocks: Vec<String> = text::text_blocks(&doc, 0).unwrap().into_iter().map(|b| b.text).collect();
     assert_eq!(blocks, ["בדיוק", "שלום בדיוק"]);
+    // The reading blocks export and copy read are in typing order too.
+    let reading: Vec<String> = text::reading_blocks(&doc, 0).unwrap().into_iter().map(|b| b.text).collect();
+    assert_eq!(reading, ["בדיוק", "שלום בדיוק"]);
 }
 
 /// Text the page's own font can show is written back in drawing order, right-aligned to where

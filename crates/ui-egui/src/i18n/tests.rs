@@ -33,22 +33,22 @@ fn app_catalog(code: &str) -> &'static str {
 }
 
 #[test]
-fn the_macos_bundle_declares_every_interface_language() {
-    // AppKit translates its own dialogs (open and save panels) only into the languages the app
-    // bundle declares, so `CFBundleLocalizations` must list every entry of `LANGUAGES`.
-    let plist = include_str!("../../../../packaging/macos/Info.plist.in");
-    let block = plist.split("<key>CFBundleLocalizations</key>").nth(1).expect("the template declares CFBundleLocalizations");
-    let block = block.split("</array>").next().expect("the declaration is an array");
-    let declared: Vec<String> = block.split("<string>").skip(1).filter_map(|s| s.split("</string>").next()).map(str::to_lowercase).collect();
-    let mut registered = Vec::new();
-    for language in &LANGUAGES {
-        // AppKit also needs the base language for Portuguese locales such as pt-PT.
-        if language.code.eq_ignore_ascii_case("pt-br") {
-            registered.push("pt".to_owned());
-        }
-        registered.push(language.code.to_lowercase());
+fn raff_packaging_declares_the_linux_desktop_entry() {
+    // Raff ships as a Linux AppImage with one desktop entry (packaging/raff/); there is no
+    // macOS bundle template, so no CFBundleLocalizations list to keep in step. What packaging
+    // must declare is the Raff identity, the `raff` executable and the PDF/EPUB types it opens,
+    // and the interface must still offer English (the fallback) and Arabic.
+    let entry = include_str!("../../../../packaging/raff/online.sayedportfolio.raff.desktop");
+    for line in ["Name=Raff", "Exec=raff %F", "Icon=online.sayedportfolio.raff"] {
+        assert!(entry.lines().any(|l| l == line), "desktop entry declares {line}:\n{entry}");
     }
-    assert_eq!(declared, registered, "packaging/macos/Info.plist.in and LANGUAGES list different languages");
+    let mime = entry.lines().find_map(|l| l.strip_prefix("MimeType=")).expect("desktop entry declares MimeType");
+    for kind in ["application/pdf", "application/epub+zip"] {
+        assert!(mime.split(';').any(|m| m == kind), "desktop entry opens {kind}: {mime}");
+    }
+    let codes: Vec<&str> = LANGUAGES.iter().map(|l| l.code).collect();
+    assert_eq!(codes.first(), Some(&"en"), "English first: the source and the fallback");
+    assert!(codes.contains(&"ar"), "Arabic is offered: {codes:?}");
 }
 
 #[test]
@@ -323,6 +323,14 @@ fn ui_literals() -> std::collections::BTreeSet<String> {
                     let literal_call =
                         argument_end.starts_with(')') || argument_end.strip_prefix(',').is_some_and(|rest| rest.trim_start().starts_with(')'));
                     if literal_call {
+                        // Rust's `\u{2026}` is not a JSON escape: resolve it first.
+                        let mut raw = raw.to_string();
+                        while let Some(at) = raw.find("\\u{") {
+                            let Some(end) = raw[at..].find('}') else { break };
+                            let hex = &raw[at + 3..at + end];
+                            let Some(ch) = u32::from_str_radix(hex, 16).ok().and_then(char::from_u32) else { break };
+                            raw.replace_range(at..=at + end, &ch.to_string());
+                        }
                         let label: String = serde_json::from_str(&format!("\"{raw}\"")).expect("UI literal escapes");
                         literals.insert(label);
                     }
@@ -577,7 +585,7 @@ fn arabic_catalog_stays_logical() {
     needs_catalogs!();
     let ar = arabic();
     assert_eq!(tr(ar, "Save as…"), "حفظ باسم…");
-    assert_eq!(tr(ar, "About Raff"), "حول Raff");
+    assert_eq!(tr(ar, "About Raff"), "حول رَفّ");
     assert_eq!(tr(ar, "Name:"), "الاسم:");
     assert_eq!(tr(ar, "Issued by: "), "صادرة عن: ");
     // Placeholders survive in their logical positions.

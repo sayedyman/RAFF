@@ -645,23 +645,28 @@ mod tests {
         assert!((s - 1.0).abs() < 1e-9 && cut, "{s} {cut}");
     }
 
-    // Issue #211: Finder lists the app under Open With > Recommended only when the
-    // bundle claims PDFs by UTI (#176).
+    // Raff ships a Linux desktop entry only (packaging/raff/); the upstream macOS bundle
+    // template was removed, so the packaged identity to guard is the desktop entry's.
     #[test]
-    fn macos_bundle_claims_pdf_by_uti() {
-        let pdf = pdf_document_type();
-        assert!(pdf.contains("<string>com.adobe.pdf</string>"), "claim PDFs by UTI, not just extension/MIME");
-        assert!(pdf.contains("<string>Editor</string>"), "PDF role stays Editor");
-        assert!(pdf.contains("<string>Alternate</string>"), "rank stays Alternate: offered without taking over Preview");
-        assert!(pdf.contains("<key>CFBundleTypeIconFile</key>"), "declares document icon file for Finder");
+    fn raff_desktop_entry_claims_pdf_and_epub() {
+        let entry = read("packaging/raff/online.sayedportfolio.raff.desktop");
+        assert!(entry.lines().any(|l| l == "Name=Raff"), "{entry}");
+        assert!(entry.lines().any(|l| l == "Exec=raff %F"), "{entry}");
+        let mime = entry.lines().find_map(|l| l.strip_prefix("MimeType=")).expect("MimeType");
+        for kind in ["application/pdf", "application/epub+zip"] {
+            assert!(mime.split(';').any(|m| m == kind), "{kind} in {mime}");
+        }
     }
 
-    // The bundle id must match the app id the binary uses; renames change both (#174).
+    // The desktop entry's icon/window class must match the app id the binary uses;
+    // renames change both, or the dock shows a second, generic entry.
     #[test]
-    fn macos_bundle_id_matches_app_id() {
-        assert!(read("packaging/macos/Info.plist.in").contains("<string>ai.storyteller.pdfcraft</string>"), "bundle id");
+    fn raff_desktop_entry_id_matches_app_id() {
+        let entry = read("packaging/raff/online.sayedportfolio.raff.desktop");
+        assert!(entry.lines().any(|l| l == "Icon=online.sayedportfolio.raff"), "icon id");
+        assert!(entry.lines().any(|l| l == "StartupWMClass=online.sayedportfolio.raff"), "window class");
         let main = read("apps/pdfcraft/src/main.rs");
-        assert!(main.contains(r#"const APP_ID: &str = "ai.storyteller.pdfcraft""#), "APP_ID drifted from the bundle id");
+        assert!(main.contains(r#"const APP_ID: &str = "online.sayedportfolio.raff""#), "APP_ID drifted from the desktop entry");
     }
 
     // Committed file with `<!-- -->` comments stripped, so a commented-out claim cannot pass.
@@ -677,15 +682,4 @@ mod tests {
         out
     }
 
-    // The `<dict>` inside `CFBundleDocumentTypes` that mentions the PDF UTI: scoped so a
-    // UTI string anywhere else cannot satisfy the asserts above.
-    fn pdf_document_type() -> String {
-        let plist = read("packaging/macos/Info.plist.in");
-        let docs = plist.split("<key>CFBundleDocumentTypes</key>").nth(1).expect("CFBundleDocumentTypes");
-        docs.split("<dict>")
-            .map(|chunk| chunk.split("</dict>").next().unwrap_or(""))
-            .find(|chunk| chunk.contains("com.adobe.pdf"))
-            .expect("a document type for com.adobe.pdf")
-            .to_string()
-    }
 }

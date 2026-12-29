@@ -63,8 +63,9 @@ fn about_dialog_has_contributors_and_no_models_tab() {
     // Raff's About has no Models tab (upstream AI-model credits) and no "Part of" line.
     assert!(h.query_by_label("Models").is_none());
     settled(&mut h, "Contributors").click();
-    // The owner is always in the compiled-in credits (contributors/contributors.json), shown by username.
-    settled(&mut h, "@echelon");
+    // The top contributor is always in the compiled-in credits
+    // (contributors/contributors.json), shown by consented display name.
+    settled(&mut h, "Brandon Thomas");
     assert!(h.query_by_label("Models").is_none());
 }
 

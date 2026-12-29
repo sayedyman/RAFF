@@ -61,7 +61,7 @@ mod layer_actions;
 mod legacy_settings;
 mod link_actions;
 mod links;
-mod macos_localizations;
+mod raff_packaging;
 mod marks;
 mod min_window;
 mod object_properties;

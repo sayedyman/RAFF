@@ -60,6 +60,8 @@ pub struct PreferencesSession {
     /// The AI Integrations page, where the window lets agents in.
     #[cfg(not(target_arch = "wasm32"))]
     agents: Option<AgentsPart>,
+    /// The last live-apply error already shown, so it is surfaced once, not every pass.
+    last_apply_error: Option<String>,
 }
 
 /// Preferences › AI Integrations: the agent settings, saved apart from the preferences where
@@ -187,6 +189,7 @@ impl AgentsPart {
             ui.with_layout(end_layout(), |ui| {
                 let mut port = self.edited().settings.control_port as i64;
                 let resp = ui.add_sized([112.0, 36.0], egui::DragValue::new(&mut port).range(0..=65535));
+                resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, tl!("Control Port")));
                 if resp.changed() && !remote {
                     self.draft.set(&key("controlPort"), &(port as u32));
                     changed = true;
@@ -224,11 +227,15 @@ impl AgentsPart {
                             changed = true;
                         }
                     }
-                    let mut shown = if current.is_empty() { tl!("None").to_string() } else { current.clone() };
-                    let resp = ui.add_sized([340.0, 36.0], egui::TextEdit::singleline(&mut shown));
+                    // Empty means the default folder (Documents/Raff/Agents); say so
+                    // instead of a misleading "None".
+                    let default_folder = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))
+                        .map(|h| std::path::PathBuf::from(h).join("Documents").join("Raff").join("Agents"))
+                        .map(|d| format!("{} ({})", d.display(), tl!("default"))).unwrap_or_default();
+                    let mut shown = current.clone();
+                    let resp = ui.add_sized([340.0, 36.0], egui::TextEdit::singleline(&mut shown).hint_text(default_folder));
                     if resp.changed() && !remote {
-                        let v = if shown == tl!("None") { String::new() } else { shown };
-                        self.draft.set(&folder_key, &v);
+                        self.draft.set(&folder_key, &shown);
                         changed = true;
                     }
                 });
@@ -246,7 +253,7 @@ impl AgentsPart {
         settings_row(ui, 38.0, |ui| {
             ui.label(RichText::new(tl!("When Raff is closed")).size(14.0).color(text_c));
             ui.with_layout(end_layout(), |ui| {
-                egui::ComboBox::from_id_salt("when-closed")
+                let combo = egui::ComboBox::from_id_salt("when-closed")
                     .selected_text(RichText::new(label_of(current)).size(13.0).color(text_c))
                     .width(180.0).show_ui(ui, |ui| {
                         for choice in WhenAppClosed::ALL {
@@ -258,6 +265,7 @@ impl AgentsPart {
                             }
                         }
                     });
+                combo.response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, tl!("When Raff is closed")));
             });
         });
         changed
@@ -310,6 +318,7 @@ impl PreferencesSession {
             answers: Answers::default(),
             #[cfg(not(target_arch = "wasm32"))]
             agents: app.agents_page_state().map(AgentsPart::new),
+            last_apply_error: None,
         }
     }
 }
@@ -356,6 +365,8 @@ struct PrefsDraft {
     flatten_fill_sign_on_save: bool,
     ask_to_lock_signatures: bool,
     date_format: String,
+    /// The Custom date preset is chosen (a UI choice, like custom reading colours).
+    date_custom: bool,
     date_language: Option<String>,
     javascript: bool,
 }
@@ -399,6 +410,7 @@ impl PrefsDraft {
             flatten_fill_sign_on_save: app.flatten_fill_sign_on_save,
             ask_to_lock_signatures: app.ask_to_lock_signatures,
             date_format: app.session.date_format().to_string(),
+            date_custom: !pdfcraft_engine::dates::DATE_FORMATS.contains(&app.session.date_format()),
             date_language: app.session.date_language().map(str::to_string),
             javascript: app.session.javascript(),
         }
@@ -447,6 +459,7 @@ impl PrefsDraft {
             flatten_fill_sign_on_save: false,
             ask_to_lock_signatures: true,
             date_format: engine.date_format().to_string(),
+            date_custom: false,
             date_language: engine.date_language().map(str::to_string),
             javascript: engine.javascript(),
         }
@@ -515,14 +528,20 @@ impl PdfCraftApp {
             agents.refresh(self);
         }
         #[cfg(not(target_arch = "wasm32"))]
-        let PreferencesSession { state, draft, selection, host, answers, agents } = &mut session;
+        let PreferencesSession { state, draft, selection, host, answers, agents, last_apply_error } = &mut session;
         #[cfg(target_arch = "wasm32")]
-        let PreferencesSession { state, draft, selection, host, answers } = &mut session;
+        let PreferencesSession { state, draft, selection, host, answers, last_apply_error } = &mut session;
         // Raff Black Minimal inside Settings too: the craft theme's grey/blue
         // must not leak here (Sayed, 27 Dec 2026).
         {
+            let light = match self.theme_preference {
+                craft::theme::ModeChoice::Light => true,
+                craft::theme::ModeChoice::Dark => false,
+                // System: resolve like Home does, so a light system gets a
+                // light Settings card instead of the dark one.
+                _ => craft::ui::runtime::env::system_appearance(ui.ctx()).appearance.mode == Some(craft::theme::Mode::Light),
+            };
             let v = &mut ui.style_mut().visuals;
-            let light = self.theme_preference == craft::theme::ModeChoice::Light;
             let pick = |d: (u8,u8,u8), l: (u8,u8,u8)| { let c = if light { l } else { d }; egui::Color32::from_rgb(c.0, c.1, c.2) };
             let bg = pick((0x0D,0x0D,0x0D),(0xF4,0xF2,0xEC));
             let surface = pick((0x10,0x10,0x10),(0xEE,0xEC,0xE5));
@@ -570,11 +589,27 @@ impl PdfCraftApp {
             let shown = render_settings_page(ui, &mut prefs, page);
             // Settings is a full page with no OK button: apply every change live,
             // otherwise edits stay in the draft and do nothing (Sayed, 28 Dec 2026).
-            if prefs.differs() && prefs.can_ok() {
-                let _ = prefs.apply();
-            }
-            shown
+            // An invalid Fill & Sign date pattern no longer blocks every other
+            // setting (apply skips just the pattern).
+            let applied = prefs.differs().then(|| prefs.apply());
+            (shown, applied)
         };
+        let (output, applied) = output;
+        if let Some(applied) = applied {
+            // Persist at once instead of waiting for eframe's periodic save, and
+            // surface a real apply error once instead of swallowing it.
+            let saved = self.save_settings();
+            let applied = applied.and(saved);
+            match applied {
+                Ok(()) => *last_apply_error = None,
+                Err(e) => {
+                    if last_apply_error.as_deref() != Some(e.as_str()) {
+                        *last_apply_error = Some(e.clone());
+                        self.notify_error(e);
+                    }
+                }
+            }
+        }
         if let Some(request) = output {
             let answers = Arc::clone(answers);
             let key = request.key.clone();
@@ -710,6 +745,7 @@ fn animation_table<'a>() -> Table<'a, MotionChoice> {
     vec![
         (MotionChoice::System, "system", tl_ctx!("animation effects", "Use system setting")),
         (MotionChoice::Full, "on", tl_ctx!("animation effects", "On")),
+        (MotionChoice::Reduced, "reduced", tl_ctx!("animation effects", "Reduced")),
         (MotionChoice::Off, "off", tl_ctx!("animation effects", "Off")),
     ]
 }
@@ -797,7 +833,7 @@ impl PreferencesModel for Prefs<'_> {
             self.javascript_page(),
         ];
         #[cfg(not(target_arch = "wasm32"))]
-        if self.agents.is_some() {
+        {
             let keywords = "agents AI MCP control port folders";
             pages.push(PageSpec::custom(crate::agents::PAGE, tl!(crate::agents::PAGE_TITLE)).keywords(keywords));
         }
@@ -895,7 +931,11 @@ impl PreferencesModel for Prefs<'_> {
             ("fill.flatten", PrefValue::Bool(v)) => d.flatten_fill_sign_on_save = v,
             ("fill.ask_lock", PrefValue::Bool(v)) => d.ask_to_lock_signatures = v,
             ("fill.date_preset", PrefValue::Choice(id)) => {
-                if id != self.texts.date_custom_id {
+                if id == self.texts.date_custom_id {
+                    // Custom keeps the current pattern as the editable starting point.
+                    d.date_custom = true;
+                } else {
+                    d.date_custom = false;
                     d.date_format = id;
                 }
             }
@@ -924,6 +964,9 @@ impl PreferencesModel for Prefs<'_> {
                 }
             });
         });
+        if text != before {
+            self.draft.date_custom = true;
+        }
         self.draft.date_format = text;
         if !self.texts.unwritable.is_empty() {
             Notice::new(Tone::Warn, Label::from(self.texts.unwritable.clone())).layout(NoticeLayout::Inline).show(ui);
@@ -933,10 +976,21 @@ impl PreferencesModel for Prefs<'_> {
 
     fn custom_page(&mut self, ui: &mut Ui, page: &str) -> bool {
         #[cfg(not(target_arch = "wasm32"))]
-        if page == crate::agents::PAGE
-            && let Some(agents) = self.agents.as_deref_mut()
-        {
-            return agents.show(ui);
+        if page == crate::agents::PAGE {
+            if let Some(agents) = self.agents.as_deref_mut() {
+                return agents.show(ui);
+            }
+            // Agents are not attached to this window (e.g. started without the
+            // agent link): explain instead of a blank page.
+            use egui::{Color32, RichText};
+            let text_c = if ui.visuals().dark_mode { Color32::from_rgb(0xF0, 0xEE, 0xE8) } else { Color32::from_rgb(0x25, 0x27, 0x20) };
+            let muted = if ui.visuals().dark_mode { Color32::from_rgb(0xA0, 0x9F, 0x98) } else { Color32::from_rgb(0x77, 0x77, 0x6F) };
+            start_label(ui, RichText::new(tl!("AI Integrations")).size(17.0).strong().color(text_c));
+            ui.add(egui::Separator::default().spacing(16.0));
+            ui.add_enabled_ui(false, |ui| {
+                ui.label(RichText::new(tl!("AI agents are not connected to this window, so there is nothing to configure here. Start Raff normally (without --control) and this page lets you allow agents, set their folders and the control port.")).size(14.0).color(muted));
+            });
+            return false;
         }
         if page != "appearance" {
             return false;
@@ -1005,6 +1059,9 @@ impl PreferencesModel for Prefs<'_> {
                         for (m, l) in [(MotionChoice::System, tl!("Sync with system")), (MotionChoice::Full, tl!("Full")), (MotionChoice::Reduced, tl!("Reduced")), (MotionChoice::Off, tl!("Off"))] {
                             if ui.selectable_label(m == current, l).clicked() && m != current {
                                 self.selection.motion = Some(m);
+                                // Keep the draft in step: a stale draft.animation
+                                // reverted Motion on the next pass.
+                                self.draft.animation = m;
                             }
                         }
                     });
@@ -1042,7 +1099,12 @@ impl PreferencesModel for Prefs<'_> {
                 d.system_title_bar = fresh.system_title_bar;
             }
             "appearance" => {
-                *self.selection = SelectionChange::default();
+                // Reset means System mode and default Motion, not "no change".
+                self.selection.mode = Some(craft::theme::ModeChoice::System);
+                self.selection.motion = Some(fresh.animation);
+                self.selection.theme_dark = None;
+                self.selection.theme_light = None;
+                d.animation = fresh.animation;
                 d.show_page_edge_shadows = fresh.show_page_edge_shadows;
                 d.reading_colors = fresh.reading_colors;
                 d.custom_reading_colors = fresh.custom_reading_colors;
@@ -1071,6 +1133,7 @@ impl PreferencesModel for Prefs<'_> {
                 d.flatten_fill_sign_on_save = fresh.flatten_fill_sign_on_save;
                 d.ask_to_lock_signatures = fresh.ask_to_lock_signatures;
                 d.date_format = fresh.date_format;
+                d.date_custom = fresh.date_custom;
                 d.date_language = fresh.date_language;
             }
             "javascript" => d.javascript = fresh.javascript,
@@ -1096,6 +1159,7 @@ impl PreferencesDraft for Prefs<'_> {
         let mut saved = PrefsDraft::from_app(self.app);
         // Opening the custom colour controls is a UI choice, even if no colour has changed.
         saved.custom_reading_colors = self.draft.custom_reading_colors;
+        saved.date_custom = self.draft.date_custom;
         // While Custom is chosen the palette being edited is `reading_colors`; the remembered one follows it when it
         // is applied, so it is no change of its own.
         if self.draft.custom_reading_colors {
@@ -1109,7 +1173,9 @@ impl PreferencesDraft for Prefs<'_> {
     }
 
     fn can_ok(&self) -> bool {
-        self.texts.today.is_ok()
+        // An invalid date pattern is reported inline and skipped by apply; it
+        // must not block every other setting.
+        true
     }
 
     fn apply(&mut self) -> Result<(), String> {
@@ -1127,12 +1193,14 @@ impl PreferencesDraft for Prefs<'_> {
             }
         }
         let d = self.draft.clone();
-        self.app.date_text(Some(&d.date_format))?;
         let old_defaults = self.app.view_defaults;
         let old_always = self.app.always_default_view;
 
-        // The date settings can still be refused by the session; they go first so a failure leaves the app unchanged.
-        self.app.session.set_date_format(&d.date_format).map_err(|_| tl!("The date pattern can't be used.").to_string())?;
+        // An invalid date pattern skips only itself (the Fill & Sign page shows
+        // the error inline); every other setting still applies.
+        if self.app.date_text(Some(&d.date_format)).is_ok() {
+            let _ = self.app.session.set_date_format(&d.date_format);
+        }
         self.app.session.set_date_language(d.date_language.as_deref()).map_err(|_| tl!("The date language can't be used.").to_string())?;
 
         self.app.language = d.language;
@@ -1179,7 +1247,15 @@ impl PreferencesDraft for Prefs<'_> {
         self.app.ask_to_lock_signatures = d.ask_to_lock_signatures;
 
         self.app.session.set_javascript(d.javascript);
-        self.app.apply_selection(std::mem::take(&mut *self.selection));
+        // Highlight fields applies to every open document, not only new ones.
+        for view in &mut self.app.views {
+            view.session.highlight_fields = d.highlight_fields;
+        }
+        let selection = std::mem::take(&mut *self.selection);
+        if let Some(motion) = selection.motion {
+            self.draft.animation = motion;
+        }
+        self.app.apply_selection(selection);
 
         let defaults = self.app.view_defaults;
         let changes = ViewPrefChanges {
@@ -1190,12 +1266,13 @@ impl PreferencesDraft for Prefs<'_> {
             fit: old_defaults.fit != defaults.fit,
             zoom: old_defaults.zoom != defaults.zoom,
         };
-        if self.app.always_default_view && changes.any() {
+        // Explicitly changing the document view defaults in Settings applies to
+        // every already-open document (all tabs/split views), not only the
+        // active one; "always" additionally resets them on open.
+        if changes.any() {
             for view in &mut self.app.views {
                 apply_view_pref_changes(view, &defaults, changes);
             }
-        } else if let Some(view) = self.app.active.and_then(|i| self.app.views.get_mut(i)) {
-            apply_view_pref_changes(view, &defaults, ViewPrefChanges { always_reset: false, ..changes });
         }
         Ok(())
     }
@@ -1247,6 +1324,7 @@ impl Prefs<'_> {
             ));
             rows.push(RowSpec::new("general.reload", tl!("Reload documents when their files change on disk"), RowKind::Bool(d.reload_changed_files)));
         }
+        rows.push(RowSpec::new("general.updates", tl!("Check for updates at start"), RowKind::Bool(d.update_check_at_start)));
         rows.push(RowSpec::new("general.secured_notice", tl!("Show a notice when a document is secured"), RowKind::Bool(d.show_secured_notice)));
         // Viewer chrome only: validation and the Signatures panel are the same either way (#4221).
         rows.push(RowSpec::new(
@@ -1355,7 +1433,7 @@ impl Prefs<'_> {
         use pdfcraft_engine::dates::{DATE_FORMATS, DATE_LANGUAGES};
         let d = &*self.draft;
         let t = &self.texts;
-        let preset = DATE_FORMATS.iter().position(|f| *f == d.date_format).and_then(|i| DATE_FORMATS.get(i).copied()).unwrap_or(t.date_custom_id);
+        let preset = if d.date_custom { t.date_custom_id } else { DATE_FORMATS.iter().position(|f| *f == d.date_format).and_then(|i| DATE_FORMATS.get(i).copied()).unwrap_or(t.date_custom_id) };
         let mut presets: Vec<_> = DATE_FORMATS.iter().zip(&t.date_samples).map(|(f, sample)| Entry::new(*f, sample.clone())).collect();
         presets.push(Entry::new(t.date_custom_id, tl!("Custom")));
         let mut languages = vec![Entry::new(FOLLOW_ID, t.date_follow.clone())];
@@ -1513,10 +1591,11 @@ fn render_settings_page(ui: &mut Ui, prefs: &mut Prefs<'_>, page_id: &str) -> Op
                     match &row.kind {
                         Kind::Bool(v) => {
                             let mut val = *v;
-                            let resp = settings_row(ui, 22.0, |ui| {
+                            let toggled = settings_row(ui, 22.0, |ui| {
+                                let mut toggled = false;
                                 ui.spacing_mut().item_spacing.x = 10.0;
                                 let (rect, r) = ui.allocate_exact_size(egui::vec2(20.0, 20.0), egui::Sense::click());
-                                if r.clicked() { val = !val; }
+                                if r.clicked() { val = !val; toggled = true; }
                                 ui.painter().rect_filled(rect, 5.0, if val { accent } else { control_fill });
                                 ui.painter().rect_stroke(rect, 5.0, egui::Stroke::new(1.0, if val { accent } else { border }), egui::StrokeKind::Inside);
                                 if val {
@@ -1525,11 +1604,13 @@ fn render_settings_page(ui: &mut Ui, prefs: &mut Prefs<'_>, page_id: &str) -> Op
                                         egui::pos2(c.x - 5.0, c.y), egui::pos2(c.x - 1.5, c.y + 4.0), egui::pos2(c.x + 5.5, c.y - 4.5),
                                     ], egui::Stroke::new(2.0, if ui.visuals().dark_mode { Color32::from_rgb(0x0D,0x0D,0x0D) } else { Color32::WHITE })));
                                 }
-                                let r = if r.clicked() { r } else { r };
-                                ui.label(RichText::new(&row.label).size(14.0).color(text_c));
-                                r
+                                if ui.add(egui::Label::new(RichText::new(&row.label).size(14.0).color(text_c)).sense(egui::Sense::click())).clicked() {
+                                    val = !val;
+                                    toggled = true;
+                                }
+                                toggled
                             });
-                            if resp.clicked() { prefs.set(&row.key, PrefValue::Bool(val)); }
+                            if toggled { prefs.set(&row.key, PrefValue::Bool(val)); }
                         }
                         Kind::Custom => {
                             if row.key != "fill.date_pattern" {
@@ -1627,4 +1708,127 @@ fn render_settings_page(ui: &mut Ui, prefs: &mut Prefs<'_>, page_id: &str) -> Op
     });
     prefs.nested(ui);
     pick
+}
+
+#[cfg(test)]
+mod raff_settings_tests {
+    use std::sync::Arc;
+
+    use super::*;
+
+    fn app() -> PdfCraftApp {
+        let host = craft::host::Host::builder(craft::host::AppInfo { id: "pdfcraft", name: "Raff", version: "test" }).build();
+        let services = crate::AppServices::new(
+            craft::host::Wake::none(),
+            craft::platform::clipboard::Clipboard::new(craft::platform::clipboard::SystemClipboard::new()),
+            None,
+            None,
+            craft::platform::open::FileIntake::new(craft::host::Wake::none()).0,
+            craft::platform::watch::FileWatch::new(craft::host::Wake::none()).inline(),
+        );
+        PdfCraftApp::with_host(Arc::new(host), services)
+    }
+
+    /// A context that has run one frame, so its fonts exist (egui panics on text
+    /// measurement before the first `run_ui`).
+    fn test_ctx() -> egui::Context {
+        let ctx = egui::Context::default();
+        let mut out = ctx.run_ui(egui::RawInput::default(), |_| {});
+        out.textures_delta.clear();
+        ctx
+    }
+
+    fn prefs<'a>(
+        app: &'a mut PdfCraftApp,
+        draft: &'a mut PrefsDraft,
+        selection: &'a mut SelectionChange,
+        host: &'a mut DialogHost,
+        answers: &'a Answers,
+        ctx: &'a egui::Context,
+    ) -> Prefs<'a> {
+        Prefs::new(app, draft, selection, host, answers, ctx)
+    }
+
+    #[test]
+    fn motion_selection_syncs_the_draft_instead_of_reverting() {
+        let mut app = app();
+        let ctx = test_ctx();
+        let mut draft = PrefsDraft::from_app(&app);
+        let mut selection = SelectionChange::default();
+        let mut host = DialogHost::new();
+        let answers = Answers::default();
+        // Appearance Motion chosen while the draft still holds the old value.
+        draft.animation = MotionChoice::Full;
+        selection.motion = Some(MotionChoice::Reduced);
+        let mut p = prefs(&mut app, &mut draft, &mut selection, &mut host, &answers, &ctx);
+        p.apply().unwrap();
+        assert_eq!(p.app.animation_effects, MotionChoice::Reduced);
+        assert_eq!(p.draft.animation, MotionChoice::Reduced, "draft follows, so the next pass does not revert it");
+        assert!(!p.differs());
+        // General's animation row can represent Reduced too.
+        assert!(animation_table().iter().any(|(m, ..)| *m == MotionChoice::Reduced));
+    }
+
+    #[test]
+    fn invalid_date_pattern_does_not_block_other_settings() {
+        let mut app = app();
+        let ctx = test_ctx();
+        let mut draft = PrefsDraft::from_app(&app);
+        let mut selection = SelectionChange::default();
+        let mut host = DialogHost::new();
+        let answers = Answers::default();
+        let kept = app.session.date_format().to_string();
+        draft.date_format = "H".to_string();
+        draft.date_custom = true;
+        draft.highlight_fields = !app.highlight_fields;
+        draft.update_check_at_start = !app.update_check_at_start;
+        let highlight = draft.highlight_fields;
+        let updates = draft.update_check_at_start;
+        let mut p = prefs(&mut app, &mut draft, &mut selection, &mut host, &answers, &ctx);
+        assert!(p.can_ok());
+        p.apply().unwrap();
+        assert_eq!(p.app.highlight_fields, highlight);
+        assert_eq!(p.app.update_check_at_start, updates);
+        assert_eq!(p.app.session.date_format(), kept, "only the invalid pattern is skipped");
+    }
+
+    #[test]
+    fn reset_appearance_restores_system_mode_and_default_motion() {
+        let mut app = app();
+        app.theme_preference = craft::theme::ModeChoice::Dark;
+        app.animation_effects = MotionChoice::Off;
+        let ctx = test_ctx();
+        let mut draft = PrefsDraft::from_app(&app);
+        let mut selection = SelectionChange::default();
+        let mut host = DialogHost::new();
+        let answers = Answers::default();
+        let mut p = prefs(&mut app, &mut draft, &mut selection, &mut host, &answers, &ctx);
+        p.reset_page("appearance");
+        assert_eq!(p.selection.mode, Some(craft::theme::ModeChoice::System));
+        assert_eq!(p.selection.motion, Some(MotionChoice::System));
+        p.apply().unwrap();
+        assert_eq!(p.app.theme_preference, craft::theme::ModeChoice::System);
+        assert_eq!(p.app.animation_effects, MotionChoice::System);
+    }
+
+    #[test]
+    fn general_has_updates_row_custom_date_is_selectable_and_ai_page_is_listed_unattached() {
+        let mut app = app();
+        let ctx = test_ctx();
+        let mut draft = PrefsDraft::from_app(&app);
+        let mut selection = SelectionChange::default();
+        let mut host = DialogHost::new();
+        let answers = Answers::default();
+        let mut p = prefs(&mut app, &mut draft, &mut selection, &mut host, &answers, &ctx);
+        let pages = p.pages();
+        let general = pages.iter().find(|page| page.id == "general").unwrap();
+        assert!(general.groups.iter().flat_map(|g| &g.rows).any(|r| r.key == "general.updates"));
+        #[cfg(not(target_arch = "wasm32"))]
+        assert!(pages.iter().any(|page| page.id == crate::agents::PAGE), "AI Integrations listed even unattached");
+        p.set("fill.date_preset", PrefValue::Choice("custom".to_string()));
+        assert!(p.draft.date_custom);
+        let fill = p.fill_sign_page();
+        let preset = fill.groups.iter().flat_map(|g| &g.rows).find(|r| r.key == "fill.date_preset").unwrap();
+        assert!(matches!(&preset.kind, RowKind::Choice { value, .. } if *value == "custom"));
+    }
 }

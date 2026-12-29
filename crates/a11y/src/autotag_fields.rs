@@ -1,8 +1,9 @@
-//! Conservative tagging for AcroForm widgets.
+//! Conservative tagging for AcroForm widgets and other page annotations.
 //!
-//! It creates `/Form` structure elements and `/OBJR` children so assistive technology can find
-//! widgets. An existing direct `/Document` root and direct `/ParentTree /Nums` are extended;
-//! unusual tree layouts are refused before any edit is made.
+//! It creates `/Form` structure elements for widgets (and `/Link` or `/Annot` for the
+//! other annotations auto-tag meets) with `/OBJR` children so assistive technology can
+//! find them. An existing direct `/Document` root and direct `/ParentTree /Nums` are
+//! extended; unusual tree layouts are refused before any edit is made.
 
 use pdfcraft_cos::{Dict, Document, ObjRef, Object};
 
@@ -38,6 +39,56 @@ fn nums(doc: &Document, parent_tree: ObjRef) -> Result<Vec<Object>, String> {
         .ok_or_else(|| "the structure parent tree must use a direct Nums array".to_string())
 }
 
+/// Every page annotation without a structure parent that `role` claims, as
+/// (page, annotation, structure type), each annotation once: one listed in more
+/// than one page's /Annots is tagged once (one key, one element), and a shared
+/// indirect /Annots array is scanned for the first page that lists it.
+fn untagged_annots(doc: &Document, role: impl Fn(&[u8]) -> Option<&'static str>) -> Vec<(ObjRef, ObjRef, &'static str)> {
+    let pages = pdfcraft_model::pages(doc);
+    let mut out = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    let mut arrays = std::collections::HashSet::new();
+    for page in &pages {
+        if let Some(array) = page.dict.get(b"Annots").and_then(Object::as_ref)
+            && !arrays.insert(array)
+        {
+            continue;
+        }
+        let annots = page.dict.get(b"Annots").map(|a| doc.resolve(a)).as_deref().and_then(Object::as_array).cloned().unwrap_or_default();
+        for annot in annots {
+            let Some(reference) = annot.as_ref() else { continue };
+            let resolved = doc.get(reference);
+            let Some(dict) = resolved.as_dict() else { continue };
+            let subtype = dict.get(b"Subtype").map(|s| doc.resolve(s));
+            let subtype = subtype.as_deref().and_then(Object::as_name).unwrap_or(b"");
+            let has_parent = dict.get(b"StructParent").map(|v| doc.resolve(v)).and_then(|v| v.as_int()).is_some_and(|k| k >= 0);
+            if let Some(role) = role(subtype)
+                && !has_parent
+                && seen.insert(reference)
+            {
+                out.push((page.obj, reference, role));
+            }
+        }
+    }
+    out
+}
+
+/// Every page widget without a structure parent, as (page, widget).
+pub(crate) fn untagged_widgets(doc: &Document) -> Vec<(ObjRef, ObjRef)> {
+    untagged_annots(doc, |st| (st == b"Widget").then_some("Form")).into_iter().map(|(p, a, _)| (p, a)).collect()
+}
+
+/// Every non-widget page annotation without a structure parent, with the structure
+/// type auto-tag gives it: `/Link` for links, `/Annot` for the rest. Popups belong
+/// to their parent annotation and printer marks are not content; neither is tagged.
+pub(crate) fn untagged_annotations(doc: &Document) -> Vec<(ObjRef, ObjRef, &'static str)> {
+    untagged_annots(doc, |st| match st {
+        b"Widget" | b"Popup" | b"PrinterMark" => None,
+        b"Link" => Some("Link"),
+        _ => Some("Annot"),
+    })
+}
+
 /// Add `/Form` tags for every page widget that does not already have a structure parent.
 ///
 /// A new structure tree is written for an untagged form. A conventional existing tree is
@@ -51,37 +102,39 @@ pub fn tag_form_fields(doc: &mut Document) -> Result<usize, String> {
     if !catalog.get(b"AcroForm").is_some_and(|v| !matches!(*doc.resolve(v), Object::Null)) {
         return Err("the PDF has no AcroForm fields".into());
     }
-    let existing_root = catalog.get(b"StructTreeRoot").filter(|v| !matches!(*doc.resolve(v), Object::Null)).cloned();
-    let mark_info = catalog.get(b"MarkInfo").map(|v| doc.resolve(v)).as_deref().and_then(Object::as_dict).cloned().unwrap_or_default();
-    let pages = pdfcraft_model::pages(doc);
-    let mut widgets = Vec::new();
-    // A widget listed in more than one page's /Annots is tagged once (one key, one /Form).
-    let mut seen = std::collections::HashSet::new();
-    // A shared indirect /Annots array is scanned for the first page that lists it: its widgets
-    // are tagged once anyway, so scanning it again for every page only repeats the work.
-    let mut arrays = std::collections::HashSet::new();
-    for page in &pages {
-        if let Some(array) = page.dict.get(b"Annots").and_then(Object::as_ref)
-            && !arrays.insert(array)
-        {
-            continue;
-        }
-        let annots = page.dict.get(b"Annots").map(|a| doc.resolve(a)).as_deref().and_then(Object::as_array).cloned().unwrap_or_default();
-        for annot in annots {
-            let Some(reference) = annot.as_ref() else { continue };
-            let resolved = doc.get(reference);
-            let Some(dict) = resolved.as_dict() else { continue };
-            let is_widget = dict.get(b"Subtype").map(|s| doc.resolve(s)).as_deref().and_then(Object::as_name) == Some(b"Widget");
-            let has_parent = dict.get(b"StructParent").map(|v| doc.resolve(v)).and_then(|v| v.as_int()).is_some_and(|k| k >= 0);
-            if is_widget && !has_parent && seen.insert(reference) {
-                widgets.push((page.obj, reference));
-            }
-        }
-    }
+    let widgets: Vec<(ObjRef, ObjRef, &'static str)> =
+        untagged_widgets(doc).into_iter().map(|(page, widget)| (page, widget, "Form")).collect();
     if widgets.is_empty() {
         return Err("the AcroForm has no untagged page widgets".into());
     }
-    let count = i64::try_from(widgets.len()).map_err(|_| "too many form widgets")?;
+    add_objr_tags(doc, &widgets, true)
+}
+
+/// Tag every non-widget page annotation (links as `/Link`, the rest as `/Annot`) in
+/// the structure tree auto-tag has just written. Returns how many were tagged.
+pub(crate) fn tag_annotations(doc: &mut Document) -> Result<usize, String> {
+    let annots = untagged_annotations(doc);
+    if annots.is_empty() {
+        return Ok(0);
+    }
+    add_objr_tags(doc, &annots, false)
+}
+
+/// Append one structure element per (page, annotation, type) item to the `/Document`
+/// element, each holding an `/OBJR` for its annotation, with fresh parent-tree keys.
+/// A new tree is written only when `new_tree_ok` (the form-fields action on an
+/// untagged form); otherwise the conventional existing tree is extended. Pages
+/// holding a tagged annotation tab in structure order (`/Tabs /S`).
+fn add_objr_tags(doc: &mut Document, items: &[(ObjRef, ObjRef, &'static str)], new_tree_ok: bool) -> Result<usize, String> {
+    let root = doc.root().ok_or("the PDF has no catalog")?;
+    let catalog_object = doc.get(root);
+    let catalog = catalog_object.as_dict().ok_or("the PDF catalog is invalid")?;
+    let existing_root = catalog.get(b"StructTreeRoot").filter(|v| !matches!(*doc.resolve(v), Object::Null)).cloned();
+    if existing_root.is_none() && !new_tree_ok {
+        return Err("the PDF has no structure tree to extend".into());
+    }
+    let mark_info = catalog.get(b"MarkInfo").map(|v| doc.resolve(v)).as_deref().and_then(Object::as_dict).cloned().unwrap_or_default();
+    let count = i64::try_from(items.len()).map_err(|_| "too many annotations")?;
 
     let (struct_root, document_ref, mut existing_kids, parent_tree, mut parent_nums, first_key, new_tree) = if let Some(existing_root) = existing_root
     {
@@ -144,19 +197,20 @@ pub fn tag_form_fields(doc: &mut Document) -> Result<usize, String> {
     };
     // ISO 32000-1 14.7.4.4: reserve the next unused key before adding any parent-tree entries.
     let next_key = first_key.checked_add(count).ok_or("the structure parent tree has no available next key")?;
-    for (offset, (page, widget)) in widgets.iter().copied().enumerate() {
-        let key = first_key.checked_add(i64::try_from(offset).map_err(|_| "too many form widgets")?).ok_or("too many form widgets")?;
+    for (offset, (page, widget, role)) in items.iter().copied().enumerate() {
+        let key = first_key.checked_add(i64::try_from(offset).map_err(|_| "too many annotations")?).ok_or("too many annotations")?;
         let mut objr = Dict::new();
         objr.set(b"Type".to_vec(), Object::Name(b"OBJR".to_vec()));
         objr.set(b"Obj".to_vec(), Object::Ref(widget));
         objr.set(b"Pg".to_vec(), Object::Ref(page));
         let mut form = Dict::new();
-        form.set(b"S".to_vec(), Object::Name(b"Form".to_vec()));
+        form.set(b"S".to_vec(), Object::Name(role.as_bytes().to_vec()));
         form.set(b"P".to_vec(), Object::Ref(document_ref));
         form.set(b"Pg".to_vec(), Object::Ref(page));
         form.set(b"K".to_vec(), Object::Dict(objr));
         let form_ref = doc.add(Object::Dict(form));
         doc.update_dict(widget, |d| d.set(b"StructParent".to_vec(), Object::Int(key))).map_err(|e| e.to_string())?;
+        doc.update_dict(page, |d| d.set(b"Tabs".to_vec(), Object::Name(b"S".to_vec()))).map_err(|e| e.to_string())?;
         parent_nums.extend([Object::Int(key), Object::Ref(form_ref)]);
         existing_kids.push(Object::Ref(form_ref));
     }
@@ -187,7 +241,7 @@ pub fn tag_form_fields(doc: &mut Document) -> Result<usize, String> {
         }
     })
     .map_err(|e| e.to_string())?;
-    Ok(widgets.len())
+    Ok(items.len())
 }
 
 #[cfg(test)]

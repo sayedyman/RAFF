@@ -526,6 +526,7 @@ impl crate::Document {
                         let space_around = [b.editor_text.starts_with(char::is_whitespace), b.editor_text.ends_with(char::is_whitespace)];
                         pdfcraft_export::Block {
                             space_around,
+                            font: b.base_font,
                             text: b.text,
                             rect: visible_rect(b.rect),
                             size: b.size * unit,
@@ -582,8 +583,10 @@ impl crate::Document {
     /// [`Self::export_office`], and the pages whose text it had to leave out
     /// ([`OfficeExport::truncated_pages`]).
     pub fn export_office_checked(&self, format: OfficeFormat) -> OfficeExport {
-        // Markdown leaves pictures out.
-        let (pages, mut truncated_pages) = self.export_pages_checked(!matches!(format, OfficeFormat::Markdown), MAX_EXPORT_IMAGE_BYTES);
+        // Markdown and Word leave pictures out (Word is a text-only export), so their
+        // pictures are not even decoded.
+        let (pages, mut truncated_pages) =
+            self.export_pages_checked(!matches!(format, OfficeFormat::Markdown | OfficeFormat::Docx), MAX_EXPORT_IMAGE_BYTES);
         let title = self.info.title.clone().unwrap_or_else(|| self.name.trim_end_matches(".pdf").to_string());
         // Word and HTML name the document's language (`/Lang`), so spelling is checked in it.
         let language = self.initial_view().language;

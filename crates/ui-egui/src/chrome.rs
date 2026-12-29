@@ -1,10 +1,9 @@
 //! Window composition: the shell's title bar, mode bar, view rail, dock and page area.
 
-use craft::behavior::{Cursor, CursorIcon, CursorPriority, IconId};
+use craft::behavior::{Cursor, CursorIcon, CursorPriority};
 use craft::keymap::CommandRef;
 use craft::menu::ThemeChoice;
 use craft::theme::{ModeChoice, Variant};
-use craft::ui::buttons::{Button, IconButton};
 use craft::ui::contract::{Bind, Outcome as _, Props as _, Show as _, ShowContainer as _};
 use craft::ui::menu::{Menu, MenuItem};
 use craft::ui::popover::DropVeil;
@@ -93,7 +92,17 @@ pub(crate) fn shell(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
         .body(|ui, _, app: &mut PdfCraftApp| window_body(app, ui))
         .show(ui, app);
     // PLAN: assumed `set_screen_mode(&mut self, ScreenMode)` (pdf-shell-w8)
-    app.set_screen_mode(out.screen_mode);
+    // Typing is not a shortcut (Sayed, 29 Dec 2026): F typed in a text field is
+    // the field's letter, so a screen-mode change the shell ends the pass with
+    // while a field has the keyboard is not applied. The framework's routing
+    // holds typing for its own fields; Raff's raw egui fields are not framework
+    // text stops, so their F reaches the shell as the cycle command. The next
+    // pass the shell reads the unchanged mode back and settles there. A mode
+    // change from a menu click lands after the click has taken the keyboard
+    // from the field, so it still applies.
+    if !app.text_input_active {
+        app.set_screen_mode(out.screen_mode);
+    }
 }
 
 /// The dock, under the veil that shows files held over the window. Files dropped on the window open as
@@ -149,15 +158,36 @@ fn title_bar(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
             // Home + tabs + Open stay fixed at the left, home first, even in Arabic
             // RTL (Sayed, 28 Dec 2026); only the caption buttons keep their side.
             ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-            let home = app.active.is_none() && !app.combine_showing();
-            // Exact width: in Arabic the hidden label otherwise reserves its text
-            // width and pushes Open far from Home (Sayed, 28 Dec 2026).
-            let (home_rect, _) = ui.allocate_exact_size(egui::vec2(32.0, 32.0), egui::Sense::hover());
-            let mut home_ui = ui.new_child(egui::UiBuilder::new().max_rect(home_rect)
-                .layout(egui::Layout::left_to_right(egui::Align::Center)));
-            home_ui.set_clip_rect(home_rect);
-            let home_clicked = IconButton::new(IconId::new(HOME_ICON)).label(tl!("Home")).selected(home).show(&mut home_ui).clicked();
-            if home_clicked {
+            ui.spacing_mut().item_spacing.x = 8.0;
+            // Figma Header - Top Tab Bar, Link - Library Home: a plain rounded
+            // square beside the tabs, same height and shape as the 34px tab
+            // pill, muted icon, never green/selected (Sayed, 29 Dec 2026).
+            let (home_rect, _) = ui.allocate_exact_size(egui::vec2(34.0, 34.0), egui::Sense::hover());
+            // Centre on the tab pill: the strip's tabs sit 3px above this row's centre.
+            let home_rect = home_rect.translate(egui::vec2(0.0, -3.0));
+            let home_resp = ui.interact(home_rect, ui.scope_id().with("library-home"), egui::Sense::click());
+            let home_resp = home_resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(tl!("Home"));
+            home_resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, tl!("Home")));
+            let visuals = ui.visuals().clone();
+            let fill = if home_resp.hovered() { visuals.widgets.hovered.bg_fill } else { visuals.widgets.inactive.bg_fill };
+            let painter = ui.painter();
+            painter.rect(home_rect, egui::CornerRadius::same(8), fill,
+                egui::Stroke::new(1.0, visuals.widgets.inactive.bg_stroke.color), egui::StrokeKind::Inside);
+            let c = home_rect.center();
+            let icon = egui::Stroke::new(1.8, visuals.weak_text_color());
+            // House outline: roof, walls and door, centred like the Figma glyph.
+            painter.add(egui::Shape::line(vec![
+                egui::pos2(c.x - 8.0, c.y - 1.0), egui::pos2(c.x, c.y - 8.5), egui::pos2(c.x + 8.0, c.y - 1.0),
+            ], icon));
+            painter.add(egui::Shape::line(vec![
+                egui::pos2(c.x - 6.0, c.y - 3.0), egui::pos2(c.x - 6.0, c.y + 7.5),
+                egui::pos2(c.x + 6.0, c.y + 7.5), egui::pos2(c.x + 6.0, c.y - 3.0),
+            ], icon));
+            painter.add(egui::Shape::line(vec![
+                egui::pos2(c.x - 2.2, c.y + 7.5), egui::pos2(c.x - 2.2, c.y + 2.5),
+                egui::pos2(c.x + 2.2, c.y + 2.5), egui::pos2(c.x + 2.2, c.y + 7.5),
+            ], icon));
+            if home_resp.clicked() {
                 app.active = None;
                 app.combine_tab.focused = false;
                 app.library.borrow_mut().show_settings = false;

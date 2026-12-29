@@ -1645,6 +1645,11 @@ mod tests {
             {
                 let mut app = PdfCraftApp::for_unit_tests();
                 app.set_option(&egui::Context::default(), "language", "en").unwrap();
+                // Raff shows the Tools panel only with a PDF open (Home is the
+                // library), and a fresh profile starts with it closed: open a
+                // document and the panel, as opening a book in the app does.
+                app.open_bytes(&egui::Context::default(), "form.pdf", None, include_bytes!("../../tests/data/form.pdf").to_vec()).unwrap();
+                app.set_left_open(true);
                 setup(&mut app);
                 app
             }
@@ -1724,7 +1729,11 @@ mod tests {
     /// window's start with the page area, and opening the pane puts it back beside the pane, never over the page text.
     #[test]
     fn the_toolbar_follows_the_page_areas_left_edge() {
-        let mut closed = harness(|app| app.set_left_open(false));
+        // Close it after the window has run with it open, as a user does: closing
+        // before the first frame is the fresh-profile state, not a close action.
+        let mut closed = harness(|_| {});
+        closed.state_mut().set_left_open(false);
+        closed.run_steps(4);
         assert!(toolbar_x(&closed) < TOOLS_WIDTH * 0.5, "left closed: the toolbar at {}", toolbar_x(&closed));
         closed.state_mut().set_left_open(true);
         closed.run_steps(4);

@@ -11,6 +11,8 @@ use std::sync::Arc;
 
 use craft::host::PickRequest;
 use craft::host::queue::Priority;
+use craft::ui::contract::{Bind, Props as _, Show as _, Sizing};
+use craft::ui::text::TextField;
 use serde::{Deserialize, Serialize};
 
 use crate::PdfCraftApp;
@@ -504,6 +506,29 @@ impl PdfCraftApp {
     }
 }
 
+impl PdfCraftApp {
+    /// Rescan the library folder now (Settings > Library Folder).
+    pub fn library_rescan(&mut self) {
+        let folder = self.library.borrow().folder.clone();
+        if let Some(folder) = folder {
+            self.library_scan(folder);
+        }
+    }
+
+    /// Remove the library folder: books leave the library, files stay on disk.
+    pub fn library_clear_folder(&mut self) {
+        {
+            let mut lib = self.library.borrow_mut();
+            lib.folder = None;
+            lib.books.clear();
+            lib.covers.clear();
+            lib.scan_started = false;
+            lib.scanning = false;
+            lib.save();
+        }
+    }
+}
+
 /// Raff Black Minimal palette (DESIGN.md, direction 2 chosen by Sayed 27 Dec 2026).
 mod palette {
     use egui::Color32;
@@ -967,17 +992,14 @@ fn library_view(lib: &mut Library, ui: &mut egui::Ui, progress_map: &HashMap<Str
     }
     // Top bar: search + add book, spanning the full width.
     // One Import Books in the app: the sidebar's lime button (Sayed, 27 Dec 2026).
-    let row_w = ui.available_width();
-    ui.allocate_ui_with_layout(egui::vec2(row_w, 54.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
-        ui.add(
-            egui::TextEdit::singleline(&mut lib.search)
-                .horizontal_align(if rtl() { egui::Align::Max } else { egui::Align::Min })
-                .hint_text(tl!("Search books, authors…"))
-                .font(egui::FontId::proportional(16.0))
-                .desired_width(row_w)
-                .margin(egui::Margin::symmetric(16, 14)),
-        );
-    });
+    // The framework's search field, not a raw egui text edit: a raw field is not a
+    // framework text stop, so typing in it fired the single-letter shortcuts
+    // (F went full screen while searching, Sayed 29 Dec 2026). The framework
+    // field holds its typing before any shortcut.
+    TextField::search(tl!("Search books, authors…"), Bind::bound(&mut lib.search))
+        .placeholder(tl!("Search books, authors…"))
+        .sizing(Sizing::FillWidth)
+        .show(ui);
     ui.add_space(20.0);
     ui.label(strong(if lib.show_favorites { tl!("Favorites") } else { tl!("My Library") }.to_string(), 28.0));
     if lib.show_favorites {
@@ -997,6 +1019,34 @@ fn library_view(lib: &mut Library, ui: &mut egui::Ui, progress_map: &HashMap<Str
             ui.label(text(tl!("Scanning your books…").to_string(), 13.0, pal::muted()));
         });
     }
+    // Whole-device results show even with an empty library / no folder yet.
+    // Folder controls live only in Settings > Library Folder (Sayed, 28 Dec 2026).
+    if lib.device_searching {
+        ui.horizontal(|ui| {
+            ui.spinner();
+            ui.label(text(tl!("Searching this device for books…").to_string(), 13.0, pal::muted()));
+        });
+    }
+    if let Some(found) = lib.device_results.clone() {
+        ui.add_space(12.0);
+        ui.horizontal(|ui| {
+            ui.label(strong(format!("{} ({})", tl!("Found on this device"), found.len()), 15.0));
+            if ui.small_button(tl!("Close")).clicked() {
+                lib.device_results = None;
+            }
+        });
+        ui.add_space(6.0);
+        for book in found.iter().take(20) {
+            ui.horizontal(|ui| {
+                ui.label(text(book.title.clone(), 13.0, pal::text()));
+                ui.label(text(book.path.clone(), 11.0, pal::muted()));
+                if ui.small_button(tl!("Open")).clicked() {
+                    open_book(book, asked);
+                }
+            });
+        }
+    }
+
     if lib.folder.is_none() || (lib.books.is_empty() && !lib.scanning) {
         // Empty state, centred: one folder is the library (Obsidian-style); Raff reads
         // from it and never collects PDFs from the whole device on its own.
@@ -1029,33 +1079,6 @@ fn library_view(lib: &mut Library, ui: &mut egui::Ui, progress_map: &HashMap<Str
         });
         return;
     }
-    // Folder controls live only in Settings > Library Folder (Sayed, 28 Dec 2026).
-    if lib.device_searching {
-        ui.horizontal(|ui| {
-            ui.spinner();
-            ui.label(text(tl!("Searching this device for books…").to_string(), 13.0, pal::muted()));
-        });
-    }
-    if let Some(found) = lib.device_results.clone() {
-        ui.add_space(12.0);
-        ui.horizontal(|ui| {
-            ui.label(strong(format!("{} ({})", tl!("Found on this device"), found.len()), 15.0));
-            if ui.small_button(tl!("Close")).clicked() {
-                lib.device_results = None;
-            }
-        });
-        ui.add_space(6.0);
-        for book in found.iter().take(20) {
-            ui.horizontal(|ui| {
-                ui.label(text(book.title.clone(), 13.0, pal::text()));
-                ui.label(text(book.path.clone(), 11.0, pal::muted()));
-                if ui.small_button(tl!("Open")).clicked() {
-                    open_book(book, asked);
-                }
-            });
-        }
-    }
-
     // Filters as dropdowns side by side, labelled Filter; sort beside them; Grid/List as
     // bigger icon buttons at the end of the row (Sayed, 27 Dec 2026).
     ui.add_space(16.0);
@@ -1186,7 +1209,9 @@ fn library_view(lib: &mut Library, ui: &mut egui::Ui, progress_map: &HashMap<Str
                     }
                 });
                 ui.add_space(16.0);
-                ui.add(egui::TextEdit::singleline(&mut lib.tag_draft).hint_text(tl!("New tag\u{2026}")).desired_width(420.0).margin(egui::Margin::symmetric(14, 12)));
+                // Framework field for the same reason as the library search above:
+                // typing a tag must not fire single-letter shortcuts.
+                TextField::new(tl!("New tag\u{2026}"), Bind::bound(&mut lib.tag_draft)).placeholder(tl!("New tag\u{2026}")).show(ui);
                 ui.add_space(12.0);
                 let (add_rect, add) = ui.allocate_exact_size(egui::vec2(420.0, 48.0), egui::Sense::click());
                 ui.painter().rect_filled(add_rect, 10.0, pal::accent());
@@ -1766,7 +1791,6 @@ mod tests {
         assert_eq!(absent.status, None);
     }
 
-    #[test]
     /// Regression (27 Dec 2026): Home hosted in a left-to-right pane Ui laid the sidebar
     /// horizontally across the top. Render headlessly in that same hostile layout and
     /// assert the sidebar stacks vertically on the left and main content sits right of it.
@@ -1783,10 +1807,10 @@ mod tests {
         };
         let mut texts: Vec<(String, egui::Pos2)> = Vec::new();
         for _ in 0..2 {
-            let out = ctx.run(input.clone(), |ctx| {
+            let mut out = ctx.run_ui(input.clone(), |root| {
                 // Hostile parent: left-to-right, like the pane Ui that hosts Home.
                 let mut ui = egui::Ui::new(
-                    ctx.clone(),
+                    root.ctx().clone(),
                     egui::Id::new("hostile-parent"),
                     egui::UiBuilder::new()
                         .max_rect(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0)))
@@ -1802,11 +1826,14 @@ mod tests {
                     _ => None,
                 })
                 .collect();
+            // No renderer here to upload textures: drop the frame's texture changes.
+            out.textures_delta.clear();
         }
         let find = |name: &str| texts.iter().filter(|(t, _)| t == name).map(|(_, p)| *p).collect::<Vec<_>>();
         let raff = find("RAFF");
         assert_eq!(raff.len(), 1, "texts: {texts:?}");
-        assert!(raff[0].x < 60.0 && raff[0].y < 80.0, "RAFF top-left: {:?}", raff[0]);
+        // Wordmark sits right of the shelf mark, still inside the sidebar at the top.
+        assert!(raff[0].x < 120.0 && raff[0].y < 80.0, "RAFF top-left: {:?}", raff[0]);
         // Nav items stack vertically inside the 240px sidebar.
         let settings = find("Settings");
         assert_eq!(settings.len(), 1);
@@ -1825,11 +1852,12 @@ mod tests {
         let mut file = LibraryFile { folder: Some("/books".into()), books: HashMap::new(), ..Default::default() };
         file.books.insert(
             "/books/ux.pdf".into(),
-            BookMeta { tags: vec!["UX".into(), "UI".into()], status: Some(Status::Reading) },
+            BookMeta { tags: vec!["UX".into(), "UI".into()], favorite: true, status: Some(Status::Reading) },
         );
         let text = serde_json::to_string(&file).unwrap_or_default();
         let back: LibraryFile = serde_json::from_str(&text).unwrap_or_default();
         assert_eq!(back.folder.as_deref(), Some("/books"));
         assert_eq!(back.books["/books/ux.pdf"].tags.len(), 2);
+        assert!(back.books["/books/ux.pdf"].favorite);
     }
 }

@@ -113,7 +113,7 @@ pub(crate) fn pass(app: &mut PdfCraftApp, ctx: &egui::Context) {
             if app.active_ids().is_some_and(|(_, id)| id == target) {
                 let quality = answer.fields.text(QUALITY).and_then(ReduceQuality::from_name).unwrap_or_default();
                 app.reduce_quality = quality;
-                app.save_settings();
+                let _ = app.save_settings();
                 app.reduce_with_quality(ctx, quality);
             } else {
                 app.notify_tr("The active document changed. Choose Reduce file size again.");

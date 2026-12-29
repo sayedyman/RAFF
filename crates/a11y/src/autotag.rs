@@ -34,6 +34,10 @@ pub struct AutoTagResult {
     pub headers: usize,
     /// Text objects marked as running footer artifacts, page numbers included.
     pub footers: usize,
+    /// Form widgets given `/Form` tags in the same edit.
+    pub fields: usize,
+    /// Other annotations given `/Link` or `/Annot` tags in the same edit.
+    pub annotations: usize,
 }
 
 /// A text object auto-tag marks as a running header or footer instead of tagging it.
@@ -59,6 +63,8 @@ pub enum AutoTagError {
     Unsupported { page: usize, reason: String },
     #[error("the PDF has no document catalog")]
     NoCatalog,
+    #[error("the form fields and annotations could not be tagged: {0}")]
+    Annotations(String),
     #[error(transparent)]
     Cos(#[from] pdfcraft_cos::CosError),
 }
@@ -260,11 +266,10 @@ fn plan_page(
     if page.dict.contains(b"StructParents") {
         return Err(unsupported(index, "page already has a structure parent key"));
     }
-    if page.dict.get(b"Annots").is_some_and(|a| match &*doc.resolve(a) {
-        Object::Array(items) => !items.is_empty(),
-        _ => true,
-    }) {
-        return Err(unsupported(index, "annotations need separate structure tags"));
+    // Annotations are tagged with the text (widgets as /Form, links as /Link, the
+    // rest as /Annot); only a malformed /Annots refuses the page.
+    if page.dict.get(b"Annots").is_some_and(|a| !matches!(&*doc.resolve(a), Object::Array(_) | Object::Null)) {
+        return Err(unsupported(index, "the page annotations are not an array"));
     }
     let pieces = content_pieces(doc, page, index)?;
     totals.0 = totals.0.saturating_add(pieces.data().len());
@@ -345,16 +350,102 @@ fn plan_page(
     Ok(Plan { page: page.obj, ops: parsed.ops, spans, evidence, artifacts, frame })
 }
 
+/// A structure tree holding only `/Form` tags, as [`crate::tag_form_fields`] writes for
+/// an otherwise untagged form. Auto-tagging the text extends it instead of refusing, so
+/// tagging the fields first is not a dead end; a tree with any content tag is reviewed
+/// as it stands ([`AutoTagError::AlreadyTagged`]).
+struct ExistingTree {
+    root: ObjRef,
+    document: ObjRef,
+    parent_tree: ObjRef,
+    children: Vec<Object>,
+    numbers: Vec<Object>,
+    /// The first unused parent-tree key.
+    first_key: i64,
+}
+
+/// The form-only structure tree already in the catalog: `Ok(None)` when there is no
+/// tree, `Err(AlreadyTagged)` when there is one auto-tag must not extend. The shape is
+/// the conventional one [`crate::tag_form_fields`] writes and extends: an indirect
+/// root whose `/K` is a `/Document` element holding only `/Form` children, and a direct
+/// `/ParentTree /Nums` array.
+fn existing_tree(doc: &Document, catalog: &Dict) -> Result<Option<ExistingTree>, AutoTagError> {
+    let Some(tree) = catalog.get(b"StructTreeRoot").filter(|v| !matches!(*doc.resolve(v), Object::Null)) else {
+        return Ok(None);
+    };
+    let refuse = || AutoTagError::AlreadyTagged;
+    let root = tree.as_ref().ok_or_else(refuse)?;
+    let structure = doc.get(root);
+    let structure = structure.as_dict().ok_or_else(refuse)?;
+    let document = match structure.get(b"K") {
+        Some(k) if k.as_ref().is_some() => k.as_ref().unwrap(),
+        Some(k) => match doc.resolve(k).as_array().map(Vec::as_slice) {
+            Some([item]) => item.as_ref().ok_or_else(refuse)?,
+            _ => return Err(refuse()),
+        },
+        None => return Err(refuse()),
+    };
+    let element = doc.get(document);
+    let element = element.as_dict().ok_or_else(refuse)?;
+    if element.get(b"S").map(|s| doc.resolve(s)).as_deref().and_then(Object::as_name) != Some(b"Document") {
+        return Err(refuse());
+    }
+    let children = match element.get(b"K") {
+        None => Vec::new(),
+        Some(k) => match &*doc.resolve(k) {
+            Object::Null => Vec::new(),
+            Object::Array(items) => items.clone(),
+            _ => vec![k.clone()],
+        },
+    };
+    // Every child a /Form element: any content tag means the document is tagged.
+    for child in &children {
+        let child = child.as_ref().ok_or_else(refuse)?;
+        let child = doc.get(child);
+        let child = child.as_dict().ok_or_else(refuse)?;
+        if child.get(b"S").map(|s| doc.resolve(s)).as_deref().and_then(Object::as_name) != Some(b"Form") {
+            return Err(refuse());
+        }
+    }
+    // A page with a structure parent already has tagged content.
+    if pdfcraft_model::pages(doc).iter().any(|p| p.dict.contains(b"StructParents")) {
+        return Err(refuse());
+    }
+    let parent_tree = structure.get(b"ParentTree").and_then(Object::as_ref).ok_or_else(refuse)?;
+    let numbers = doc
+        .get(parent_tree)
+        .as_dict()
+        .and_then(|t| t.get(b"Nums"))
+        .map(|n| doc.resolve(n))
+        .as_deref()
+        .and_then(Object::as_array)
+        .cloned()
+        .ok_or_else(refuse)?;
+    if numbers.len() % 2 != 0 {
+        return Err(refuse());
+    }
+    let mut first_key = 0_i64;
+    for pair in numbers.as_chunks::<2>().0 {
+        let key = doc.resolve(&pair[0]).as_int().filter(|k| *k >= 0).ok_or_else(refuse)?;
+        first_key = first_key.max(key.checked_add(1).ok_or_else(refuse)?);
+    }
+    if let Some(next) = structure.get(b"ParentTreeNextKey") {
+        let next = doc.resolve(next);
+        if !matches!(*next, Object::Null) {
+            first_key = first_key.max(next.as_int().filter(|k| *k >= 0).ok_or_else(refuse)?);
+        }
+    }
+    Ok(Some(ExistingTree { root, document, parent_tree, children, numbers, first_key }))
+}
+
 fn plan(doc: &Document) -> Result<Vec<Plan>, AutoTagError> {
     let root = doc.root().ok_or(AutoTagError::NoCatalog)?;
     let catalog = doc.get(root);
     let catalog = catalog.as_dict().ok_or(AutoTagError::NoCatalog)?;
-    if catalog.contains(b"StructTreeRoot") {
-        return Err(AutoTagError::AlreadyTagged);
-    }
-    if catalog.contains(b"AcroForm") {
-        return Err(unsupported(0, "form fields need their own tags; this text-only action cannot tag them"));
-    }
+    // A form-only tree is extended; any other existing tree is refused. Form fields
+    // are tagged together with the text in `autotag_text`, so an AcroForm (even an
+    // empty one left by deleting the last field) does not refuse the document.
+    existing_tree(doc, catalog)?;
     let pages = pdfcraft_model::pages(doc);
     if pages.len() > MAX_PAGES {
         return Err(AutoTagError::TooManyPages);
@@ -405,30 +496,59 @@ fn mark_ops(ops: Vec<Op>, starts: &HashMap<usize, Mark>, ends: &HashSet<usize>, 
     Ok(marked)
 }
 
+/// Where the structure tree is written: fresh placeholder objects, or the form-only
+/// tree being extended (its parent tree then already exists).
+struct StructureRefs {
+    root: ObjRef,
+    document: ObjRef,
+    existing_parent_tree: Option<ObjRef>,
+}
+
 fn write_structure(
     next: &mut Document,
     catalog: ObjRef,
-    root: ObjRef,
-    document: ObjRef,
+    refs: StructureRefs,
     children: Vec<Object>,
     numbers: Vec<Object>,
-    tagged_pages: usize,
+    next_key: i64,
 ) -> Result<(), AutoTagError> {
-    let mut tree = Dict::new();
-    tree.set(b"Nums".to_vec(), Object::Array(numbers));
-    let parent_tree = next.add(tree);
-    let mut doc_element = Dict::new();
-    doc_element.set(b"Type".to_vec(), Object::name("StructElem"));
-    doc_element.set(b"S".to_vec(), Object::name("Document"));
-    doc_element.set(b"P".to_vec(), Object::Ref(root));
-    doc_element.set(b"K".to_vec(), Object::Array(children));
-    next.set(document, doc_element);
-    let mut structure = Dict::new();
-    structure.set(b"Type".to_vec(), Object::name("StructTreeRoot"));
-    structure.set(b"K".to_vec(), Object::Ref(document));
-    structure.set(b"ParentTree".to_vec(), Object::Ref(parent_tree));
-    structure.set(b"ParentTreeNextKey".to_vec(), Object::Int(i64::try_from(tagged_pages).map_err(|_| AutoTagError::TooManyPages)?));
-    next.set(root, structure);
+    let StructureRefs { root, document, existing_parent_tree } = refs;
+    // Extending a form-only tree keeps its root, Document element and parent tree (and
+    // any other keys they carry); a fresh tree writes all three.
+    let extending = existing_parent_tree.is_some();
+    let parent_tree = match existing_parent_tree {
+        Some(parent_tree) => {
+            next.update_dict(parent_tree, |d| d.set(b"Nums".to_vec(), Object::Array(numbers)))?;
+            parent_tree
+        }
+        None => {
+            let mut tree = Dict::new();
+            tree.set(b"Nums".to_vec(), Object::Array(numbers));
+            next.add(tree)
+        }
+    };
+    if extending {
+        next.update_dict(document, |d| {
+            d.set(b"Type".to_vec(), Object::name("StructElem"));
+            d.set(b"K".to_vec(), Object::Array(children));
+        })?;
+        next.update_dict(root, |d| {
+            d.set(b"ParentTreeNextKey".to_vec(), Object::Int(next_key));
+        })?;
+    } else {
+        let mut doc_element = Dict::new();
+        doc_element.set(b"Type".to_vec(), Object::name("StructElem"));
+        doc_element.set(b"S".to_vec(), Object::name("Document"));
+        doc_element.set(b"P".to_vec(), Object::Ref(root));
+        doc_element.set(b"K".to_vec(), Object::Array(children));
+        next.set(document, doc_element);
+        let mut structure = Dict::new();
+        structure.set(b"Type".to_vec(), Object::name("StructTreeRoot"));
+        structure.set(b"K".to_vec(), Object::Ref(document));
+        structure.set(b"ParentTree".to_vec(), Object::Ref(parent_tree));
+        structure.set(b"ParentTreeNextKey".to_vec(), Object::Int(next_key));
+        next.set(root, structure);
+    }
     let mark_info = next.get(catalog).as_dict().and_then(|d| d.get(b"MarkInfo")).map(|m| next.resolve(m)).and_then(|m| m.as_dict().cloned());
     let mut mark_info = mark_info.unwrap_or_default();
     mark_info.set(b"Marked".to_vec(), Object::Bool(true));
@@ -464,6 +584,8 @@ pub fn running_text(doc: &Document) -> Result<Vec<RunningText>, AutoTagError> {
 struct Written {
     children: Vec<Object>,
     numbers: Vec<Object>,
+    /// The first parent-tree key this edit may use.
+    first_key: i64,
     result: AutoTagResult,
 }
 
@@ -477,7 +599,11 @@ fn tag_page(
     written: &mut Written,
 ) -> Result<(), AutoTagError> {
     let (mut starts, mut ends, mut parents) = (HashMap::new(), HashSet::new(), Vec::new());
-    let key = i64::try_from(written.result.pages).map_err(|_| AutoTagError::TooManyPages)?;
+    // Parent-tree keys continue past any form-only tree being extended.
+    let key = written
+        .first_key
+        .checked_add(i64::try_from(written.result.pages).map_err(|_| AutoTagError::TooManyPages)?)
+        .ok_or(AutoTagError::TooManyPages)?;
     for (at, &(first, last)) in page.spans.iter().enumerate() {
         ends.insert(last);
         if let Some(edge) = edges.get(at).copied().flatten() {
@@ -514,7 +640,9 @@ fn tag_page(
 
 /// Tag every text object in an untagged PDF as a paragraph or a heading, mark running headers,
 /// footers and page numbers as pagination artifacts, and mark painted paths, shadings and
-/// images outside text objects as artifacts. The full structure tree, parent tree and
+/// images outside text objects as artifacts. Form widgets are given `/Form` tags in the
+/// same edit, and a structure tree holding only `/Form` tags (the fields tagged first)
+/// is extended with the text tags. The full structure tree, parent tree and
 /// marked-content IDs are written together. Unsupported operators are refused before any
 /// mutation. On success the caller can use tag-property edits to correct the roles after review.
 pub fn autotag_text(doc: &mut Document) -> Result<AutoTagResult, AutoTagError> {
@@ -529,17 +657,45 @@ pub fn autotag_text(doc: &mut Document) -> Result<AutoTagResult, AutoTagError> {
     let mut roles = autotag_roles::roles(&tagged).into_iter();
     let mut next = doc.clone();
     let catalog = next.root().ok_or(AutoTagError::NoCatalog)?;
-    let (root, document) = (next.add(Object::Null), next.add(Object::Null));
-    let result = AutoTagResult { pages: 0, paragraphs: 0, headings: 0, headers: 0, footers: 0 };
-    let mut written = Written { children: Vec::new(), numbers: Vec::new(), result };
+    let catalog_dict = next.get(catalog);
+    let catalog_dict = catalog_dict.as_dict().ok_or(AutoTagError::NoCatalog)?;
+    let existing = existing_tree(&next, catalog_dict)?;
+    let has_acroform = catalog_dict.get(b"AcroForm").is_some_and(|v| !matches!(*next.resolve(v), Object::Null));
+    let (refs, children, numbers, first_key) = match existing {
+        Some(tree) => (
+            StructureRefs { root: tree.root, document: tree.document, existing_parent_tree: Some(tree.parent_tree) },
+            tree.children,
+            tree.numbers,
+            tree.first_key,
+        ),
+        None => {
+            let (root, document) = (next.add(Object::Null), next.add(Object::Null));
+            (StructureRefs { root, document, existing_parent_tree: None }, Vec::new(), Vec::new(), 0)
+        }
+    };
+    let document = refs.document;
+    let result = AutoTagResult { pages: 0, paragraphs: 0, headings: 0, headers: 0, footers: 0, fields: 0, annotations: 0 };
+    let mut written = Written { children, numbers, first_key, result };
     for (page, edges) in plans.into_iter().zip(running) {
         if page.spans.is_empty() && page.artifacts.is_empty() {
             continue;
         }
         tag_page(&mut next, document, page, &edges, &mut roles, &mut written)?;
     }
-    let Written { children, numbers, result } = written;
-    write_structure(&mut next, catalog, root, document, children, numbers, result.pages)?;
+    let Written { children, numbers, first_key, mut result } = written;
+    let next_key = first_key
+        .checked_add(i64::try_from(result.pages).map_err(|_| AutoTagError::TooManyPages)?)
+        .ok_or(AutoTagError::TooManyPages)?;
+    write_structure(&mut next, catalog, refs, children, numbers, next_key)?;
+    // The fields in the same edit, appended after the text tags: a document with form
+    // fields must not need a second action that then refuses the tree this one wrote.
+    // Nothing is committed unless they tag too.
+    if has_acroform && !crate::autotag_fields::untagged_widgets(&next).is_empty() {
+        result.fields = crate::autotag_fields::tag_form_fields(&mut next).map_err(AutoTagError::Annotations)?;
+    }
+    // Links and comments likewise: leaving them untagged would refuse the next
+    // auto-tag run and fail the tagged-annotations check on the tree just written.
+    result.annotations = crate::autotag_fields::tag_annotations(&mut next).map_err(AutoTagError::Annotations)?;
     *doc = next;
     Ok(result)
 }

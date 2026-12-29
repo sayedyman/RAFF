@@ -114,14 +114,16 @@ impl PdfCraftApp {
 
     /// Hands the preferences to the settings store and writes them if they changed. A write that
     /// fails is logged: the preferences stay in the app and the next save tries again.
-    pub(crate) fn save_settings(&mut self) {
+    pub(crate) fn save_settings(&mut self) -> Result<(), String> {
         let snapshot = self.settings_snapshot();
         if let Some(store) = self.settings.as_mut() {
             store.set(snapshot);
             if let Err(e) = store.flush() {
                 log::warn!("the preferences could not be written: {e}");
+                return Err(format!("{}: {e}", crate::i18n::t("The settings could not be saved")));
             }
         }
+        Ok(())
     }
 
     /// The app-wide reading-colours preference: sets it and applies it to every open document,

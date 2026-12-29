@@ -124,7 +124,7 @@ pub static TOOL_GROUPS: &[ToolGroup] = &[
         icon: "file-pen-line",
         hue: PINK,
         badge: None,
-        availability: Planned("M7"),
+        availability: Ready,
         sections: &[
             ToolSection {
                 title: "Modify page",
@@ -279,7 +279,7 @@ pub static TOOL_GROUPS: &[ToolGroup] = &[
         icon: "shield-check",
         hue: BLUE,
         badge: None,
-        availability: Planned("M8"),
+        availability: Ready,
         sections: &[
             ToolSection {
                 title: "Protect",
@@ -405,7 +405,7 @@ pub static TOOL_GROUPS: &[ToolGroup] = &[
         icon: "printer",
         hue: PURPLE,
         badge: None,
-        availability: Planned("M11"),
+        availability: Ready,
         sections: &[ToolSection {
             title: "Print production",
             items: &[
@@ -593,6 +593,20 @@ mod tests {
             }
         }
         assert_eq!(seen.len(), TOOL_GROUPS.len(), "a group is in no category");
+    }
+
+    /// A group's availability gates the whole group in the UI, so a group holding a Ready
+    /// tool must itself be Ready: Edit, Protect and Print production sat at Planned while
+    /// most of their tools worked, hiding them behind a "coming soon" group.
+    #[test]
+    fn a_group_with_a_ready_tool_is_ready() {
+        for g in TOOL_GROUPS {
+            let has_ready = g.sections.iter().flat_map(|s| s.items.iter()).any(|i| i.availability == Ready);
+            assert!(!has_ready || g.availability == Ready, "{} holds Ready tools but is {:?}", g.id, g.availability);
+        }
+        for id in ["edit", "protect", "print_production"] {
+            assert_eq!(group(id).map(|g| g.availability), Some(Ready), "{id}");
+        }
     }
 
     #[test]

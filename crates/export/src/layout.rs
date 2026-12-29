@@ -18,6 +18,10 @@ pub struct Block {
     /// which `text` leaves out. A block that continues this one on its line is a run of the same
     /// paragraph, and these say whether a space separates them (#4158).
     pub space_around: [bool; 2],
+    /// The font's `/BaseFont` name (`ABCDEF+NotoNaskhArabic-Bold`), empty when unknown. The
+    /// Word writer carries its family over ([`super::clip::font_family`]) so Arabic text
+    /// keeps a face that can draw it instead of the document default.
+    pub font: String,
 }
 
 /// An image of a page.
@@ -59,6 +63,8 @@ pub struct Cell {
     /// Text fill colour as sRGB components in 0..=1.
     pub color: [f64; 3],
     pub span: usize,
+    /// The cell text's `/BaseFont` name, as [`Block::font`].
+    pub font: String,
 }
 
 /// A table detected from the page's text layout: rows of cells, and the left edge of each
@@ -82,6 +88,116 @@ pub(crate) enum Item<'a> {
     Table(Table),
     Img(&'a Image),
     PageBreak,
+}
+
+/// A character of a right-to-left script (Hebrew, Arabic, Syriac, Thaana, N'Ko, Samaritan,
+/// Mandaic and their presentation forms), as `craft_wordmodel::bidi::is_rtl_script` has it.
+pub(crate) fn is_rtl_char(c: char) -> bool {
+    matches!(u32::from(c), 0x0590..=0x08FF | 0xFB1D..=0xFDFF | 0xFE70..=0xFEFF | 0x10800..=0x10FFF | 0x1E800..=0x1EFFF)
+}
+
+/// A character Word formats with its complex-script properties (`w:cs` font, `w:szCs`,
+/// `w:bCs`, `w:iCs`): the right-to-left scripts, the Indic scripts, Thai and Lao.
+pub(crate) fn is_complex_char(c: char) -> bool {
+    is_rtl_char(c) || matches!(u32::from(c), 0x0900..=0x0EFF)
+}
+
+/// Combining marks that ride on a letter (Arabic harakat, Hebrew points): they say nothing
+/// about direction on their own and must not outvote the letters they sit on.
+fn is_mark(c: char) -> bool {
+    matches!(
+        u32::from(c),
+        0x0300..=0x036F
+            | 0x0591..=0x05BD
+            | 0x05BF
+            | 0x05C1..=0x05C2
+            | 0x05C4..=0x05C7
+            | 0x0610..=0x061A
+            | 0x064B..=0x065F
+            | 0x0670
+            | 0x06D6..=0x06DC
+            | 0x06DF..=0x06E4
+            | 0x06E7..=0x06E8
+            | 0x06EA..=0x06ED
+            | 0x08D3..=0x08FF
+            | 0xFB1E
+            | 0xFE20..=0xFE2F
+    )
+}
+
+/// (right-to-left letters, other letters) in `text`. Digits and marks count for neither:
+/// a paragraph that opens with a Latin name or a number and then runs in Arabic is an
+/// Arabic paragraph, which the first strong character alone would call left-to-right.
+fn letter_counts(text: &str) -> (usize, usize) {
+    let (mut rtl, mut ltr) = (0usize, 0usize);
+    for c in text.chars() {
+        if !c.is_alphabetic() || is_mark(c) {
+            continue;
+        }
+        if is_rtl_char(c) {
+            rtl = rtl.saturating_add(1);
+        } else {
+            ltr = ltr.saturating_add(1);
+        }
+    }
+    (rtl, ltr)
+}
+
+/// Whether `text` reads right to left as a whole: more right-to-left letters than others,
+/// a tie going to the first strong character.
+pub(crate) fn text_is_rtl(text: &str) -> bool {
+    let (rtl, ltr) = letter_counts(text);
+    rtl > ltr || (rtl == ltr && rtl > 0 && craft_wordmodel::bidi::first_strong_is_rtl(text))
+}
+
+/// Whether joining `a` to `b` crosses between right-to-left and other letters
+/// (`مستوحاة من` + `The Design…`): two words however tight the source set them,
+/// where the gap alone can be under a word space.
+fn direction_change(a: &str, b: &str) -> bool {
+    let last = a.chars().rev().find(|c| c.is_alphabetic());
+    let first = b.chars().find(|c| c.is_alphabetic());
+    matches!((last, first), (Some(x), Some(y)) if is_rtl_char(x) != is_rtl_char(y))
+}
+
+/// Whether a page's blocks read right to left as a whole. Segment order, columns and list
+/// bullets mirror on such a page: the first segment of a line is its rightmost, and the
+/// next column stands to the left. A mostly left-to-right page with an Arabic quotation
+/// keeps the ordinary order, and the quotation's own paragraph still turns round.
+pub(crate) fn blocks_are_rtl(blocks: &[Block]) -> bool {
+    texts_are_rtl(blocks.iter().map(|b| b.text.as_str()))
+}
+
+/// [`blocks_are_rtl`] over bare texts.
+pub(crate) fn texts_are_rtl<'a>(texts: impl Iterator<Item = &'a str>) -> bool {
+    let (mut rtl, mut ltr) = (0usize, 0usize);
+    for text in texts {
+        let (r, l) = letter_counts(text);
+        rtl = rtl.saturating_add(r);
+        ltr = ltr.saturating_add(l);
+    }
+    rtl > ltr
+}
+
+/// The bidi language (`w:lang/@w:bidi`) for the script `text` is written in, when that
+/// script has one usual language. Arabic script is `ar` here: Persian and Urdu share the
+/// block, and a PDF that says its language (`/Lang`) overrides this through the document
+/// defaults, so this is only the fallback for a document that names none.
+pub(crate) fn bidi_language(text: &str) -> Option<&'static str> {
+    text.chars().find_map(|c| match u32::from(c) {
+        0x0590..=0x05FF | 0xFB1D..=0xFB4F => Some("he"),
+        0x0600..=0x06FF | 0x0750..=0x077F | 0x08A0..=0x08FF | 0xFB50..=0xFDFF | 0xFE70..=0xFEFF => Some("ar"),
+        0x0700..=0x074F => Some("syr"),
+        0x0780..=0x07BF => Some("dv"),
+        0x07C0..=0x07FF => Some("nqo"),
+        _ => None,
+    })
+}
+
+/// A block's start and end along its line in reading coordinates: on a right-to-left page
+/// reading runs from the right edge leftwards, so the coordinates mirror (`-x`) and every
+/// "starts where the other ends" test keeps its shape.
+pub(crate) fn line_span(rect: [f64; 4], rtl: bool) -> (f64, f64) {
+    if rtl { (-rect[2], -rect[0]) } else { (rect[0], rect[2]) }
 }
 
 #[cfg(test)]
@@ -167,7 +283,10 @@ fn continuations(blocks: &[Block]) -> Vec<bool> {
 /// continue, the one that ends nearest to where it starts. A list item's text continues its
 /// bullet, a tab stop before it (`flow::bullet_items`).
 fn continued_from(blocks: &[Block]) -> Vec<Option<usize>> {
-    let mut by_end: Vec<(f64, usize)> = blocks.iter().enumerate().map(|(i, b)| (b.rect[2], i)).collect();
+    // In reading coordinates ([`line_span`]): on a right-to-left page the next segment of a
+    // line stands to the left of the one it continues, ending where that one starts.
+    let rtl = blocks_are_rtl(blocks);
+    let mut by_end: Vec<(f64, usize)> = blocks.iter().enumerate().map(|(i, b)| (line_span(b.rect, rtl).1, i)).collect();
     by_end.sort_by(|a, b| a.0.total_cmp(&b.0));
     let mut from: Vec<Option<usize>> = blocks
         .iter()
@@ -176,19 +295,22 @@ fn continued_from(blocks: &[Block]) -> Vec<Option<usize>> {
             if b.rotation.abs() > 0.1 {
                 return None;
             }
-            let k = by_end.partition_point(|(end, _)| *end < b.rect[0] - INLINE_GAP * b.size);
+            let start = line_span(b.rect, rtl).0;
+            let k = by_end.partition_point(|(end, _)| *end < start - INLINE_GAP * b.size);
             by_end
                 .get(k..)
                 .unwrap_or_default()
                 .iter()
-                .take_while(|(end, _)| *end <= b.rect[0] + overhang(b.size))
+                .take_while(|(end, _)| *end <= start + overhang(b.size))
                 .take(CONTINUATION_PROBE)
                 .filter_map(|(_, ai)| blocks.get(*ai).filter(|_| *ai != bi).map(|a| (*ai, a)))
                 .filter(|(_, a)| {
                     a.rotation.abs() <= 0.1
                         && a.rect[3].min(b.rect[3]) - a.rect[1].max(b.rect[1]) > 0.5 * (a.rect[3] - a.rect[1]).min(b.rect[3] - b.rect[1])
                 })
-                .min_by(|(_, a), (_, c)| (a.rect[2] - b.rect[0]).abs().total_cmp(&(c.rect[2] - b.rect[0]).abs()))
+                .min_by(|(_, a), (_, c)| {
+                    (line_span(a.rect, rtl).1 - start).abs().total_cmp(&(line_span(c.rect, rtl).1 - start).abs())
+                })
                 .map(|(ai, _)| ai)
         })
         .collect();
@@ -212,7 +334,8 @@ pub(crate) struct Run<'a> {
     pub(crate) text: String,
 }
 
-/// A page's paragraphs, each a list of runs from left to right along its line. A block that
+/// A page's paragraphs, each a list of runs in reading order along its line (right to
+/// left on a right-to-left page, so the runs come out in logical order). A block that
 /// continues another on the same line ([`continued_from`]: an italic case name, a link, a
 /// superscript) is a run in its own style inside that block's paragraph, not a paragraph of its
 /// own (#4158). Blocks marked in `skip` (table cells, a slide title) are left out and join
@@ -220,10 +343,12 @@ pub(crate) struct Run<'a> {
 pub(crate) fn paragraphs<'a>(blocks: &'a [Block], skip: &[bool]) -> Vec<Vec<Run<'a>>> {
     let skipped = |i: usize| skip.get(i).copied().unwrap_or(false);
     let from = continued_from(blocks);
-    // Left to right. A block joins only one that starts strictly further left (in `total_cmp`'s
-    // order, NaN included), so that one is visited first and has its paragraph already, and the
-    // links cannot form a cycle.
-    let mut order: Vec<(f64, usize)> = blocks.iter().enumerate().filter(|(i, _)| !skipped(*i)).map(|(i, b)| (b.rect[0], i)).collect();
+    let rtl = blocks_are_rtl(blocks);
+    // In reading order along the line. A block joins only one that starts strictly earlier
+    // in reading coordinates (in `total_cmp`'s order, NaN included), so that one is visited
+    // first and has its paragraph already, and the links cannot form a cycle.
+    let mut order: Vec<(f64, usize)> =
+        blocks.iter().enumerate().filter(|(i, _)| !skipped(*i)).map(|(i, b)| (line_span(b.rect, rtl).0, i)).collect();
     order.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
     // Each block's paragraph, named by its first block, and each paragraph's blocks in order.
     let mut head: Vec<usize> = (0..blocks.len()).collect();
@@ -235,7 +360,7 @@ pub(crate) fn paragraphs<'a>(blocks: &'a [Block], skip: &[bool]) -> Vec<Vec<Run<
             .copied()
             .flatten()
             .filter(|ai| !skipped(*ai))
-            .filter(|ai| blocks.get(*ai).is_some_and(|a| a.rect[0].total_cmp(&x0).is_lt() && (a.rotation - b.rotation).abs() <= 0.1))
+            .filter(|ai| blocks.get(*ai).is_some_and(|a| line_span(a.rect, rtl).0.total_cmp(&x0).is_lt() && (a.rotation - b.rotation).abs() <= 0.1))
             .and_then(|ai| head.get(ai).copied());
         let h = joined.unwrap_or(bi);
         if let Some(slot) = head.get_mut(bi) {
@@ -254,7 +379,10 @@ pub(crate) fn paragraphs<'a>(blocks: &'a [Block], skip: &[bool]) -> Vec<Vec<Run<
                 if let Some(prev) = runs.last_mut()
                     && !prev.text.ends_with(char::is_whitespace)
                     && !b.text.starts_with(char::is_whitespace)
-                    && (prev.block.space_around[1] || b.space_around[0] || b.rect[0] - prev.block.rect[2] > b.size * WORD_GAP)
+                    && (prev.block.space_around[1]
+                        || b.space_around[0]
+                        || direction_change(&prev.text, &b.text)
+                        || line_span(b.rect, rtl).0 - line_span(prev.block.rect, rtl).1 > b.size * WORD_GAP)
                 {
                     prev.text.push(' ');
                 }
@@ -492,7 +620,7 @@ pub(crate) fn tables(blocks: &[Block], rules: &[[f64; 4]]) -> (Vec<Table>, Vec<b
                 let b = &blocks[bi];
                 let Some(slot) = edges.iter().position(|e| (*e - b.rect[0]).abs() <= COL_TOL) else { continue };
                 let span = edges[slot + 1..].iter().filter(|e| **e > b.rect[0] + COL_TOL && **e < b.rect[2] - COL_TOL).count() + 1;
-                let cell = Cell { text: b.text.trim().to_string(), size: b.size, bold: b.bold, italic: b.italic, color: b.color, span };
+                let cell = Cell { text: b.text.trim().to_string(), size: b.size, bold: b.bold, italic: b.italic, color: b.color, span, font: b.font.clone() };
                 match slots.get_mut(slot) {
                     Some(Some((c, sources))) => {
                         c.text.push(' ');
@@ -521,7 +649,7 @@ pub(crate) fn tables(blocks: &[Block], rules: &[[f64; 4]]) -> (Vec<Table>, Vec<b
                     }
                     None => {
                         column += 1;
-                        materialized.push(Cell { text: String::new(), size: 11.0, bold: false, italic: false, color: [0.0; 3], span: 1 });
+                        materialized.push(Cell { text: String::new(), size: 11.0, bold: false, italic: false, color: [0.0; 3], span: 1, font: String::new() });
                     }
                 }
             }
@@ -676,7 +804,17 @@ fn in_reading_frame(rect: [f64; 4], rotation: f64) -> [f64; 4] {
 ///   item on the same line.
 pub(crate) fn reading_order<T>(page: &Page, parts: Vec<([f64; 4], f64, T)>) -> Vec<T> {
     let rot = page_rotation(page);
-    let mut parts: Vec<([f64; 4], f64, T)> = parts.into_iter().map(|(r, h, item)| (in_reading_frame(r, rot), h.clamp(1.0, 200.0), item)).collect();
+    // On a right-to-left page the columns run right to left and a line's next segment
+    // stands to its left: mirroring every box left-to-right lets the order below, written
+    // for left-to-right pages, read such a page in its own order.
+    let rtl = blocks_are_rtl(&page.blocks);
+    let mut parts: Vec<([f64; 4], f64, T)> = parts
+        .into_iter()
+        .map(|(r, h, item)| {
+            let r = in_reading_frame(r, rot);
+            (if rtl { [-r[2], r[1], -r[0], r[3]] } else { r }, h.clamp(1.0, 200.0), item)
+        })
+        .collect();
     if parts.len() <= 1 {
         return parts.into_iter().map(|x| x.2).collect();
     }
@@ -752,9 +890,12 @@ pub(crate) fn items(pages: &[Page]) -> Vec<Item<'_>> {
             .into_iter()
             .filter_map(|runs| {
                 let first = runs.first()?.block;
+                // The paragraph sits where its first run does, spanning every run: on a
+                // right-to-left page the first run is the rightmost, so both edges fold.
+                let x0 = runs.iter().map(|r| r.block.rect[0]).fold(first.rect[0], f64::min);
                 let x1 = runs.iter().map(|r| r.block.rect[2]).fold(first.rect[2], f64::max);
                 let lvl = para_level(&runs, body);
-                Some(([first.rect[0], first.rect[1], x1, first.rect[3]], first.size, Item::Para(runs, lvl)))
+                Some(([x0, first.rect[1], x1, first.rect[3]], first.size, Item::Para(runs, lvl)))
             })
             .collect();
         parts.extend(tables.into_iter().map(|t| (t.rect, body, Item::Table(t))));

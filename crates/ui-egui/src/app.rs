@@ -308,6 +308,7 @@ impl PdfCraftApp {
             active: None,
             last_frame_active: None,
             typing_refused: false,
+            text_input_active: false,
             mode: Mode::AllTools,
             default_mode: Mode::AllTools,
             view_defaults: Default::default(),
@@ -831,7 +832,7 @@ impl eframe::App for PdfCraftApp {
         if let Some(save) = &self.save_window_placement {
             save(_storage);
         }
-        self.save_settings();
+        let _ = self.save_settings();
     }
 
     /// Starts an update that waits for the exit. On macOS the process ends before the app is dropped.
@@ -981,15 +982,11 @@ impl PdfCraftApp {
         // never show. Its default follows debug_assertions, but the option persists in
         // egui storage, so a debug build's `true` survived into release builds (27 Dec 2026).
         ui.ctx().options_mut(|o| o.warn_on_id_clash = false);
-        // The shell cycles screen modes on plain F / Shift+F; while a text field
-        // has the keyboard, F is typing, not a shortcut (Sayed, 29 Dec 2026).
-        // Consuming the key event leaves the text event for the field.
-        if ui.ctx().egui_wants_keyboard_input() {
-            ui.ctx().input_mut(|i| {
-                i.consume_key(egui::Modifiers::NONE, egui::Key::F);
-                i.consume_key(egui::Modifiers::SHIFT, egui::Key::F);
-            });
-        }
+        // Plain F / Shift+F cycle the shell's screen modes, but while a text field
+        // has the keyboard F is typing, not a shortcut: that guard lives in
+        // `prepare_raw_input` (app/frame.rs), before the runtime's key stage
+        // translates the press into the command. Consuming the key here, in the
+        // UI pass, was too late and never worked (Sayed, 29 Dec 2026).
         // Every button shows the pointing hand on hover (Sayed, 28 Dec 2026).
         // theme::apply sets this too, but the framework root env rewrites the
         // style each frame, so set it here, after that and before any drawing.
@@ -1071,6 +1068,10 @@ impl PdfCraftApp {
                 craft::behavior::CursorPriority::Hover,
             );
         }
+        // Record whether a text field has the keyboard, for the next frame's
+        // raw-input guard (`prepare_raw_input`): by then egui's focus has been
+        // surrendered and the runtime's record does not cover Raff's raw fields.
+        self.text_input_active = ctx.text_edit_focused() || crate::menus::text_editing(&ctx);
         // A whole-document text copy read off the UI thread reaches the clipboard once its pages are read (after this
         // pass's own copies, which replace it).
         self.drain_text_copies(&ctx);

@@ -596,47 +596,37 @@ fn linux_display_gpus_reads_connected_connectors() -> std::io::Result<()> {
 
 /// X11 startup notification and docks match a window to its launcher by `StartupWMClass`,
 /// so it has to be the class the window carries: the app id, on Wayland and X11 alike.
+/// Raff's one desktop entry lives in `packaging/raff/` (the upstream Linux packaging,
+/// Flatpak manifests included, was removed).
 #[test]
 fn the_desktop_entry_names_the_window_class() {
-    let entry = include_str!("../../../packaging/linux/ai.storyteller.pdfcraft.desktop");
+    let entry = include_str!("../../../packaging/raff/online.sayedportfolio.raff.desktop");
     let class = entry.lines().find_map(|line| line.strip_prefix("StartupWMClass="));
     assert_eq!(class, Some(super::APP_ID));
 }
 
-/// The file manager's "Combine files" entry (#585): a desktop action that hands the selected
-/// files to `--combine`, URIs and all (`%U`, as the main entry).
+/// The desktop entry opens the files Raff reads with the `raff` command, by app-id icon.
 #[test]
-fn the_desktop_entry_offers_combine_files() {
-    let entry = include_str!("../../../packaging/linux/ai.storyteller.pdfcraft.desktop");
-    let actions = entry.lines().find_map(|line| line.strip_prefix("Actions=")).unwrap_or_default();
-    assert!(actions.split(';').any(|a| a == "Combine"), "Actions={actions}");
-    let section = entry.split("[Desktop Action Combine]").nth(1).expect("a [Desktop Action Combine] group");
-    let section = section.split("\n[").next().unwrap_or_default();
-    assert!(section.lines().any(|line| line.starts_with("Name=")), "{section}");
-    assert_eq!(section.lines().find_map(|line| line.strip_prefix("Exec=")), Some("pdfcraft --combine %U"));
+fn the_desktop_entry_opens_pdfs_and_epubs_with_raff() {
+    let entry = include_str!("../../../packaging/raff/online.sayedportfolio.raff.desktop");
+    assert!(entry.lines().any(|line| line == "Name=Raff"), "{entry}");
+    assert!(entry.lines().any(|line| line == "Exec=raff %F"), "{entry}");
+    assert!(entry.lines().any(|line| line == "Icon=online.sayedportfolio.raff"), "{entry}");
+    let mime = entry.lines().find_map(|line| line.strip_prefix("MimeType=")).expect("MimeType");
+    for kind in ["application/pdf", "application/epub+zip"] {
+        assert!(mime.split(';').any(|m| m == kind), "{kind} in {mime}");
+    }
 }
 
-/// Both flatpak manifests build with the craft-i18n commit `craft-i18n.rev` pins: CI and
-/// releases read the file, and the manifests have to name the commit themselves. The pin may
-/// have a trailing newline or CRLF (a Windows checkout), so it is trimmed, as every reader does.
+/// `craft-i18n.rev` pins the catalogs commit CI and releases check out. (The upstream
+/// Flatpak manifests that also named the commit were removed with the upstream packaging;
+/// Raff builds embed the catalogs through `CRAFT_I18N_DIR` instead.)
 #[test]
-fn the_flatpak_manifests_pin_the_craft_i18n_rev() {
+fn the_craft_i18n_rev_is_a_full_sha() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let rev = std::fs::read_to_string(root.join("craft-i18n.rev")).unwrap();
     let rev = rev.trim();
     assert!(rev.len() == 40 && rev.bytes().all(|b| b.is_ascii_hexdigit()), "craft-i18n.rev holds one full SHA: {rev:?}");
-    for manifest in ["ai.storyteller.pdfcraft.yml", "ai.storyteller.pdfcraft.bundle.yml"] {
-        let text = std::fs::read_to_string(root.join("packaging/linux/flatpak").join(manifest)).unwrap();
-        let source =
-            text.split("url: https://github.com/storytold/craft-i18n").nth(1).unwrap_or_else(|| panic!("{manifest}: a craft-i18n git source"));
-        let source = source.split("- type:").next().unwrap_or(source);
-        let commit = source
-            .lines()
-            .find_map(|l| l.trim().strip_prefix("commit:"))
-            .unwrap_or_else(|| panic!("{manifest}: the craft-i18n source pins a commit"));
-        assert_eq!(commit.trim().trim_matches(['\'', '"']), rev, "{manifest}");
-        assert!(text.contains("CRAFT_I18N_DIR: /run/build/pdfcraft/craft-i18n"), "{manifest}: the build names the catalogs");
-    }
 }
 
 // Regression test for #246: `eprintln!` panics when standard error is a broken pipe (a GUI

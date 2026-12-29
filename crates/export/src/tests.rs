@@ -12,6 +12,7 @@ fn varied_page(n: usize) -> Page {
             color: [(i % 256) as f64 / 255.0, (i / 256 % 256) as f64 / 255.0, 0.5],
             rotation: 0.0,
             space_around: [false; 2],
+            font: String::new(),
         })
         .collect();
     Page { width: 612.0, height: 792.0, blocks, images: Vec::new(), background: None, rules: Vec::new() }
@@ -53,6 +54,7 @@ fn page() -> Page {
         color: [0.0; 3],
         rotation: 0.0,
         space_around: [false; 2],
+        font: String::new(),
     };
     Page {
         width: 612.0,
@@ -108,14 +110,15 @@ fn simple_html_has_no_css_or_layout_elements() {
 
 #[test]
 fn docx_is_a_word_package() {
+    // page() carries a picture: Word is text-only, so no media part is embedded for it.
     let d = docx(&[page()], "Report");
     assert!(d.starts_with(b"PK"));
-    let names: Vec<&str> =
-        ["[Content_Types].xml", "word/document.xml", "word/styles.xml", "word/_rels/document.xml.rels", "word/media/image1.png", "_rels/.rels"]
-            .to_vec();
+    let names: Vec<&str> = ["[Content_Types].xml", "word/document.xml", "word/styles.xml", "word/_rels/document.xml.rels", "_rels/.rels"].to_vec();
     for n in names {
         assert!(d.windows(n.len()).any(|w| w == n.as_bytes()), "{n}");
     }
+    assert!(!d.windows(11).any(|w| w == b"word/media/"), "no embedded pictures");
+    assert!(craft_docx::read(&d).unwrap().media.is_empty());
 }
 
 #[test]
@@ -132,7 +135,7 @@ fn word_does_not_invent_borders_for_aligned_invoice_fields() {
 
 #[test]
 fn word_table_cell_widths_follow_the_columns_they_span() {
-    let cell = |text: &str, span| Cell { text: text.into(), size: 11.0, bold: false, italic: false, color: [0.0; 3], span };
+    let cell = |text: &str, span| Cell { text: text.into(), size: 11.0, bold: false, italic: false, color: [0.0; 3], span, font: String::new() };
     let table = Table {
         rect: [0.0, 0.0, 300.0, 100.0],
         cols: vec![0.0, 50.0, 150.0],
@@ -145,7 +148,7 @@ fn word_table_cell_widths_follow_the_columns_they_span() {
         ],
         ruled: None,
     };
-    let t = crate::as_word::table(&table);
+    let t = crate::as_word::table(&table, None);
     assert_eq!(t.grid, [50.0, 100.0, 150.0]);
     let widths: Vec<Vec<f32>> = t.rows.iter().map(|r| r.cells.iter().map(|c| c.props.width.unwrap_or(0.0)).collect()).collect();
     // A short row is padded to the grid with cells as wide as the columns they fill.
@@ -191,25 +194,24 @@ fn float_of(o: &craft_wordmodel::InlineObject) -> Option<&craft_wordmodel::para:
 
 #[test]
 fn word_keeps_a_page_with_a_clear_image_and_big_title_in_flow() {
-    // page() has a picture between paragraphs and a 24 pt title over 11 pt body text, but
-    // nothing overlaps: it must stay flowing paragraphs with the image inline.
-    let doc = craft_docx::read(&docx(&[page()], "Report")).unwrap();
-    let objects = body_objects(&doc);
-    assert!(objects.iter().all(|o| !matches!(o, craft_wordmodel::InlineObject::Shape { .. })), "nothing overlaps, so nothing floats: {objects:?}");
-    assert!(
-        objects.iter().any(|o| matches!(o, craft_wordmodel::InlineObject::Image { float, .. } if float.wrap == craft_wordmodel::para::Wrap::Inline)),
-        "the picture stays inline: {objects:?}"
-    );
-    let paras = body_paragraphs(&doc);
-    let title = paras.iter().position(|p| p.plain_text() == "Annual Report");
-    let body = paras.iter().position(|p| p.plain_text().starts_with("Body text after the picture"));
-    assert_eq!(title.and_then(|i| paras[i].props.style.as_deref()), Some("Heading1"), "the title stays a heading");
-    assert!(title.is_some() && body.is_some() && title < body, "reading order kept");
-    // The same page with the picture moved over the body text floats.
-    let mut over = page();
-    over.images[0].rect = [72.0, 380.0, 272.0, 530.0];
-    let doc = craft_docx::read(&docx(&[over], "Report")).unwrap();
-    assert!(body_objects(&doc).iter().any(|o| matches!(o, craft_wordmodel::InlineObject::Shape { .. })), "an image over text floats the page");
+    // page() has a picture between paragraphs and a 24 pt title over 11 pt body text.
+    // Word is text-only: the picture is left out and the text flows, wherever the
+    // picture sits, even moved over the body text.
+    for over in [false, true] {
+        let mut p = page();
+        if over {
+            p.images[0].rect = [72.0, 380.0, 272.0, 530.0];
+        }
+        let doc = craft_docx::read(&docx(&[p], "Report")).unwrap();
+        let objects = body_objects(&doc);
+        assert!(objects.is_empty(), "no pictures and nothing floats (over={over}): {objects:?}");
+        assert!(doc.media.is_empty());
+        let paras = body_paragraphs(&doc);
+        let title = paras.iter().position(|p| p.plain_text() == "Annual Report");
+        let body = paras.iter().position(|p| p.plain_text().starts_with("Body text after the picture"));
+        assert_eq!(title.and_then(|i| paras[i].props.style.as_deref()), Some("Heading1"), "the title stays a heading");
+        assert!(title.is_some() && body.is_some() && title < body, "reading order kept");
+    }
 }
 
 #[test]
@@ -224,6 +226,7 @@ fn word_overlap_does_not_consume_invoice_body_space() {
         color: [0.8; 3],
         rotation: 0.0,
         space_around: [false; 2],
+        font: String::new(),
     });
     p.images = page().images;
     let d = docx(&[p], "Invoice");
@@ -239,10 +242,12 @@ fn word_overlap_does_not_consume_invoice_body_space() {
     assert_eq!((meter.x, meter.y), (72.0, 160.0), "the Meter field keeps its source position");
     assert_eq!(meter.wrap, Wrap::InFrontOfText);
     assert!(!body_paragraphs(&doc).iter().any(|p| p.text.contains(craft_wordmodel::para::PAGE_BREAK)), "no page breaks");
-    // The watermark is behind everything, and the picture, behind the text too, is drawn over it.
-    let picture = objects.iter().copied().find(|o| matches!(o, craft_wordmodel::InlineObject::Image { .. })).and_then(float_of).expect("the picture");
-    assert_eq!((draft.wrap, picture.wrap), (Wrap::BehindText, Wrap::BehindText), "images must not displace invoice text");
-    assert!(draft.z < picture.z && picture.z < meter.z, "{} < {} < {}", draft.z, picture.z, meter.z);
+    // The watermark is behind the text, and the page's picture is not there at all:
+    // Word is text-only, so it neither displaces nor covers the invoice text.
+    assert_eq!(draft.wrap, Wrap::BehindText);
+    assert!(draft.z < meter.z, "{} < {}", draft.z, meter.z);
+    assert!(!objects.iter().any(|o| matches!(o, craft_wordmodel::InlineObject::Image { .. })), "no picture objects");
+    assert!(doc.media.is_empty());
 }
 
 #[test]
@@ -382,6 +387,7 @@ fn word_opens_text_with_control_characters_and_long_pages() {
         color: [0.0; 3],
         rotation: 0.0,
         space_around: [false; 2],
+        font: String::new(),
     });
     let d = docx(&[p.clone()], "Receipt\u{1}");
     let xml = part(&d, "word/document.xml");
@@ -452,6 +458,7 @@ fn rtf_escapes_and_sizes() {
         color: [0.0; 3],
         rotation: 0.0,
         space_around: [false; 2],
+        font: String::new(),
     });
     let r = rtf(&[p]);
     assert!(r.starts_with("{\\rtf1") && r.trim_end().ends_with('}'));
@@ -547,6 +554,7 @@ fn table_page() -> Page {
         color: [0.0; 3],
         rotation: 0.0,
         space_around: [false; 2],
+        font: String::new(),
     };
     Page {
         width: 612.0,
@@ -571,6 +579,7 @@ fn table_page() -> Page {
                 color: [0.0; 3],
                 rotation: 0.0,
                 space_around: [false; 2],
+                font: String::new(),
             },
         ],
         images: Vec::new(),
@@ -645,6 +654,7 @@ fn a_staircase_of_blocks_is_not_a_huge_table() {
                 color: [0.0; 3],
                 rotation: 0.0,
                 space_around: [false; 2],
+                font: String::new(),
             }
         })
         .collect();
@@ -673,6 +683,7 @@ fn word_opens_tables_up_to_its_column_limit() {
                         color: [0.0; 3],
                         rotation: 0.0,
                         space_around: [false; 2],
+                        font: String::new(),
                     }
                 })
             })
@@ -688,7 +699,7 @@ fn word_opens_tables_up_to_its_column_limit() {
 }
 
 fn block(t: &str, x0: f64, y0: f64, x1: f64, y1: f64) -> Block {
-    Block { text: t.into(), rect: [x0, y0, x1, y1], size: 12.0, bold: false, italic: false, color: [0.0; 3], rotation: 0.0, space_around: [false; 2] }
+    Block { text: t.into(), rect: [x0, y0, x1, y1], size: 12.0, bold: false, italic: false, color: [0.0; 3], rotation: 0.0, space_around: [false; 2], font: String::new() }
 }
 
 /// #2806: a sentence whose link is set in another colour or font runs on as separate blocks
@@ -809,6 +820,7 @@ fn two_column_body_text_is_not_mistaken_for_a_table() {
         color: [0.0; 3],
         rotation: 0.0,
         space_around: [false; 2],
+        font: String::new(),
     };
     let p = Page {
         width: 612.0,
@@ -827,42 +839,139 @@ fn two_column_body_text_is_not_mistaken_for_a_table() {
     assert!(!h.contains("<table>"), "tall two-column text must stay paragraphs: {h}");
 }
 
-/// #1936: every picture Word is told to draw (`r:embed`) names a relationship whose target is a
-/// file in the package, with a content type; JPEG pictures too, inline or placed.
+/// Word is a text-only export, like Markdown: however many pictures a page carries,
+/// inline or placed over the text, none is embedded and no media part is written, while
+/// the text around them is kept.
 #[test]
-fn word_pictures_resolve_to_media_in_the_package() {
+fn word_leaves_pictures_out() {
     let jpeg = Image { ext: "jpg", bytes: [0xFF, 0xD8, 0xFF, 0xD9].as_slice().into(), ..page().images[0].clone() };
     for placed in [false, true] {
         let mut p = page();
         p.images = vec![jpeg.clone()];
+        p.images.extend(std::iter::repeat_n(jpeg.clone(), MAX_MEDIA + 10));
         if placed {
-            p.images[0].rect = [72.0, 640.0, 272.0, 790.0];
-            p.blocks[0].rect = [72.0, 700.0, 300.0, 760.0];
+            for im in &mut p.images {
+                im.rect = [72.0, 640.0, 272.0, 790.0];
+            }
         }
         let zip = docx(&[p], "T");
         let doc = craft_docx::read(&zip).unwrap();
-        let pictures: Vec<_> = body_objects(&doc).into_iter().filter(|o| matches!(o, craft_wordmodel::InlineObject::Image { .. })).collect();
-        assert_eq!(pictures.len(), 1);
-        let craft_wordmodel::InlineObject::Image { media, float, .. } = pictures[0] else { panic!("not a picture") };
-        assert_eq!(float.wrap != craft_wordmodel::para::Wrap::Inline, placed);
-        // The picture resolves to the JPEG's bytes in the package, which has a type for it.
-        assert_eq!(doc.media.get(media).map(|b| b.to_vec()), Some(vec![0xFF, 0xD8, 0xFF, 0xD9]), "{:?}", doc.media.keys().collect::<Vec<_>>());
-        assert!(part(&zip, "[Content_Types].xml").contains("image/jpeg"));
+        assert!(!body_objects(&doc).iter().any(|o| matches!(o, craft_wordmodel::InlineObject::Image { .. })), "placed={placed}");
+        assert!(doc.media.is_empty(), "placed={placed}");
+        assert!(!zip.windows(11).any(|w| w == b"word/media/"), "placed={placed}");
+        assert!(!part(&zip, "word/document.xml").contains("r:embed"), "placed={placed}");
+        assert!(body_paragraphs(&doc).iter().any(|p| p.plain_text() == "Annual Report"), "the text is kept, placed={placed}");
+    }
+}
+
+
+/// An Arabic page as reading blocks give it: a centred title, a line split into a bold
+/// Arabic segment, a Latin word and the Arabic after it (rightmost first in logical
+/// order), then justified body lines reaching both edges, one of them carrying
+/// presentation-form characters.
+fn arabic_page() -> Page {
+    let font = |b: Block| Block { font: "BAAAAA+NotoNaskhArabic-Regular".into(), ..b };
+    Page {
+        width: 612.0,
+        height: 792.0,
+        blocks: vec![
+            Block {
+                size: 20.0,
+                bold: true,
+                font: "AAAAAA+NotoKufiArabic-Bold".into(),
+                ..block("حين تكذب الأشياء", 206.0, 720.0, 406.0, 740.0)
+            },
+            Block { bold: true, font: "GAAAAA+NotoNaskhArabic-Bold".into(), ..block("قال محمد:", 430.0, 680.0, 540.0, 692.0) },
+            block("Hello", 380.0, 680.0, 425.0, 692.0),
+            font(block("ثم ذهب إلى البيت", 72.0, 680.0, 375.0, 692.0)),
+            font(block("باب لا يفتح لمن يشد، ولا لمن يدفع، وشاشة تصمت بعد أهم ضغطة، ورجل يقف", 72.0, 640.0, 540.0, 652.0)),
+            // Presentation forms: ﺑﺎﺏ ﻻ يفتح (isolated/final forms and a lam-alef ligature).
+            font(block("\u{FE91}\u{FE8E}\u{FE90} \u{FEFB} يفتح لمن يدفع، ولا لمن يشد، ويصمت", 72.0, 624.0, 540.0, 636.0)),
+            font(block("بعيدا يكتب.", 440.0, 608.0, 540.0, 620.0)),
+        ],
+        images: page().images,
+        background: None,
+        rules: Vec::new(),
     }
 }
 
 #[test]
-fn word_export_bounds_the_number_of_pictures_and_skips_empty_ones() {
-    let mut p = page();
-    let one = p.images[0].clone();
-    p.images = vec![Image { bytes: [].as_slice().into(), ..one.clone() }];
-    p.images.extend(std::iter::repeat_n(one, MAX_MEDIA + 10));
-    let zip = docx(&[p], "T");
+fn word_arabic_page_is_right_to_left() {
+    let zip = docx(&[arabic_page()], "حين تكذب الأشياء");
+    let xml = part(&zip, "word/document.xml");
+    // Text only, and the segments of the mixed line in logical order (rightmost first).
+    assert!(!zip.windows(11).any(|w| w == b"word/media/"), "no pictures");
+    let order: Vec<usize> = ["حين تكذب الأشياء", "قال محمد:", "Hello", "ثم ذهب إلى البيت", "باب لا يفتح", "باب لا يفتح لمن يدفع", "بعيدا يكتب."]
+        .iter()
+        .map(|t| xml.find(t).unwrap_or_else(|| panic!("{t} missing in {xml}")))
+        .collect();
+    assert!(order.windows(2).all(|w| w[0] < w[1]), "logical order: {order:?}");
+    // Presentation forms are gone, decomposed to standard letters.
+    assert!(!xml.chars().any(|c| ('\u{FB1D}'..='\u{FDFF}').contains(&c) || ('\u{FE70}'..='\u{FEFF}').contains(&c)), "{xml}");
+    // Paragraph direction and alignment: bidi throughout, the title centred, the mixed
+    // line right-aligned, the wrapped body justified as one paragraph.
+    assert!(xml.matches("<w:bidi/>").count() >= 4, "paragraphs and section: {xml}");
+    assert!(xml.contains("<w:jc w:val=\"center\"/>"), "centred title: {xml}");
+    assert!(xml.contains("<w:jc w:val=\"right\"/>"), "right-aligned line: {xml}");
+    assert!(xml.contains("<w:jc w:val=\"both\"/>"), "justified body: {xml}");
     let doc = craft_docx::read(&zip).unwrap();
-    let placed = body_objects(&doc).into_iter().filter(|o| matches!(o, craft_wordmodel::InlineObject::Image { .. })).count();
-    assert_eq!(placed, MAX_MEDIA, "at most MAX_MEDIA pictures, and none for the empty one");
-    // One picture drawn many times is one file in the package.
-    assert_eq!(doc.media.len(), 1);
+    assert!(doc.last_section.rtl, "the section reads right to left");
+    let paras = body_paragraphs(&doc);
+    let body = paras.iter().find(|p| p.plain_text().starts_with("باب لا يفتح لمن يشد")).expect("the body paragraph");
+    assert!(body.plain_text().ends_with("بعيدا يكتب."), "wrapped lines join: {}", body.plain_text());
+    assert_eq!(body.props.bidi, Some(true));
+    // Runs carry the complex-script properties and the source font's family.
+    for wanted in ["<w:rtl/>", "<w:szCs ", "<w:bCs/>", "w:cs=\"Noto Naskh Arabic\"", "w:cs=\"Noto Kufi Arabic\"", "w:bidi=\"ar\""] {
+        assert!(xml.contains(wanted), "{wanted} in {xml}");
+    }
+    // RTF gets the direction too.
+    assert!(rtf(&[arabic_page()]).contains("\\rtlpar"));
+}
+
+#[test]
+fn word_justified_arabic_block_and_latin_title_keep_their_space() {
+    // The reader groups a wrapped paragraph into one tall block reaching both
+    // margins: justified, not merely right-aligned. A Latin title set tight
+    // against the Arabic before it is still its own word.
+    let mut p = page();
+    let block = |text: &str, rect: [f64; 4], size: f64| Block {
+        text: text.into(),
+        rect,
+        size,
+        bold: false,
+        italic: false,
+        color: [0.0; 3],
+        rotation: 0.0,
+        space_around: [false; 2],
+        font: "BAAAAA+NotoNaskhArabic-Regular".into(),
+    };
+    p.blocks = vec![
+        block("مستوحاة من", [440.0, 700.0, 540.0, 714.0], 12.0),
+        block("The Design of Everyday Things", [240.0, 700.0, 438.0, 714.0], 12.0),
+        block("باب لا يفتح لمن يشد ولا لمن يدفع وشاشة تصمت بعد أهم ضغطة ورجل يقف بعيدا يكتب عنك شيئا لا تراه أبدا", [72.0, 560.0, 540.0, 660.0], 13.5),
+    ];
+    let xml = part(&docx(&[p], "حين"), "word/document.xml");
+    assert!(xml.contains("> </w:t>"), "direction change keeps its space");
+    assert!(xml.contains("<w:jc w:val=\"both\"/>"), "tall full-width block is justified");
+}
+
+#[test]
+fn word_arabic_table_is_a_right_to_left_table() {
+    // Cells in visual order, as detection gives them: the first logical column is the
+    // rightmost, so the table reverses into logical order under w:bidiVisual.
+    let cell = |text: &str| Cell { text: text.into(), size: 12.0, bold: false, italic: false, color: [0.0; 3], span: 1, font: String::new() };
+    let table = Table {
+        rect: [72.0, 600.0, 540.0, 650.0],
+        cols: vec![72.0, 300.0],
+        rows: vec![vec![cell("الثاني"), cell("الأول")], vec![cell("رابع"), cell("ثالث")]],
+        ruled: None,
+    };
+    let t = crate::as_word::table(&table, None);
+    assert!(t.props.bidi_visual);
+    assert_eq!(t.grid, [240.0, 228.0], "grid widths reverse with the columns");
+    let first: Vec<String> = t.rows[0].cells.iter().map(|c| c.blocks.iter().filter_map(|b| if let craft_wordmodel::Block::Para(p) = &**b { Some(p.plain_text()) } else { None }).collect()).collect();
+    assert_eq!(first, ["الأول", "الثاني"]);
+    assert!(t.rows[0].cells[0].blocks.iter().any(|b| matches!(&**b, craft_wordmodel::Block::Para(p) if p.props.bidi == Some(true))));
 }
 
 /// The flowing paragraphs of a Word document (table cells left out), each as its runs' text
@@ -1063,6 +1172,7 @@ fn markdown_escapes_markup_and_keeps_emphasis_and_tables() {
         color: [0.0; 3],
         rotation: 0.0,
         space_around: [false; 2],
+        font: String::new(),
     };
     let p = Page {
         width: 612.0,
@@ -1121,6 +1231,7 @@ fn two_column_and_turned_text_export_in_reading_order() {
         color: [0.0; 3],
         rotation: 0.0,
         space_around: [false; 2],
+        font: String::new(),
     };
     let columns = Page {
         width: 595.0,
@@ -1159,6 +1270,7 @@ fn two_column_and_turned_text_export_in_reading_order() {
         color: [0.0; 3],
         rotation: -90.0,
         space_around: [false; 2],
+        font: String::new(),
     };
     let rotated = Page {
         width: 792.0,
@@ -1248,7 +1360,7 @@ fn a_ruled_table_gets_outer_borders_only_where_the_page_draws_them() {
     let (found, _) = tables(&blocks, &inside);
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].ruled, Some([false; 4]));
-    let borders = crate::as_word::table(&found[0]).props.borders.unwrap();
+    let borders = crate::as_word::table(&found[0], None).props.borders.unwrap();
     let single = |b: Option<craft_wordmodel::props::Border>| b.is_some_and(|b| b.style == craft_wordmodel::props::BorderStyle::Single);
     assert!(single(borders.between) && single(borders.inside_v), "{borders:?}");
     for edge in [borders.top, borders.left, borders.bottom, borders.right] {
@@ -1880,6 +1992,7 @@ fn word_rotated_text_is_a_turned_line() {
         color: [0.0; 3],
         rotation: 90.0,
         space_around: [false; 2],
+        font: String::new(),
     });
     let doc = craft_docx::read(&docx(&[p], "Draft")).unwrap();
     let objects = body_objects(&doc);

@@ -20,7 +20,7 @@ pub(crate) fn run(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     #[cfg(not(target_arch = "wasm32"))]
     if !update_was_open && app.dialogs.is_open::<craft::update::stack_dialogs::UpdatePromptDialog>() {
         app.last_update_prompt_day = Some(app.session.today());
-        app.save_settings();
+        let _ = app.save_settings();
     }
     windows(app, ui);
     results(app, &ctx);

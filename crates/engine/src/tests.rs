@@ -8673,8 +8673,10 @@ fn office_exports_take_the_documents_language() {
     assert!(String::from_utf8(d.export_office(compare::OfficeFormat::HtmlSimple)).unwrap().contains("<html>\n"));
 }
 
+/// Word is a text-only export (Sayed's policy, like Markdown): its pictures are left
+/// out and no media part is embedded. PowerPoint and HTML keep their images.
 #[test]
-fn exporting_office_files_keeps_images() {
+fn exporting_office_files_keeps_images_except_word_text_only() {
     let mut s = Session::new();
     let text = s.create_from_text("t", "Picture page").unwrap();
     let id = s.open("t.pdf", None, text, None).unwrap();
@@ -8684,7 +8686,7 @@ fn exporting_office_files_keeps_images() {
     let d = s.get(pid).unwrap();
     assert_eq!(d.export_pages()[0].images.len(), 1);
     let docx = d.export_office(compare::OfficeFormat::Docx);
-    assert!(docx.windows(16).any(|w| w == b"word/media/image"));
+    assert!(!docx.windows(11).any(|w| w == b"word/media/"), "Word embeds no pictures");
     let pptx = d.export_office(compare::OfficeFormat::Pptx);
     assert!(pptx.windows(15).any(|w| w == b"ppt/media/image"));
     if let Ok(dir) = std::env::var("PDFCRAFT_EXPORT_DIR") {
@@ -13495,10 +13497,12 @@ BT /F1 11 Tf 72 500 Td (Body text that is long enough to count as the body size 
     pdf
 }
 
-/// #1936: a JPEG logo on a cover page reaches the Word file as the unchanged JPEG, both where it
-/// sits clear of the title (inline) and where it overlaps it (a positioned page).
+/// Word is text-only: a JPEG logo on a cover page is left out of the Word file, both
+/// where it sits clear of the title (inline) and where it overlaps it (a positioned
+/// page), and neither displaces nor covers the text. The image is still read from the
+/// PDF, so other exports keep it.
 #[test]
-fn exporting_a_jpeg_logo_to_word_keeps_the_image() {
+fn exporting_a_jpeg_logo_to_word_leaves_the_image_out() {
     for (logo_y, overlaps) in [(650, false), (560, true)] {
         let pdf = jpeg_cover_pdf(logo_y);
         let mut s = Session::new();
@@ -13509,8 +13513,15 @@ fn exporting_a_jpeg_logo_to_word_keeps_the_image() {
         let jpeg = pages[0].images[0].bytes.clone();
         assert!(jpeg.starts_with(&[0xFF, 0xD8]));
         let docx = d.export_office(compare::OfficeFormat::Docx);
-        assert!(docx.windows(21).any(|w| w == b"word/media/image1.jpg"), "overlap {overlaps}");
-        assert!(docx.windows(jpeg.len()).any(|w| w == &jpeg[..]), "the JPEG is stored unchanged (overlap {overlaps})");
+        assert!(!docx.windows(11).any(|w| w == b"word/media/"), "no media part (overlap {overlaps})");
+        assert!(!docx.windows(jpeg.len()).any(|w| w == &jpeg[..]), "the JPEG is not embedded (overlap {overlaps})");
+        assert!(docx.starts_with(b"PK"), "a Word package (overlap {overlaps})");
+        assert!(
+            String::from_utf8(d.export_office(compare::OfficeFormat::Html)).unwrap().contains("Annual Report"),
+            "the text is kept (overlap {overlaps})"
+        );
+        let pptx = d.export_office(compare::OfficeFormat::Pptx);
+        assert!(pptx.windows(15).any(|w| w == b"ppt/media/image"), "PowerPoint keeps it (overlap {overlaps})");
     }
 }
 
