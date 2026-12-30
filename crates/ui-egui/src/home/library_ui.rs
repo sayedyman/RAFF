@@ -1305,10 +1305,18 @@ fn library_view(lib: &mut Library, ui: &mut egui::Ui, progress_map: &HashMap<Str
     let recent_read: Vec<&(Book, usize)> = ordered.iter().skip(1).take(5).collect();
     if !recent_read.is_empty() {
         ui.add_space(24.0);
-        ui.label(strong(tl!("Recently read").to_string(), 17.0));
+        ui.horizontal(|ui| {
+            ui.label(strong(tl!("Recently read").to_string(), 17.0));
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                let label = format!("{} {}", tl!("View all"), recent_read.len());
+                if ui.add(egui::Label::new(text(label, 13.0, pal::accent())).sense(egui::Sense::click())).clicked() {
+                    lib.filter_status = Some(Status::Reading);
+                }
+            });
+        });
         ui.add_space(10.0);
         let avail = ui.available_width();
-        let cols = (((avail + 16.0) / 372.0).floor() as usize).clamp(1, 3);
+        let cols = (((avail + 16.0) / 316.0).floor() as usize).clamp(1, 3);
         let card_w = (avail - (cols as f32 - 1.0) * 16.0) / cols as f32;
         for row in recent_read.chunks(cols) {
             ui.horizontal(|ui| {
@@ -1483,60 +1491,82 @@ fn open_book(book: &Book, asked: &mut Vec<LibAsked>) {
 }
 
 fn continue_card(lib: &Library, ui: &mut egui::Ui, book: &Book, frac: f32, width: f32, asked: &mut Vec<LibAsked>) {
-    // 124 tall: at 104 the title/author/progress stack (about 84 with spacing)
-    // overflowed the 72px inner height, so the progress bar and its text painted
-    // below the frame — outside it for author books, clipped for the rest
-    // (Sayed, 30 Dec 2026). The author line is always reserved and the cover
-    // slot always taken, so every card lines up the same.
-    let (rect, resp) = ui.allocate_exact_size(egui::vec2(width, 124.0), egui::Sense::click());
+    // Fixed-geometry card (Sayed, 30 Dec 2026): every Recently Read card is
+    // painted at the exact same offsets, so only cover/title/author/%/pages
+    // differ. The old flow layout clipped tall Arabic glyphs in a 20px slot
+    // and let the progress bar move depending on the author line.
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(width, 112.0), egui::Sense::click());
     let fill = if resp.hovered() { pal::card_hover() } else { pal::card() };
-    ui.painter().rect_filled(rect, 12.0, fill);
-    ui.painter().rect_stroke(rect, 12.0, egui::Stroke::new(1.0, pal::border()), egui::StrokeKind::Inside);
-    let mut inner = ui.new_child(
-        egui::UiBuilder::new()
-            .max_rect(rect.shrink(16.0))
-            .layout(egui::Layout::left_to_right(egui::Align::Min)),
+    let painter = ui.painter_at(rect);
+    painter.rect_filled(rect, 12.0, fill);
+    painter.rect_stroke(rect, 12.0, egui::Stroke::new(1.0, pal::border()), egui::StrokeKind::Inside);
+    let rtl = rtl();
+    let cover = egui::Rect::from_min_size(
+        egui::pos2(if rtl { rect.right() - 16.0 - 56.0 } else { rect.left() + 16.0 }, rect.top() + 16.0),
+        egui::vec2(56.0, 80.0),
     );
-    inner.set_clip_rect(inner.clip_rect().intersect(rect.shrink(6.0)));
-    inner.spacing_mut().item_spacing.x = 12.0;
     match lib.covers.get(&book.path) {
         Some(tex) => {
-            inner.add(egui::Image::new(egui::load::SizedTexture::new(tex.id(), egui::vec2(54.0, 72.0))).corner_radius(4.0));
+            painter.image(tex.id(), cover, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), egui::Color32::WHITE);
         }
         None => {
-            inner.allocate_ui_with_layout(egui::vec2(54.0, 72.0), egui::Layout::centered_and_justified(egui::Direction::LeftToRight), |ui| {
-                ui.painter().rect_filled(ui.max_rect(), 4.0, pal::chip());
-                ui.label(text(if book.epub { "EPUB" } else { "PDF" }.to_string(), 12.0, pal::muted()));
-            });
+            painter.rect_filled(cover, 4.0, pal::chip());
+            painter.text(cover.center(), egui::Align2::CENTER_CENTER, if book.epub { "EPUB" } else { "PDF" }, egui::FontId::proportional(12.0), pal::muted());
         }
     }
-    inner.vertical(|ui| {
-        ui.spacing_mut().item_spacing.y = 4.0;
-        let text_w = (width - 98.0).max(120.0);
-        ui.set_width(text_w);
-        ui.allocate_ui_with_layout(egui::vec2(text_w, 20.0), egui::Layout::top_down(egui::Align::Min), |ui| {
-            ui.set_clip_rect(ui.clip_rect().intersect(ui.max_rect()));
-            ui.add(egui::Label::new(strong(book.title.clone(), 15.0)).truncate());
-        });
-        ui.allocate_ui_with_layout(egui::vec2(text_w, 16.0), egui::Layout::top_down(egui::Align::Min), |ui| {
-            ui.set_clip_rect(ui.clip_rect().intersect(ui.max_rect()));
-            if let Some(author) = &book.author {
-                ui.add(egui::Label::new(text(author.clone(), 12.0, pal::muted())).truncate());
-            }
-        });
-        ui.add_space(8.0);
-        // The bar shows even at 0 (as on the All Books cards), so the stack is
-        // the same height started or not.
-        progress(ui, frac, text_w);
-        ui.add_space(2.0);
-        if frac > 0.0 {
-            let page = (frac * book.pages as f32).round() as usize;
-            ui.label(text(format!("{}% · {} {} {}", (frac * 100.0).round() as u32, page, tl!("of"), book.pages), 12.0, pal::muted()));
-        } else {
-            // Marked Reading but not started.
-            ui.label(text(tl!("0% · Not started yet").to_string(), 12.0, pal::muted()));
+    let text_w = (width - 104.0).max(120.0);
+    let text_x = if rtl { rect.left() + 16.0 } else { rect.left() + 88.0 };
+    let align = if rtl { egui::Align2::RIGHT_TOP } else { egui::Align2::LEFT_TOP };
+    let anchor_x = if rtl { text_x + text_w } else { text_x };
+    // One line, ellipsized to the slot; the slot is tall enough for Arabic.
+    let ellipsize = |painter: &egui::Painter, s: &str, size: f32, color: egui::Color32| {
+        let font = egui::FontId::proportional(size);
+        if painter.layout_no_wrap(s.to_string(), font.clone(), color).size().x <= text_w {
+            return s.to_string();
         }
-    });
+        let mut cut: Vec<char> = s.chars().collect();
+        while !cut.is_empty() {
+            cut.pop();
+            let candidate: String = cut.iter().collect::<String>().trim_end().to_string() + "\u{2026}";
+            if painter.layout_no_wrap(candidate.clone(), font.clone(), color).size().x <= text_w {
+                return candidate;
+            }
+        }
+        "\u{2026}".to_string()
+    };
+    painter.text(
+        egui::pos2(anchor_x, rect.top() + 16.0),
+        align,
+        ellipsize(&painter, &book.title, 15.0, pal::text()),
+        egui::FontId::proportional(15.0),
+        pal::text(),
+    );
+    if let Some(author) = &book.author {
+        painter.text(
+            egui::pos2(anchor_x, rect.top() + 42.0),
+            align,
+            ellipsize(&painter, author, 12.0, pal::muted()),
+            egui::FontId::proportional(12.0),
+            pal::muted(),
+        );
+    }
+    // Progress bar and meta at fixed offsets in every card, author or not.
+    let bar = egui::Rect::from_min_size(egui::pos2(text_x, rect.top() + 70.0), egui::vec2(text_w, 4.0));
+    painter.rect_filled(bar, 2.0, pal::border());
+    let mut done = bar;
+    done.set_width(bar.width() * frac.clamp(0.0, 1.0));
+    if rtl {
+        done = egui::Rect::from_min_size(egui::pos2(bar.right() - done.width(), bar.top()), done.size());
+    }
+    painter.rect_filled(done, 2.0, pal::accent());
+    let page = ((frac * book.pages as f32).round() as usize).clamp(1, book.pages.max(1));
+    painter.text(
+        egui::pos2(anchor_x, rect.top() + 80.0),
+        align,
+        format!("{}% \u{b7} {} {} {} {}", (frac * 100.0).round() as u32, tl!("Page"), page, tl!("of"), book.pages),
+        egui::FontId::proportional(12.0),
+        pal::muted(),
+    );
     if resp.clicked() {
         open_book(book, asked);
     }
