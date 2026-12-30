@@ -2100,3 +2100,95 @@ fn checked_rtf_reports_omitted_pictures_once_per_page_without_dropping_text() {
     assert!(output.contains("Surviving last-page text"));
     assert_eq!(output, crate::rtf_with_title(&pages, "Partial"));
 }
+
+#[test]
+fn xlsx_is_a_spreadsheet_package_with_tables_numbers_and_merges() {
+    let x = xlsx(&[table_page(), page()], "Bill");
+    assert!(x.starts_with(b"PK"));
+    for n in ["[Content_Types].xml", "xl/workbook.xml", "xl/styles.xml", "xl/worksheets/sheet1.xml", "xl/worksheets/sheet2.xml", "_rels/.rels"] {
+        assert!(x.windows(n.len()).any(|w| w == n.as_bytes()), "{n}");
+    }
+    let workbook = part(&x, "xl/workbook.xml");
+    assert!(workbook.contains("name=\"Page 1\"") && workbook.contains("name=\"Page 2\""), "{workbook}");
+    let sheet = part(&x, "xl/worksheets/sheet1.xml");
+    // Header row in column order, the reading as a real number, Totals merged over
+    // the two columns it spans, and the paragraph after the table as its own row.
+    assert!(sheet.contains(">Meter<") && sheet.contains(">Unit<") && sheet.contains(">Reading<"), "{sheet}");
+    assert!(sheet.find(">Meter<") < sheet.find(">Unit<") && sheet.find(">Unit<") < sheet.find(">Reading<"), "{sheet}");
+    assert!(sheet.contains("<v>37414</v>"), "a plain number is a number cell: {sheet}");
+    assert!(sheet.contains("<mergeCell ref=\"A4:B4\"/>"), "Totals spans two columns: {sheet}");
+    assert!(sheet.contains("Notes follow the table"), "{sheet}");
+    assert!(!sheet.contains("rightToLeft"), "{sheet}");
+    // The second page is its own sheet with its heading.
+    let sheet2 = part(&x, "xl/worksheets/sheet2.xml");
+    assert!(sheet2.contains("Annual Report"), "{sheet2}");
+    // An empty document still gets one sheet.
+    let empty = xlsx(&[], "Empty");
+    assert!(part(&empty, "xl/workbook.xml").contains("name=\"Page 1\""));
+}
+
+#[test]
+fn xlsx_arabic_page_is_a_right_to_left_sheet_with_mirrored_columns() {
+    // A 2-column Arabic table: the name column stands at the right (read first),
+    // the amount column at the left.
+    let cell = |t: &str, x: f64, y: f64| Block {
+        text: t.into(),
+        rect: [x, y, x + 140.0, y + 12.0],
+        size: 11.0,
+        bold: false,
+        italic: false,
+        color: [0.0; 3],
+        rotation: 0.0,
+        space_around: [false; 2],
+        font: String::new(),
+    };
+    let p = Page {
+        width: 612.0,
+        height: 792.0,
+        blocks: vec![
+            cell("الاسم", 400.0, 620.0),
+            cell("المبلغ", 200.0, 620.0),
+            cell("أحمد", 400.0, 590.0),
+            cell("150", 200.0, 590.0),
+            cell("سارة", 400.0, 560.0),
+            cell("275.5", 200.0, 560.0),
+        ],
+        images: Vec::new(),
+        background: None,
+        rules: Vec::new(),
+    };
+    let x = xlsx(std::slice::from_ref(&p), "كشف");
+    let sheet = part(&x, "xl/worksheets/sheet1.xml");
+    assert!(sheet.contains("rightToLeft=\"1\""), "the sheet reads right to left: {sheet}");
+    // Column A holds what is read first (the name), column B the amount.
+    assert!(sheet.contains("r=\"A1\"") && sheet.find("الاسم") < sheet.find("المبلغ"), "{sheet}");
+    assert!(sheet.contains("<v>150</v>") && sheet.contains("<v>275.5</v>"), "{sheet}");
+    let styles = part(&x, "xl/styles.xml");
+    assert!(styles.contains("readingOrder=\"2\""), "Arabic cells are right-aligned RTL: {styles}");
+}
+
+#[test]
+fn xlsx_opens_in_libreoffice() {
+    let bytes = xlsx(&[table_page()], "LibreOffice Check");
+    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
+    let dir = std::env::temp_dir().join(format!("pdfcraft-xlsx-lo-{}-{nanos:x}", std::process::id()));
+    #[cfg_attr(not(unix), allow(unused_mut))]
+    let mut made = std::fs::DirBuilder::new();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt as _;
+        made.mode(0o700);
+    }
+    made.create(&dir).expect("a fresh test folder");
+    let xlsx_path = dir.join("test.xlsx");
+    std::fs::write(&xlsx_path, &bytes).unwrap();
+    for cmd in ["libreoffice", "soffice"] {
+        let status = std::process::Command::new(cmd).args(["--headless", "--convert-to", "csv", "--outdir"]).arg(&dir).arg(&xlsx_path).status();
+        if status.is_ok_and(|st| st.success()) {
+            let csv = std::fs::read_to_string(dir.join("test.csv")).unwrap_or_default();
+            assert!(csv.contains("Meter") && csv.contains("37414"), "LibreOffice read the sheet back: {csv}");
+            break;
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

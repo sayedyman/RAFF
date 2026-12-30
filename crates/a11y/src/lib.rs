@@ -21,6 +21,7 @@ mod content;
 mod heading_levels;
 mod headings;
 mod layout_table;
+mod reading_order;
 mod report;
 mod structure;
 mod tags;
@@ -51,6 +52,7 @@ pub use autotag_fields::tag_form_fields;
 pub use heading_levels::{TextBlock, heading_levels};
 pub use headings::{Heading, MAX_HEADINGS, headings, headings_with_truncation};
 pub use layout_table::{LayoutTableError, layout_table_to_blocks};
+pub use reading_order::{ReadingOrderError, ReadingOrderResult, fix_reading_order};
 pub use report::{REPORT_WORDS, report_html};
 pub use tags::{
     ContentSource, TagContentItem, TagError, TagInfo, TagPlacement, TagProperty, move_tag, set_tag_property, tag_content, tag_listing, tags,

@@ -275,6 +275,14 @@ pub(crate) fn undrawn_notices(prev: &pdfcraft_cos::Document, next: &pdfcraft_cos
     out
 }
 
+/// [`Document::make_accessible_plan`]'s answer: one undoable edit (or none, when
+/// there is nothing automatic to do), what it does, and what needs a person.
+pub struct MakeAccessiblePlan {
+    pub edit: Option<Edit>,
+    pub steps: Vec<String>,
+    pub notes: Vec<String>,
+}
+
 impl Document {
     /// The places the last edit's applied redactions left that still hold the removed text
     /// ([`EditNotice::RedactionElsewhere`]), or `None` when there are none or the last edit
@@ -608,6 +616,99 @@ impl Document {
             a11y::Rule::TabOrder => Ok(Edit::SetTabOrder { pages: (0..self.info.pages.len()).collect(), order: TabOrder::Structure }),
             other => Err(format!("\"{}\" has no automatic fix", other.name())),
         }
+    }
+
+    /// What `Edit::FixReadingOrder` would do, without doing it: the fix run on a copy.
+    pub fn reading_order_preview(&self) -> Result<a11y::ReadingOrderResult, String> {
+        let editor = self.editor.as_ref().ok_or_else(|| self.read_only_reason.clone().unwrap_or_else(|| "the document cannot be edited".into()))?;
+        let mut copy = editor.cos.clone();
+        a11y::fix_reading_order(&mut copy).map_err(|e| e.to_string())
+    }
+
+    /// Make accessible: the automatic steps this document needs, as one undoable
+    /// edit, with what each step does and what is left for a person. `language` is
+    /// set as the document language when given (and missing or different); without
+    /// it a missing language is reported, never guessed. The plan does not certify
+    /// accessibility: alt text, table headers, contrast and the reading order
+    /// itself still need review, which the notes and the check afterwards say.
+    pub fn make_accessible_plan(&self, language: Option<&str>) -> Result<MakeAccessiblePlan, String> {
+        let report = self
+            .accessibility_check(&a11y::Options::default())
+            .ok_or_else(|| self.read_only_reason.clone().unwrap_or_else(|| "the document cannot be edited".into()))?;
+        let failed = |rule: a11y::Rule| report.result(rule).is_some_and(|r| r.status == a11y::Status::Failed);
+        let mut edits: Vec<Edit> = Vec::new();
+        let mut steps: Vec<String> = Vec::new();
+        let mut notes: Vec<String> = Vec::new();
+        if self.tags().is_empty() {
+            edits.push(Edit::AutoTagText);
+            steps.push("Automatically tag the document: headings and paragraphs, form fields and annotations; running headers, footers and decoration become artifacts".into());
+            notes.push("The new tags are inferred from the page layout; check heading levels, lists, tables and figure alt text in the Tags panel".into());
+        } else {
+            match self.reading_order_preview() {
+                Ok(r) if r.tags_moved > 0 => {
+                    edits.push(Edit::FixReadingOrder);
+                    steps.push(format!("Fix the reading order: {} tag(s) move into page reading order", r.tags_moved));
+                    if r.tags_without_position > 0 {
+                        notes.push(format!("{} tag(s) could not be located on a page and kept their place in the reading order", r.tags_without_position));
+                    }
+                }
+                Ok(_) => notes.push("The tags already follow the page reading order".into()),
+                Err(e) => notes.push(format!("Reading order was not changed: {e}")),
+            }
+            match self.untagged_artifacts(&[]) {
+                Ok(plan) if plan.items > 0 => {
+                    edits.push(Edit::MarkUntaggedArtifact { pages: Vec::new() });
+                    steps.push(format!(
+                        "Mark {} untagged item(s) on {} page(s) as artifacts, so assistive technology skips them",
+                        plan.items,
+                        plan.marked.len()
+                    ));
+                    notes.push("Anything meaningful among that untagged content should be tagged instead of hidden; check the result in the Tags panel".into());
+                }
+                Ok(_) => {}
+                Err(e) => notes.push(format!("Untagged content was left as it is: {e}")),
+            }
+        }
+        // Title and language share one Initial View edit: two edits built from the
+        // same starting view would overwrite each other's half.
+        let mut view = self.initial_view();
+        let mut view_changed = false;
+        if failed(a11y::Rule::Title) {
+            let title = self
+                .info_value("Title")
+                .filter(|t| !t.trim().is_empty())
+                .unwrap_or_else(|| self.name.trim_end_matches(".pdf").trim_end_matches(".PDF").to_owned());
+            edits.push(Edit::SetInfo { key: "Title".into(), value: title });
+            view.display_title = true;
+            view_changed = true;
+            steps.push("Set the document title (shown in the title bar instead of the file name)".into());
+        }
+        match language.map(str::trim).filter(|l| !l.is_empty()) {
+            Some(lang) => {
+                if view.language.as_deref() != Some(lang) {
+                    view.language = Some(lang.to_owned());
+                    view_changed = true;
+                    steps.push(format!("Set the document language to {lang}"));
+                }
+            }
+            None if failed(a11y::Rule::PrimaryLanguage) => {
+                notes.push("The document language is not set; set it in Document Properties so a screen reader uses the right voice".into());
+            }
+            None => {}
+        }
+        if view_changed {
+            edits.push(Edit::SetInitialView(Box::new(view)));
+        }
+        if failed(a11y::Rule::TabOrder) {
+            edits.push(self.accessibility_fix(a11y::Rule::TabOrder, None)?);
+            steps.push("Set every page's tab order to follow the document structure".into());
+        }
+        let edit = match edits.len() {
+            0 => None,
+            1 => edits.into_iter().next(),
+            _ => Some(Edit::Batch { label: "Make accessible".into(), edits }),
+        };
+        Ok(MakeAccessiblePlan { edit, steps, notes })
     }
 
     pub fn initial_view(&self) -> InitialView {

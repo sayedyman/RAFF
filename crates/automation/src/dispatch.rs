@@ -954,6 +954,8 @@ impl Automation {
             "accessibility_mark_untagged_artifact" => self.accessibility_mark_untagged_artifact(&a)?,
             "accessibility_layout_table_to_blocks" => self.accessibility_layout_table_to_blocks(&a)?,
             "accessibility_move_tag" => self.accessibility_move_tag(&a)?,
+            "accessibility_fix_reading_order" => self.accessibility_fix_reading_order(&a)?,
+            "accessibility_make_accessible" => self.accessibility_make_accessible(&a)?,
             "sign_id_create" => self.sign_id_create(&a)?,
             "sign_document" => self.sign_document(&a)?,
             "sign_keychain_ids" => {

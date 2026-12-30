@@ -7,7 +7,7 @@ use craft::ui::contract::{
 };
 use craft::ui::display::{Shade, Text};
 use craft::ui::layout_components::{Row, Stack};
-use craft::ui::list::{ListRow, RowInk, ThumbAspect};
+use craft::ui::list::{ListRow, ThumbAspect};
 use craft::ui::menu::Menu;
 use craft::ui::primitives::IconSpec;
 use craft::ui::runtime::env::Label;
@@ -129,14 +129,10 @@ pub(super) fn actions_menu(app: &PdfCraftApp, ui: &mut egui::Ui, opener: &egui::
     item.actions.get(picked).and_then(|id| pdfcraft_engine::commands::command(id)).map(|spec| spec.id)
 }
 
-/// One row of the Edit panel: a monochrome icon and the label, as Acrobat draws them. A planned
-/// item is dimmed and says when it ships when hovered; `menu` adds the row's More button.
-fn tool_row(ui: &mut egui::Ui, icon: &'static str, label: &str, availability: Availability, menu: bool) -> egui::Response {
+/// One row of the Edit panel: a monochrome icon and the label, as Acrobat draws them;
+/// `menu` adds the row's More button.
+fn tool_row(ui: &mut egui::Ui, icon: &'static str, label: &str, _availability: Availability, menu: bool) -> egui::Response {
     let mut row = ListRow::new(label.to_string()).icon(IconSpec::svg(IconId::new(icon)));
-    row = match availability {
-        Availability::Ready => row,
-        Availability::Planned(m) => row.ink(RowInk::Dimmed).tooltip(format!("{} {m}", tl!("Planned for milestone"))),
-    };
     if menu {
         // The disclosure arrow production shows at the end of Header and footer and Watermark; the whole row
         // opens the menu.

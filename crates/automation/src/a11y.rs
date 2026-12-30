@@ -633,6 +633,72 @@ impl Automation {
         Ok(with_warnings(self.accessibility_tags(a)?, warnings))
     }
 
+    pub(crate) fn accessibility_fix_reading_order(&mut self, a: &Args) -> Result<Value> {
+        let doc = self.doc(a)?;
+        let id = doc.id;
+        let preview = doc.reading_order_preview().map_err(failed)?;
+        let mut warnings = Vec::new();
+        if preview.tags_moved > 0 {
+            warnings = self.apply_with_warnings(id, pdfcraft_engine::Edit::FixReadingOrder)?;
+        }
+        let tags = self.accessibility_tags(a)?;
+        Ok(with_warnings(
+            json!({
+                "parents_reordered": preview.parents_reordered,
+                "tags_moved": preview.tags_moved,
+                "tags_total": preview.tags_total,
+                "tags_without_position": preview.tags_without_position,
+                "note": "The order is inferred from where content is drawn on the page; review it, as the checker\'s logical reading order rule stays manual.",
+                "tags": tags["tags"],
+            }),
+            warnings,
+        ))
+    }
+
+    pub(crate) fn accessibility_make_accessible(&mut self, a: &Args) -> Result<Value> {
+        let language = a.opt_str("language")?;
+        let doc = self.doc(a)?;
+        let id = doc.id;
+        let counts = |r: &Report| {
+            json!({
+                "passed": r.count(Status::Passed), "failed": r.count(Status::Failed),
+                "manual": r.count(Status::Manual), "skipped": r.count(Status::Skipped),
+            })
+        };
+        let before = doc.accessibility_check(&Options::default()).ok_or_else(|| failed("the document cannot be checked"))?;
+        let plan = doc.make_accessible_plan(language).map_err(failed)?;
+        let steps = plan.steps.clone();
+        let notes = plan.notes.clone();
+        let mut warnings = Vec::new();
+        if let Some(edit) = plan.edit {
+            warnings = self.apply_with_warnings(id, edit)?;
+        }
+        let after = self
+            .doc(a)?
+            .accessibility_check(&Options::default())
+            .ok_or_else(|| failed("the document cannot be checked"))?;
+        let remaining = |status: Status| -> Vec<Value> {
+            after
+                .results
+                .iter()
+                .filter(|r| r.status == status)
+                .map(|r| json!({ "rule": r.rule.id(), "name": r.rule.name() }))
+                .collect()
+        };
+        Ok(with_warnings(
+            json!({
+                "steps": steps,
+                "notes": notes,
+                "before": counts(&before),
+                "after": counts(&after),
+                "remaining_failed": remaining(Status::Failed),
+                "remaining_manual": remaining(Status::Manual),
+                "certifies_accessibility": false,
+            }),
+            warnings,
+        ))
+    }
+
     /// Apply `edit` to document `id` and take out the errors it added to the document's script
     /// output, such as the values of an XFA form that could not be written to its data.
     fn apply_with_warnings(&mut self, id: DocId, edit: pdfcraft_engine::Edit) -> Result<Vec<String>> {

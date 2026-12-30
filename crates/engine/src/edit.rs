@@ -474,6 +474,9 @@ pub enum Edit {
         property: a11y::TagProperty,
         value: Option<String>,
     },
+    /// Fix reading order: reorder each structure parent's children into page reading
+    /// order. See [`a11y::fix_reading_order`].
+    FixReadingOrder,
     /// Move a structure tag before or after a direct sibling in reading order.
     MoveTag {
         object: pdfcraft_cos::ObjRef,

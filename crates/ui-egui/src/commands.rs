@@ -574,6 +574,7 @@ impl PdfCraftApp {
             "actions.wizard" => crate::actions_ui::open_wizard(self, ctx, None),
             "actions.distribution" => crate::actions_ui::open_wizard(self, ctx, Some("Prepare for Distribution")),
             "actions.optimize_scans" => crate::actions_ui::open_wizard(self, ctx, Some("Optimize Scanned Documents")),
+            "actions.make_accessible" => self.make_accessible(ctx),
             "create.blank" => self.create_blank(),
             "create.file" => self.open_dialog(),
             "create.multiple" => self.create_multiple_dialog(),
@@ -962,6 +963,7 @@ impl PdfCraftApp {
                 }
             }
             "export.docx" => self.export_office_dialog(ctx, pdfcraft_engine::compare::OfficeFormat::Docx),
+            "export.xlsx" => self.export_office_dialog(ctx, pdfcraft_engine::compare::OfficeFormat::Xlsx),
             "export.pptx" => self.export_office_dialog(ctx, pdfcraft_engine::compare::OfficeFormat::Pptx),
             "export.html" => self.export_office_dialog(ctx, pdfcraft_engine::compare::OfficeFormat::Html),
             "export.rtf" => self.export_office_dialog(ctx, pdfcraft_engine::compare::OfficeFormat::Rtf),
@@ -1094,7 +1096,7 @@ impl PdfCraftApp {
             "a11y.check" => self.start_accessibility_check(ctx),
             "a11y.find_untagged" => self.find_untagged_content(),
             // PLAN: assumed `js_dialogs::{open_console, open_document_scripts}(&mut PdfCraftApp)` at `crate::js_dialogs` (pdf-forms-w17); the latter starts a fresh draft.
-            "tools.js_console" => crate::js_dialogs::open_console(self),
+            "tools.js_console" | "js.console" => crate::js_dialogs::open_console(self),
             "tools.document_js" => crate::js_dialogs::open_document_scripts(self),
             "a11y.report" => self.show_accessibility_report(),
             "a11y.autotag" => {
@@ -1105,6 +1107,7 @@ impl PdfCraftApp {
             "a11y.alt_text" => crate::a11y_ui::open_alt_text(self, ctx),
             "a11y.autotag_fields" => self.autotag_form_fields(ctx),
             "a11y.tags" => self.choose_right_panel(Some(RightPanel::Tags)),
+            "a11y.reading_order" => self.fix_reading_order(ctx),
             "a11y.reading_options" => self.open_properties(ctx, PropsTab::Advanced),
             "redact.mark" => {
                 self.quick_tool = crate::QuickTool::Redact;

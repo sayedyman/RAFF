@@ -270,18 +270,13 @@ fn a_restored_minimized_side_group_stays_minimized_when_it_gains_the_properties_
     assert!(group.minimized, "the group the user minimized stays minimized");
 }
 
-/// #9961: a Planned group's banner names the chip rows actually show ("Coming soon"), not the
-/// gone Ready chip, and leaves out the internal milestone name.
+/// No catalogue entry is "Coming soon" any more: the JavaScript group lists the
+/// working Console and shows no unavailable-items banner.
 #[test]
-fn a_planned_tool_groups_banner_names_the_coming_soon_chip() {
-    // The harness starts in All tools with the Tools panel open. Use JavaScript is a Planned
-    // group (its Console, Document JavaScripts and Document actions entries are Coming soon).
+fn no_tool_group_shows_a_coming_soon_banner() {
     let mut h = harness(|_| {});
     h.get_by_label("Use JavaScript").click();
     h.run_steps(4);
-    assert!(h.query_by_label_contains("Items marked Coming soon are not available yet.").is_some(), "the banner names the Coming soon chip");
-    // Notice exposes STATUS with ALERT/LABEL alternatives, so match on the label alone.
-    let banner = h.get_by_label_contains("Items marked Coming soon are not available yet.");
-    let label = banner.accesskit_node().label().unwrap_or_default();
-    assert_eq!(label, "Items marked Coming soon are not available yet.", "no Ready marker and no milestone wording");
+    assert!(h.query_by_label_contains("Coming soon").is_none(), "no Coming soon banner or chip");
+    assert!(h.query_by_label("Console").is_some(), "the working Console is listed");
 }

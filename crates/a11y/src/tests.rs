@@ -2284,3 +2284,56 @@ fn checker_reports_each_untagged_annotation_without_copying_shared_dictionaries(
 }
 
 mod untagged;
+
+#[test]
+fn fix_reading_order_puts_sibling_tags_in_page_order() {
+    // Three paragraphs read top, middle, bottom on the page, but the structure
+    // tree lists them bottom, top, middle.
+    let mut doc = pdf(
+        &[
+            "<< /Type /Catalog /Pages 2 0 R /MarkInfo << /Marked true >> /StructTreeRoot 6 0 R >>".into(),
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".into(),
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 4 0 R /StructParents 0 /Resources << /Font << /F1 5 0 R >> >> >>".into(),
+            stream(
+                "/P << /MCID 0 >> BDC BT /F1 12 Tf 20 160 Td (Top) Tj ET EMC \
+                 /P << /MCID 1 >> BDC BT /F1 12 Tf 20 120 Td (Middle) Tj ET EMC \
+                 /P << /MCID 2 >> BDC BT /F1 12 Tf 20 80 Td (Bottom) Tj ET EMC",
+            ),
+            FONT.into(),
+            "<< /Type /StructTreeRoot /K 7 0 R /ParentTree 11 0 R >>".into(),
+            "<< /S /Document /P 6 0 R /K [10 0 R 8 0 R 9 0 R] >>".into(),
+            "<< /S /P /P 7 0 R /Pg 3 0 R /K 0 >>".into(),
+            "<< /S /P /P 7 0 R /Pg 3 0 R /K 1 >>".into(),
+            "<< /S /P /P 7 0 R /Pg 3 0 R /K 2 >>".into(),
+            "<< /Nums [0 [8 0 R 9 0 R 10 0 R]] >>".into(),
+        ],
+        "",
+    );
+    let content_before = doc.get(pdfcraft_cos::ObjRef::new(4, 0));
+    let result = fix_reading_order(&mut doc).unwrap();
+    assert_eq!(result.parents_reordered, 1);
+    assert_eq!(result.tags_moved, 3, "all three stood in the wrong place");
+    assert_eq!(result.tags_total, 4);
+    assert_eq!(result.tags_without_position, 0);
+    let order: Vec<_> = tags(&doc).into_iter().map(|t| t.object.num).collect();
+    assert_eq!(order, [7, 8, 9, 10], "Document, then Top, Middle, Bottom");
+    assert_eq!(doc.get(pdfcraft_cos::ObjRef::new(4, 0)), content_before, "page content is untouched");
+    // A second run finds nothing to do.
+    let again = fix_reading_order(&mut doc).unwrap();
+    assert_eq!((again.parents_reordered, again.tags_moved), (0, 0));
+}
+
+#[test]
+fn fix_reading_order_refuses_an_untagged_document() {
+    let mut doc = pdf(
+        &[
+            "<< /Type /Catalog /Pages 2 0 R >>".into(),
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".into(),
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>".into(),
+            stream("BT /F1 12 Tf 20 160 Td (Hello) Tj ET"),
+            FONT.into(),
+        ],
+        "",
+    );
+    assert_eq!(fix_reading_order(&mut doc), Err(ReadingOrderError::Untagged));
+}

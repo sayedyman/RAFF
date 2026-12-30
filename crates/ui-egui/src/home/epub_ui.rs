@@ -17,6 +17,7 @@ use crate::PdfCraftApp;
 pub enum EpubConvert {
     Pdf,
     Word,
+    Spreadsheet,
     Presentation,
     Image,
     AllImages,
@@ -26,9 +27,10 @@ pub enum EpubConvert {
 }
 
 impl EpubConvert {
-    pub const ALL: [(EpubConvert, &'static str); 8] = [
+    pub const ALL: [(EpubConvert, &'static str); 9] = [
         (EpubConvert::Pdf, "Export to PDF"),
         (EpubConvert::Word, "Export to Word"),
+        (EpubConvert::Spreadsheet, "Export to Spreadsheet"),
         (EpubConvert::Presentation, "Export to Presentation"),
         (EpubConvert::Image, "Export to Image"),
         (EpubConvert::AllImages, "Export all images"),
@@ -41,6 +43,7 @@ impl EpubConvert {
         match self {
             EpubConvert::Pdf => "pdf",
             EpubConvert::Word => "docx",
+            EpubConvert::Spreadsheet => "xlsx",
             EpubConvert::Presentation => "pptx",
             EpubConvert::Image | EpubConvert::AllImages => "png",
             EpubConvert::Html => "html",
@@ -176,6 +179,7 @@ pub fn convert_files(book: &EpubBook, kind: EpubConvert, stem: &str) -> Result<V
             one(out.bytes)
         }
         EpubConvert::Word => one(pdfcraft_export::docx_with_language(&pdfcraft_epub::to_export_pages(book), title, lang)),
+        EpubConvert::Spreadsheet => one(pdfcraft_export::xlsx(&pdfcraft_epub::to_export_pages(book), title)),
         EpubConvert::Presentation => one(pdfcraft_export::pptx(&pdfcraft_epub::to_export_pages(book), title)),
         EpubConvert::Html => one(pdfcraft_export::html_with_language(&pdfcraft_epub::to_export_pages(book), title, lang).into_bytes()),
         EpubConvert::Rtf => one(pdfcraft_export::rtf_with_title(&pdfcraft_epub::to_export_pages(book), title).into_bytes()),

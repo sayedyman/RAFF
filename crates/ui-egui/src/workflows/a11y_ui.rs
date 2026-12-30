@@ -878,6 +878,77 @@ impl PdfCraftApp {
         self.choose_right_panel(Some(RightPanel::Tags));
     }
 
+    /// Accessibility ▸ Fix reading order: reorder the tags into page reading order
+    /// (one undo step), or say they already follow it. The Tags panel shows the
+    /// result for review; the checker still asks for a manual reading-order check.
+    pub(crate) fn fix_reading_order(&mut self, ctx: &egui::Context) {
+        let Some((_, id)) = self.active_ids() else { return };
+        let Some(doc) = self.session.get(id) else { return };
+        match doc.reading_order_preview() {
+            Err(e) => self.notify(e),
+            Ok(r) if r.tags_moved == 0 => {
+                self.choose_right_panel(Some(RightPanel::Tags));
+                self.notify_tr("The tags already follow the page reading order. Review them in the Tags panel.");
+            }
+            Ok(r) => {
+                if self.apply_edit(ctx, pdfcraft_engine::Edit::FixReadingOrder) {
+                    self.choose_right_panel(Some(RightPanel::Tags));
+                    let mut msg = crate::i18n::fmt(
+                        tl!("Reading order fixed: {n} tag(s) moved into page reading order. Review the result in the Tags panel."),
+                        &[("n", &r.tags_moved.to_string())],
+                    );
+                    if r.tags_without_position > 0 {
+                        msg.push(' ');
+                        msg.push_str(&crate::i18n::fmt(
+                            tl!("{n} tag(s) could not be located on a page and kept their place."),
+                            &[("n", &r.tags_without_position.to_string())],
+                        ));
+                    }
+                    self.notify(msg);
+                }
+            }
+        }
+    }
+
+    /// Actions ▸ Make accessible: run the automatic steps (tagging, reading order,
+    /// title, language, tab order) as one undo step, then show the checker results.
+    /// The interface language is used only when the document has none, and the
+    /// summary says what was done and what still needs a person; nothing here
+    /// certifies accessibility.
+    pub(crate) fn make_accessible(&mut self, ctx: &egui::Context) {
+        let Some((_, id)) = self.active_ids() else { return };
+        let Some(doc) = self.session.get(id) else { return };
+        let language = doc.initial_view().language.is_none().then(|| crate::i18n::current().code().to_string());
+        let plan = match doc.make_accessible_plan(language.as_deref()) {
+            Ok(plan) => plan,
+            Err(e) => {
+                self.notify(e);
+                return;
+            }
+        };
+        let steps = plan.steps.clone();
+        let notes = plan.notes.clone();
+        if let Some(edit) = plan.edit
+            && !self.apply_edit(ctx, edit)
+        {
+            return;
+        }
+        self.run_accessibility_check();
+        let mut msg = if steps.is_empty() {
+            tl!("Make accessible: nothing automatic to do.").to_string()
+        } else {
+            crate::i18n::fmt(tl!("Make accessible: {steps}."), &[("steps", &steps.join("; "))])
+        };
+        for note in &notes {
+            msg.push(' ');
+            msg.push_str(note);
+            msg.push('.');
+        }
+        msg.push(' ');
+        msg.push_str(tl!("The checker results are open; alt text, table headers and contrast still need review."));
+        self.notify(msg);
+    }
+
     /// Save & Close: one undo step for every change.
     pub(crate) fn save_alt_text(&mut self, ctx: &egui::Context, answer: AltTextAnswer) {
         let AltTextAnswer { figures, value: d } = answer;

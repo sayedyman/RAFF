@@ -30,6 +30,9 @@ pub enum Step {
     DetectFormFields,
     /// Run a JavaScript (console context).
     RunJavaScript(String),
+    /// Make accessible: tag an untagged document, fix reading order, title and tab
+    /// order where the checker finds them wanting (no language is guessed).
+    MakeAccessible,
 }
 
 impl Step {
@@ -48,6 +51,7 @@ impl Step {
             Step::SetTitle(String::new()),
             Step::DetectFormFields,
             Step::RunJavaScript(String::new()),
+            Step::MakeAccessible,
         ]
     }
 
@@ -66,6 +70,7 @@ impl Step {
             Step::SetTitle(_) => "set_title",
             Step::DetectFormFields => "detect_form_fields",
             Step::RunJavaScript(_) => "run_javascript",
+            Step::MakeAccessible => "make_accessible",
         }
     }
 
@@ -83,6 +88,7 @@ impl Step {
             Step::SetTitle(_) => "Set document title",
             Step::DetectFormFields => "Detect form fields",
             Step::RunJavaScript(_) => "Run a JavaScript",
+            Step::MakeAccessible => "Make accessible",
         }
     }
 
@@ -134,6 +140,11 @@ pub fn builtin() -> Vec<Action> {
         a("Add Page Numbers", "Number every page in the footer.", vec![Step::AddFooter("Page <<1>> of <<n>>".into())]),
         a("Mark as Confidential", "A diagonal CONFIDENTIAL watermark on every page.", vec![Step::AddWatermark("CONFIDENTIAL".into())]),
         a("Sanitize Documents", "Remove hidden information, metadata, scripts and embedded content, and rewrite the files.", vec![Step::Sanitize]),
+        a(
+            "Make Accessible",
+            "Tag an untagged document, fix its reading order, title and tab order where the accessibility checker finds them wanting. Alt text, table headers and contrast still need review; this does not certify accessibility.",
+            vec![Step::MakeAccessible],
+        ),
     ]
 }
 
@@ -190,6 +201,28 @@ fn apply_step(s: &mut Session, id: DocId, step: &Step, log: &mut Vec<String>) ->
         Step::DetectFormFields => {
             let n = s.auto_detect_fields(id, &[])?.len();
             log.push(format!("Detect form fields: {n}"));
+            return Ok(None);
+        }
+        Step::MakeAccessible => {
+            let plan = s.get(id).ok_or(EditError::NoDocument)?.make_accessible_plan(None).map_err(EditError::Invalid)?;
+            for step_line in &plan.steps {
+                log.push(format!("Make accessible: {step_line}"));
+            }
+            for note in &plan.notes {
+                log.push(format!("Make accessible: {note}"));
+            }
+            match plan.edit {
+                Some(edit) => s.apply(id, edit)?,
+                None => log.push("Make accessible: nothing automatic to do".into()),
+            }
+            if let Some(report) = s.get(id).and_then(|d| d.accessibility_check(&crate::a11y::Options::default())) {
+                log.push(format!(
+                    "Accessibility check after: {} passed, {} failed, {} need a manual check",
+                    report.count(crate::a11y::Status::Passed),
+                    report.count(crate::a11y::Status::Failed),
+                    report.count(crate::a11y::Status::Manual)
+                ));
+            }
             return Ok(None);
         }
         Step::RunJavaScript(js) => {

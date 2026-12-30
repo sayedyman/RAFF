@@ -15,7 +15,7 @@ use craft::ui::style::DataColor;
 use craft::ui::text::TextField;
 use craft::ui::tile_grid::{BadgeKind, BadgeSlot, Tile, TileBadge, TileGrid, TileGroup};
 use egui::Color32;
-use pdfcraft_engine::catalog::{self, Availability, TOOL_CATEGORIES, ToolGroup};
+use pdfcraft_engine::catalog::{self, TOOL_CATEGORIES, ToolGroup};
 
 use super::tools::Rows;
 use crate::PdfCraftApp;
@@ -48,26 +48,19 @@ fn query_stamp(query: &str) -> u64 {
     hasher.finish()
 }
 
-/// One tool's tile: its icon and name, then the `items` the search found it by or, when there are
-/// none, its availability (a planned tool is dimmed with its milestone).
+/// One tool's tile: its icon and name, then the `items` the search found it by.
 fn tile(g: &'static ToolGroup, items: &[&'static str]) -> Tile<'static> {
     let mut tile = Tile::new(tl!(g.label).to_owned())
         .icon(IconSpec::svg(IconId::new(g.icon)))
         .hue(DataColor::new(Color32::from_rgb(0xA9, 0xAF, 0xA0)));
     // What found the tool, or else whether it works today.
     let note = if items.is_empty() {
-        match g.availability {
-            Availability::Ready => String::new(),
-            Availability::Planned(m) => format!("{} · {m}", tl!("Planned")),
-        }
+        String::new()
     } else {
         items.iter().take(MATCHES_SHOWN).map(|l| tl!(l)).collect::<Vec<_>>().join(" · ")
     };
     if !note.is_empty() {
         tile = tile.detail(note);
-    }
-    if g.availability != Availability::Ready {
-        return tile.dimmed();
     }
     match g.badge {
         Some(b) => {

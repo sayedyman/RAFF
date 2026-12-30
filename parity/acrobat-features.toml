@@ -5503,7 +5503,7 @@ area = "F"
 tier = "P0"
 milestone = "M6"
 status = "partial"
-commands = ["tools.js_console"]
+commands = ["tools.js_console", "js.console"]
 tools = ["js_run", "js_event", "js_advance"]
 evidence = ["crates/js/src/tests.rs::layer_page_filter_reports_document_wide_results", "crates/js/src/tests.rs::to_source_writes_plain_state_as_a_literal", "crates/js/src/tests.rs::to_source_refuses_cycles_functions_and_oversized_state", "crates/js/src/tests.rs::set_items_and_set_action_change_the_field", "crates/engine/src/document_actions_tests.rs::set_items_and_set_action_are_written_to_the_document", "crates/engine/src/document_actions_tests.rs::pointer_and_focus_triggers_run_the_widget_scripts", "crates/engine/src/document_actions_tests.rs::only_a_click_trigger_may_print", "crates/engine/src/document_actions_tests.rs::a_check_box_mouse_up_reads_the_value_its_click_stored", "crates/ui-egui/tests/it/field_triggers.rs::the_pointer_entering_and_leaving_a_widget_runs_its_scripts", "crates/ui-egui/tests/it/field_triggers.rs::a_check_box_mouse_up_script_sees_the_value_its_click_stored", "crates/ui-egui/tests/it/field_triggers.rs::a_click_in_the_field_being_edited_runs_its_mouse_down_and_up", "crates/automation/tests/it/timesheet_compat.rs::timesheet_keypad_geometry_icons_calculation_and_persistence", "crates/automation/tests/it/timesheet_compat.rs::popup_and_manual_response_resume_the_same_script_and_validate_choices", "crates/js/src/session.rs::document_realm_keeps_keypad_state_and_isolates_documents", "crates/js/src/tests.rs::calculate_scripts_read_fields_and_set_the_value", "crates/engine/src/tests.rs::form_javascript_validates_calculates_and_formats", "crates/automation/tests/it/automation.rs::javascript_through_tools", "crates/js/src/tests.rs::an_xfa_form_sees_the_xfa_plugin_installed", "crates/js/src/tests.rs::a_plain_form_sees_the_xfa_version_but_not_installed", "crates/engine/src/tests.rs::scripts_in_an_xfa_form_see_the_xfa_plugin_installed", "crates/js/src/tests.rs::scand_allows_separators_between_fields_but_nothing_before_or_after_them", "crates/js/src/tests.rs::app_alert_keeps_its_title_icon_and_buttons", "crates/js/src/tests.rs::app_alert_reads_the_object_form", "crates/js/src/tests.rs::app_alert_falls_back_on_bad_icon_and_button_numbers", "crates/js/src/tests.rs::app_alert_titles_are_clipped_and_charged", "crates/ui-egui/tests/it/javascript.rs::every_message_a_script_shows_takes_the_toast_in_turn", "crates/ui-egui/tests/it/forms.rs::a_form_button_opens_its_attached_instructions_in_a_new_tab", "crates/js/src/tests.rs::widget_rect_reads_and_writes_a_four_number_array", "crates/engine/src/tests.rs::javascript_field_rect_moves_first_widget_and_undoes", "crates/js/src/session.rs::timers_fire_in_the_document_realm_until_cleared", "crates/engine/src/live_scripts_tests.rs::a_timer_giving_a_button_another_icon_draws_that_icon_in_its_place", "crates/engine/src/live_scripts_tests.rs::get_ocgs_turns_a_layer_in_the_view"]
 notes = "getOCGs ignores the page filter and always returns every layer or null for no layers. A page-specific request on a layered document produces a console notice. Document-scoped native Boa realms shared by button, console and field events; synchronous calculateNow in CO order; normal captions/icons; rect and appearance/tooltip writeback; effective page boxes; native explicit-button popup/response/alert continuation and viewer requests, including opening or saving attachments from form buttons. Headless js_run has deterministic ordered answers. Where nobody can be asked (the web build, which has no worker), app.alert returns its buttons' safe default (OK alone 1, Yes/No 3, otherwise 2), as closing the dialog does, and app.response and app.popUpMenuEx return null (#4291). A widget's Mouse Enter, Mouse Exit, Mouse Down, Focus and Blur JavaScript run in the app and through js_event (and form_focus for focus), and a check box's or radio button's Mouse Up runs after its click stored the new value (#247); a click in the field being edited, or a press that drags along its text and comes up over it, runs only its Mouse Down and Mouse Up; field.setItems, field.setAction and a bounded Object.prototype.toSource (plain data only) are written back to the document (#269, ported from #344). Partial: web prompt UI, non-normal button faces, widget-indexed Field access, and Will Close / Did Save / Did Print are not implemented; annotation scripting covers only view-only display and appearance changes. See docs/acroform-script-workflows.md for lifecycle, limits and validation scope. app.setInterval/setTimeOut/clearInterval/clearTimeOut (at most 64 timers, 10 ms minimum) fire in the document realm on the viewer clock (js_advance headless); timer alerts and requests go to the console. this.getOCGs() with ocg.name/state/initState turns layers as the Layers panel does."
@@ -7403,11 +7403,11 @@ title = "Export to Excel (.xlsx) with table detection"
 area = "J"
 tier = "P1"
 milestone = "M10"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = ""
+status = "partial"
+commands = ["export.xlsx"]
+tools = ["doc_export_office"]
+evidence = ["crates/export/src/tests.rs::xlsx_is_a_spreadsheet_package_with_tables_numbers_and_merges", "crates/export/src/tests.rs::xlsx_arabic_page_is_a_right_to_left_sheet_with_mirrored_columns", "crates/export/src/tests.rs::xlsx_opens_in_libreoffice", "crates/automation/tests/it/automation.rs::fix_reading_order_through_tools_and_xlsx_export"]
+notes = "One sheet per page (Page 1, Page 2, ...): detected tables become cell grids with merged spans, plain numbers become number cells (codes like 007 and formula-like text stay text), other paragraphs become rows, headings keep size and weight. A right-to-left page (Arabic, Hebrew) gets a right-to-left sheet with mirrored table columns and right-aligned RTL cells. Pictures are left out, as in the Word export; there are no formulas, charts or images, and table detection is the same heuristic the other office exports use, so a borderless layout can be read as paragraphs."
 
 [[feature]]
 id = "create.export-pptx"
@@ -9332,10 +9332,10 @@ area = "M"
 tier = "P1"
 milestone = "M12"
 status = "partial"
-commands = []
-tools = ["accessibility_move_tag"]
-evidence = ["crates/a11y/src/tests.rs::sibling_tags_move_in_reading_order_without_changing_content", "crates/automation/tests/it/automation.rs::accessibility_check_report_and_fixes_through_tools"]
-notes = "The headless tool can move a reachable indirect tag before or after a direct sibling in their parent's /K array as one undoable edit. It preserves page content and rejects ambiguous children. The visual Reading Order tool, inline tags, arbitrary retagging, and moving across parents remain planned."
+commands = ["a11y.reading_order"]
+tools = ["accessibility_fix_reading_order", "accessibility_move_tag"]
+evidence = ["crates/a11y/src/tests.rs::fix_reading_order_puts_sibling_tags_in_page_order", "crates/a11y/src/tests.rs::fix_reading_order_refuses_an_untagged_document", "crates/a11y/src/tests.rs::sibling_tags_move_in_reading_order_without_changing_content", "crates/automation/tests/it/automation.rs::fix_reading_order_through_tools_and_xlsx_export"]
+notes = "Fix reading order reorders every structure parent's children into page reading order (page by page, top to bottom, then along the line; right to left in a right-to-left document) by rewriting the parents' /K arrays, as one undoable edit; page appearance is unchanged and tags that cannot be located on a page keep their place and are counted. The headless tool can also move one reachable indirect tag before or after a direct sibling. The visual drag-on-page Reading Order tool, inline tags, arbitrary retagging, and moving across parents remain planned; the order is inferred from where content is drawn, so the checker's logical reading order rule stays manual."
 
 [[feature]]
 id = "a11y.tags-panel"
@@ -9523,11 +9523,11 @@ title = "Make Accessible guided action"
 area = "M"
 tier = "P1"
 milestone = "M13"
-status = "planned"
-commands = []
-tools = []
-evidence = []
-notes = "Headless review sidecar tools save and reopen human decisions against the exact working PDF SHA-256. The guided GUI action and step-by-step remediation are still missing."
+status = "partial"
+commands = ["actions.make_accessible"]
+tools = ["accessibility_make_accessible", "action_run"]
+evidence = ["crates/automation/tests/it/automation.rs::make_accessible_tags_sets_language_and_reports_what_remains"]
+notes = "Make accessible runs the automatic steps as one undoable edit: tag an untagged document (headings, paragraphs, form fields, annotations; running headers and footers become artifacts), or for a tagged one fix the reading order and mark untagged leftovers as artifacts; set the title and tab order, and the document language when one is given (the GUI uses the interface language only when the document has none; a missing language is never guessed headless). It is also a guided-action step and a built-in action for batches. The result lists the steps, notes on what needs a person, and the checker counts and remaining failed/manual rules before and after. It does not certify accessibility or PDF/UA: alt text, table headers, contrast and the reading order itself still need review, and there is no step-by-step remediation wizard."
 
 [[feature]]
 id = "a11y.setup-assistant"

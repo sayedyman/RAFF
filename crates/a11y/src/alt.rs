@@ -239,7 +239,7 @@ pub(crate) fn is_form(doc: &Document, r: ObjRef, pages: &[pdfcraft_model::Page])
 /// MCR sets `/Pg` of its own) and the stream and id of the content there: the stream is `None` for
 /// the page's own content (no `/Stm`, or one that is one of that page's own streams), else the
 /// `/Stm` as written.
-fn mcids(
+pub(crate) fn mcids(
     doc: &Document,
     d: &Dict,
     page: Option<ObjRef>,
@@ -376,13 +376,13 @@ fn mutation_mcids(doc: &Document, tag: &Dict, page: Option<ObjRef>, pages: &[pdf
 
 /// The page's named property lists (`/Resources /Properties`), which a `BDC` can name instead of
 /// writing its property list inline.
-fn page_properties(doc: &Document, page: &Dict) -> Dict {
+pub(crate) fn page_properties(doc: &Document, page: &Dict) -> Dict {
     let res = page.get(b"Resources").map(|r| doc.resolve(r)).and_then(|r| r.as_dict().cloned()).unwrap_or_default();
     res.get(b"Properties").map(|p| doc.resolve(p)).and_then(|p| p.as_dict().cloned()).unwrap_or_default()
 }
 
 /// The marked-content id a `BDC` opens, whether its property list is inline or named in `props`.
-fn bdc_mcid(doc: &Document, props: &Dict, op: &pdfcraft_content::Op) -> Option<i64> {
+pub(crate) fn bdc_mcid(doc: &Document, props: &Dict, op: &pdfcraft_content::Op) -> Option<i64> {
     match op.operands.get(1)? {
         Object::Dict(d) => d.get(b"MCID").and_then(Object::as_int),
         Object::Name(n) => props.get(n).map(|x| doc.resolve(x)).and_then(|x| x.as_dict().and_then(|d| d.get(b"MCID").and_then(Object::as_int))),
@@ -406,7 +406,7 @@ pub(crate) fn page_content_within(doc: &Document, page: &Dict, budget: &mut Deco
     out
 }
 
-fn union(a: Option<[f64; 4]>, b: [f64; 4]) -> [f64; 4] {
+pub(crate) fn union(a: Option<[f64; 4]>, b: [f64; 4]) -> [f64; 4] {
     match a {
         Some(a) => [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])],
         None => b,

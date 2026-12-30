@@ -18411,3 +18411,80 @@ fn extract_delete_requires_a_destination_and_preserves_its_output() {
         assert_eq!(page_text(&mut a, extracted), ["Page 2"]);
     }
 }
+
+#[test]
+fn make_accessible_tags_sets_language_and_reports_what_remains() {
+    let dir = workdir("make-accessible");
+    let mut a = auto(&dir);
+    let doc = ok(&mut a, "doc_open", json!({ "path": "b.pdf" }))["doc"].as_u64().unwrap();
+    let r = ok(&mut a, "accessibility_make_accessible", json!({ "doc": doc, "language": "ar-EG" }));
+    assert_eq!(r["certifies_accessibility"], false);
+    assert!(r["steps"].as_array().unwrap().iter().any(|s| s.as_str().unwrap().contains("Automatically tag")), "{r}");
+    assert!(r["steps"].as_array().unwrap().iter().any(|s| s.as_str().unwrap().contains("ar-EG")), "{r}");
+    assert!(r["after"]["failed"].as_u64().unwrap() < r["before"]["failed"].as_u64().unwrap(), "{r}");
+    let failed: Vec<&str> = r["remaining_failed"].as_array().unwrap().iter().filter_map(|x| x["rule"].as_str()).collect();
+    assert!(!failed.contains(&"tagged-pdf") && !failed.contains(&"primary-language") && !failed.contains(&"title"), "{failed:?}");
+    let manual: Vec<&str> = r["remaining_manual"].as_array().unwrap().iter().filter_map(|x| x["rule"].as_str()).collect();
+    assert!(manual.contains(&"logical-reading-order"), "reading order stays a manual check: {manual:?}");
+    let tags = ok(&mut a, "accessibility_tags", json!({ "doc": doc }));
+    assert!(tags["count"].as_u64().unwrap() >= 3, "{tags}");
+    // One undo step takes the whole workflow back.
+    ok(&mut a, "edit_undo", json!({ "doc": doc }));
+    let tags = ok(&mut a, "accessibility_tags", json!({ "doc": doc }));
+    assert_eq!(tags["count"], 0, "one undo removes the tags Make accessible added");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn fix_reading_order_through_tools_and_xlsx_export() {
+    let dir = workdir("reading-order-xlsx");
+    // Three paragraphs read Top, Middle, Bottom; the tags list them scrambled.
+    let content = "/P << /MCID 0 >> BDC BT /F1 12 Tf 20 160 Td (Top) Tj ET EMC \
+                   /P << /MCID 1 >> BDC BT /F1 12 Tf 20 120 Td (Middle) Tj ET EMC \
+                   /P << /MCID 2 >> BDC BT /F1 12 Tf 20 80 Td (Bottom) Tj ET EMC";
+    let objs: Vec<String> = vec![
+        "<< /Type /Catalog /Pages 2 0 R /MarkInfo << /Marked true >> /StructTreeRoot 6 0 R >>".into(),
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".into(),
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 4 0 R /StructParents 0 /Resources << /Font << /F1 5 0 R >> >> >>".into(),
+        format!("<< /Length {} >>\nstream\n{content}\nendstream", content.len()),
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".into(),
+        "<< /Type /StructTreeRoot /K 7 0 R /ParentTree 11 0 R >>".into(),
+        "<< /S /Document /P 6 0 R /K [10 0 R 8 0 R 9 0 R] >>".into(),
+        "<< /S /P /P 7 0 R /Pg 3 0 R /K 0 >>".into(),
+        "<< /S /P /P 7 0 R /Pg 3 0 R /K 1 >>".into(),
+        "<< /S /P /P 7 0 R /Pg 3 0 R /K 2 >>".into(),
+        "<< /Nums [0 [8 0 R 9 0 R 10 0 R]] >>".into(),
+    ];
+    let mut out = b"%PDF-1.7\n".to_vec();
+    let mut offsets = Vec::new();
+    for (i, b) in objs.iter().enumerate() {
+        offsets.push(out.len());
+        out.extend_from_slice(format!("{} 0 obj\n{b}\nendobj\n", i + 1).as_bytes());
+    }
+    let xref = out.len();
+    out.extend_from_slice(format!("xref\n0 {}\n0000000000 65535 f \n", objs.len() + 1).as_bytes());
+    for o in offsets {
+        out.extend_from_slice(format!("{o:010} 00000 n \n").as_bytes());
+    }
+    out.extend_from_slice(format!("trailer << /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n", objs.len() + 1).as_bytes());
+    std::fs::write(dir.join("scrambled.pdf"), &out).unwrap();
+
+    let mut a = auto(&dir);
+    let doc = ok(&mut a, "doc_open", json!({ "path": "scrambled.pdf" }))["doc"].as_u64().unwrap();
+    let r = ok(&mut a, "accessibility_fix_reading_order", json!({ "doc": doc }));
+    assert_eq!(r["tags_moved"], 3, "{r}");
+    let order: Vec<u64> = r["tags"].as_array().unwrap().iter().filter_map(|t| t["object"].as_u64()).collect();
+    assert_eq!(order, [7, 8, 9, 10], "Document, Top, Middle, Bottom");
+    let again = ok(&mut a, "accessibility_fix_reading_order", json!({ "doc": doc }));
+    assert_eq!(again["tags_moved"], 0);
+
+    // The same document exports as a real spreadsheet package.
+    let x = ok(&mut a, "doc_export_office", json!({ "doc": doc, "path": "out.xlsx" }));
+    assert_eq!(x["format"], "xlsx");
+    let bytes = std::fs::read(dir.join("out.xlsx")).unwrap();
+    assert!(bytes.starts_with(b"PK") && bytes.windows(10).any(|w| w == b"sheet1.xml"), "a spreadsheet package");
+    // And the console runs a script against the document.
+    let js = ok(&mut a, "js_run", json!({ "doc": doc, "script": "console.println(1 + 2);" }));
+    assert_eq!(js["console"][0], "3", "{js}");
+    std::fs::remove_dir_all(dir).unwrap();
+}
