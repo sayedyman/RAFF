@@ -583,6 +583,7 @@ impl PdfCraftApp {
             "optimize.reduce" => self.reduce_file_size(ctx),
             "help.shortcuts" => self.open_shortcuts(ctx),
             "help.check_updates" => self.check_for_updates(),
+            "help.report_problem" => self.report_problem(ctx),
             "help.about" => self.open_about(craft::ui::patterns::form_dialogs::AboutTab::default()),
             _ => return None,
         }
@@ -964,6 +965,7 @@ impl PdfCraftApp {
             "export.pptx" => self.export_office_dialog(ctx, pdfcraft_engine::compare::OfficeFormat::Pptx),
             "export.html" => self.export_office_dialog(ctx, pdfcraft_engine::compare::OfficeFormat::Html),
             "export.rtf" => self.export_office_dialog(ctx, pdfcraft_engine::compare::OfficeFormat::Rtf),
+            "export.epub" => self.export_pdf_to_epub(ctx),
             "ocr.enhance_camera" => {
                 // The corners start on the document's edges when they can be found, else
                 // inset on the current page (camera_ui::page_input).

@@ -424,6 +424,7 @@ pub const COMMANDS: &[CommandSpec] = &[
     c("export.pptx", "Export to PowerPoint…", FILE, None, Copying, "presentation"),
     c("export.html", "Export to HTML…", FILE, None, Copying, "file-symlink"),
     c("export.rtf", "Export to RTF…", FILE, None, Copying, "file-text"),
+    c("export.epub", "Export to EPUB…", FILE, None, Copying, "book-open"),
     c("app.preferences", "Preferences…", EDIT, Some(Shortcut::cmd(",")), Nothing, "settings"),
     c("tools.js_console", "JavaScript console…", None, Some(Shortcut::cmd("J")), Document, "square-terminal"),
     c("tools.document_js", "Document JavaScripts…", None, None, Modification, "file-code"),
@@ -482,6 +483,7 @@ pub const COMMANDS: &[CommandSpec] = &[
     c("page.properties", "Page properties…", PAGES, None, Modification, "info"),
     c("help.shortcuts", "Keyboard shortcuts", HELP, None, Nothing, "circle-help"),
     c("help.check_updates", "Check for updates", None, None, Nothing, "cloud"),
+    c("help.report_problem", "Report a problem", HELP, None, Nothing, "triangle-alert"),
     c("help.about", "About Raff", HELP, None, Nothing, "info"),
 ];
 

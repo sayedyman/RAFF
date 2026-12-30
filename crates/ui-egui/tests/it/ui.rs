@@ -696,6 +696,7 @@ fn expanded_sidebar_fits_tool_names() {
         "Use guided actions",
         "Prepare for accessibility",
         "Apply PDF standards",
+        "Use JavaScript",
         "Add search index",
     ] {
         let row = tool_row(&h, label).rect();

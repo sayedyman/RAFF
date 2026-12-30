@@ -117,6 +117,17 @@ impl PdfCraftApp {
         crate::dialogs::host::open(self, RaffAbout::new(tab, self.build_version.as_deref()));
     }
 
+    /// Help \u{25b8} Report a problem (and the same button in Settings \u{25b8} About): opens the
+    /// report form in the browser. The form's version question has no prefill entry id
+    /// exposed, so the version goes on the clipboard for pasting into it.
+    pub(crate) fn report_problem(&mut self, ctx: &egui::Context) {
+        ctx.copy_text(pdfcraft_engine::build_info::VERSION.to_owned());
+        self.notify_tr("Version copied \u{2014} paste it into the form");
+        ctx.open_url(egui::OpenUrl::new_tab(
+            "https://docs.google.com/forms/d/e/1FAIpQLScZcTpN1Gii1dDHAXwW0E_31IKC4Qn8pZyLtnfm4cfGIJi7aA/viewform",
+        ));
+    }
+
     /// Copies the version info when the About window's Copy button was pressed.
     pub(crate) fn about_pass(&mut self, _ctx: &egui::Context) {
         let requested = self.dialogs.get_mut::<RaffAbout>().is_some_and(|d| std::mem::take(&mut d.copy_requested));
@@ -149,6 +160,12 @@ mod tests {
     use craft::platform::clipboard::{Clipboard, EventClipboard};
 
     use super::PdfCraftApp;
+
+    #[test]
+    fn report_a_problem_command_runs() {
+        let mut app = PdfCraftApp::for_unit_tests();
+        assert!(app.execute(&egui::Context::default(), "help.report_problem"));
+    }
 
     #[test]
     fn about_copy_keeps_the_report_when_an_older_document_copy_finishes() {

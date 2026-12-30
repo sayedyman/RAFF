@@ -443,6 +443,7 @@ impl PdfCraftApp {
             pending_save: None,
             pinned: Default::default(),
             library: Default::default(),
+            epub_reader: None,
             library_ctx: None,
             pinned_tools: Vec::new(),
             script_messages: std::collections::VecDeque::new(),

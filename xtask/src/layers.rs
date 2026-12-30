@@ -63,6 +63,7 @@ pub const TABLE: &[(&str, Class)] = &[
     ("ocr", Class::Layer(4)),
     ("create", Class::Layer(4)),
     ("export", Class::Layer(4)),
+    ("epub", Class::Layer(4)),
     ("optimize", Class::Layer(4)),
     ("preflight", Class::Layer(4)),
     ("prepress", Class::Layer(4)),
@@ -104,6 +105,10 @@ pub const SIDEWAYS: &[(&str, &str)] = &[
     ("a11y", "preflight"),
     ("prepress", "preflight"),
     ("export", "ocr"),
+    // The EPUB engine typesets through create's image embedding and lowers onto export's
+    // page model, so EPUB exports reuse the Word/HTML/RTF writers.
+    ("epub", "create"),
+    ("epub", "export"),
     ("sign", "security"),
     ("ui-egui", "ui-common"),
     ("ui-egui", "platform"),

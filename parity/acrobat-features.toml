@@ -1800,6 +1800,18 @@ evidence = ["crates/ui-egui/tests/it/links.rs::about_dialog_has_contributors_and
 notes = "Raff About dialog: contributors tab, no upstream Models tab. The running version shown in the dialog has no test since the craft framework port (#8160)."
 
 [[feature]]
+id = "view.report-a-problem"
+title = "Report a problem (Help menu and Settings About, help.report_problem)"
+area = "B"
+tier = "P2"
+milestone = "M3"
+status = "shipped"
+commands = ["help.report_problem"]
+tools = []
+evidence = ["crates/ui-egui/src/dialogs/about.rs::report_a_problem_command_runs"]
+notes = "Opens the Raff report form in the browser and copies the running version to the clipboard for pasting into the form's version question (no prefill entry id is exposed by the form)."
+
+[[feature]]
 id = "view.check-for-updates"
 title = "Check for updates (Settings ▸ About, help.check_updates)"
 area = "B"

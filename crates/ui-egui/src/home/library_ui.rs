@@ -82,6 +82,16 @@ pub struct BookMeta {
     pub favorite: bool,
     #[serde(deserialize_with = "read_status")]
     pub status: Option<Status>,
+    /// EPUB reading position: linear chapter, scroll offset, font size.
+    #[serde(default)]
+    pub epub_chapter: usize,
+    #[serde(default)]
+    pub epub_scroll: f32,
+    #[serde(default)]
+    pub epub_font_size: f32,
+    /// When the EPUB was last opened (Unix seconds), for Continue Reading.
+    #[serde(default)]
+    pub epub_last_opened: i64,
 }
 
 /// The persisted library file.
@@ -122,7 +132,7 @@ pub struct Scanned {
 pub enum LibAsked {
     ChooseFolder,
     Open(String),
-    EpubNotice,
+    OpenEpub(String),
     SelectTool(&'static str),
     UnpinTool(&'static str),
     PinTools,
@@ -315,7 +325,11 @@ fn scan(folder: &str, cached: &[Book]) -> Vec<Scanned> {
         let mtime = std::fs::metadata(p).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs() as i64);
         match by_path.get(key.as_ref()) {
             // Unchanged file: reuse cached metadata and cover, no read/render (Sayed, 28 Dec 2026).
-            Some(book) if book.mtime == mtime && mtime != 0 => Scanned { book: (*book).clone(), cover: load_cover_cache(&book.path) },
+            // A cached book whose cover file is gone rescans, or it would show
+            // the placeholder forever.
+            Some(book) if book.mtime == mtime && mtime != 0 && (book.pages == 0 || cover_cache_file(&book.path).is_some_and(|f| f.exists())) => {
+                Scanned { book: (*book).clone(), cover: load_cover_cache(&book.path) }
+            }
             _ => scan_one(p),
         }
     }).collect()
@@ -356,7 +370,21 @@ fn scan_one(path: &Path) -> Scanned {
     let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| path_str.clone());
     let epub = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("epub"));
     if epub {
-        return Scanned { book: Book { path: path_str, title: stem, author: None, pages: 0, epub: true, mtime }, cover: None };
+        // Real metadata: title, author, chapter count as pages, cover image.
+        let parsed = std::fs::read(path).ok().and_then(|bytes| pdfcraft_epub::parse(&bytes).ok());
+        return match parsed {
+            Some(book) => {
+                let title = if book.metadata.title.trim().is_empty() { stem } else { book.metadata.title.trim().to_string() };
+                let author = book.metadata.creators.first().cloned().filter(|a| !a.trim().is_empty());
+                let chapters = book.chapters.iter().filter(|c| c.linear).count().max(book.chapters.len().min(1));
+                let cover = book.cover_image().and_then(|img| crate::home::epub_ui::decode_rgba(&img.bytes, 408));
+                if let Some((w, h, rgba)) = &cover {
+                    save_cover_cache(&path_str, *w, *h, rgba);
+                }
+                Scanned { book: Book { path: path_str, title, author, pages: chapters, epub: true, mtime }, cover }
+            }
+            None => Scanned { book: Book { path: path_str, title: stem, author: None, pages: 0, epub: true, mtime }, cover: None },
+        };
     }
     let Ok(bytes) = std::fs::read(path) else {
         return Scanned { book: Book { path: path_str, title: stem, author: None, pages: 0, epub: false, mtime }, cover: None };
@@ -1308,8 +1336,11 @@ fn library_view(lib: &mut Library, ui: &mut egui::Ui, progress_map: &HashMap<Str
         ui.horizontal(|ui| {
             ui.label(strong(tl!("Recently read").to_string(), 17.0));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let label = format!("{} {}", tl!("View all"), recent_read.len());
-                if ui.add(egui::Label::new(text(label, 13.0, pal::accent())).sense(egui::Sense::click())).clicked() {
+                if ui
+                    .add(egui::Label::new(text(tl!("View all").to_string(), 13.0, pal::accent())).sense(egui::Sense::click()))
+                    .on_hover_cursor(egui::CursorIcon::PointingHand)
+                    .clicked()
+                {
                     lib.filter_status = Some(Status::Reading);
                 }
             });
@@ -1362,7 +1393,7 @@ fn books_view(lib: &mut Library, ui: &mut egui::Ui, books: &[Book], progress_map
             }
             inner.vertical(|ui| {
                 ui.set_width((width - 420.0).max(160.0));
-                ui.add(egui::Label::new(strong(book.title.clone(), 14.0)).truncate());
+                ui.add(egui::Label::new(strong(book.title.clone(), 14.0)).truncate().selectable(false));
                 let author = book.author.clone().unwrap_or_default();
                 ui.add(egui::Label::new(text(author, 12.0, pal::muted())).truncate());
             });
@@ -1484,7 +1515,7 @@ fn book_grid_layout(avail: f32) -> (usize, f32) {
 
 fn open_book(book: &Book, asked: &mut Vec<LibAsked>) {
     if book.epub {
-        asked.push(LibAsked::EpubNotice);
+        asked.push(LibAsked::OpenEpub(book.path.clone()));
     } else {
         asked.push(LibAsked::Open(book.path.clone()));
     }
@@ -1605,14 +1636,14 @@ fn card(lib: &mut Library, ui: &mut egui::Ui, book: &Book, frac: Option<f32>, wi
     // Title: ONE line, truncated (Sayed, 27 Dec 2026).
     ui.allocate_ui_with_layout(egui::vec2(width, 20.0), egui::Layout::top_down(egui::Align::Min), |ui| {
         ui.set_clip_rect(ui.clip_rect().intersect(ui.max_rect()));
-        ui.add(egui::Label::new(strong(book.title.clone(), 14.0)).truncate());
+        ui.add(egui::Label::new(strong(book.title.clone(), 14.0)).truncate().selectable(false));
     });
     let meta_line = if book.pages > 0 {
         format!("{} {} \u{b7} {}", book.pages, tl!("pages"), if book.epub { "EPUB" } else { "PDF" })
     } else if book.epub { "EPUB".to_string() } else { "PDF".to_string() };
     ui.allocate_ui_with_layout(egui::vec2(width, 18.0), egui::Layout::top_down(egui::Align::Min), |ui| {
         ui.set_clip_rect(ui.clip_rect().intersect(ui.max_rect()));
-        ui.add(egui::Label::new(text(meta_line, 12.0, pal::muted())).truncate());
+        ui.add(egui::Label::new(text(meta_line, 12.0, pal::muted())).truncate().selectable(false));
     });
     // Uniform card layout (Sayed, 28 Dec 2026): every card identical positions/sizes.
     // Progress bar + page/% always shown (0 when unstarted).
@@ -1927,7 +1958,7 @@ mod tests {
         let mut file = LibraryFile { folder: Some("/books".into()), books: HashMap::new(), ..Default::default() };
         file.books.insert(
             "/books/ux.pdf".into(),
-            BookMeta { tags: vec!["UX".into(), "UI".into()], favorite: true, status: Some(Status::Reading) },
+            BookMeta { tags: vec!["UX".into(), "UI".into()], favorite: true, status: Some(Status::Reading), ..Default::default() },
         );
         let text = serde_json::to_string(&file).unwrap_or_default();
         let back: LibraryFile = serde_json::from_str(&text).unwrap_or_default();

@@ -31,6 +31,7 @@ pub(crate) fn interactive_button(ui:&mut egui::Ui,label:&str,size:egui::Vec2,fil
  resp
 }
 
+pub mod epub_ui;
 pub mod library_ui;
 
 /// Draw Home and dispatch what it asked for.
@@ -53,8 +54,29 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
         lib.books
             .iter()
             .filter(|b| b.pages > 0)
-            .filter_map(|b| views_now.iter().find(|v| v.path == b.path).map(|v| (b.path.clone(), (v.page + 1) as f32 / b.pages as f32)))
+            .filter_map(|b| {
+                if b.epub {
+                    let meta = lib.meta.get(&b.path)?;
+                    (meta.epub_last_opened > 0).then(|| (b.path.clone(), ((meta.epub_chapter + 1) as f32 / b.pages as f32).clamp(0.0, 1.0)))
+                } else {
+                    views_now.iter().find(|v| v.path == b.path).map(|v| (b.path.clone(), (v.page + 1) as f32 / b.pages as f32))
+                }
+            })
             .collect()
+    };
+    let reading_order: Vec<(String, usize)> = {
+        let lib = app.library.borrow();
+        let mut epub: Vec<(i64, String, usize)> = lib
+            .books
+            .iter()
+            .filter(|b| b.epub)
+            .filter_map(|b| lib.meta.get(&b.path).filter(|m| m.epub_last_opened > 0).map(|m| (m.epub_last_opened, b.path.clone(), m.epub_chapter)))
+            .collect();
+        epub.sort_by(|a, b| b.0.cmp(&a.0));
+        let mut order: Vec<(String, usize)> = epub.into_iter().map(|(_, p, c)| (p, c)).collect();
+        let seen: std::collections::HashSet<String> = order.iter().map(|(p, _)| p.clone()).collect();
+        order.extend(views_now.iter().filter(|v| !seen.contains(&v.path)).map(|v| (v.path.clone(), v.page)));
+        order
     };
     let data = library_ui::HomeData {
         recent: app
@@ -80,7 +102,7 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                 (f.clone(), files)
             })
             .collect(),
-        reading_order: views_now.iter().map(|v| (v.path.clone(), v.page)).collect(),
+        reading_order,
         dark: match app.theme_preference {
             craft::theme::ModeChoice::Light => false,
             craft::theme::ModeChoice::Dark => true,
@@ -94,7 +116,11 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
         match ask {
             library_ui::LibAsked::ChooseFolder => app.library_choose_folder(),
             library_ui::LibAsked::Open(path) => app.open_recent(&path),
-            library_ui::LibAsked::EpubNotice => app.notify_tr("EPUB reading comes in the next phase of Raff"),
+            library_ui::LibAsked::OpenEpub(path) => {
+                if let Err(e) = app.open_epub_path(&path) {
+                    app.notify_fmt("Couldn't open {name}: {e}", &[("name", &path), ("e", &e)]);
+                }
+            }
             library_ui::LibAsked::SelectTool(id) => {
                 if app.views.is_empty() {
                     // No document: the tool's detail panel fills the main area (drawn
@@ -209,6 +235,7 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
             }
             if page == "about" {
                 let mut check_updates = false;
+                let mut report_problem = false;
                 egui::Frame::new().fill(if data.dark { egui::Color32::from_rgb(0x17,0x17,0x17) } else { egui::Color32::from_rgb(0xFF,0xFE,0xFA) })
                     .stroke(egui::Stroke::new(1.0, if data.dark { egui::Color32::from_rgb(0x29,0x29,0x29) } else { egui::Color32::from_rgb(0xDE,0xDC,0xD3) }))
                     .corner_radius(12.0).inner_margin(egui::Margin::same(24)).show(main, |ui| {
@@ -249,9 +276,18 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                                 check_updates = true;
                             }
                         });
+                        ui.add_space(12.0);
+                        ui.horizontal(|ui| {
+                            if interactive_button(ui, crate::i18n::t("Report a problem"), egui::vec2(220.0,52.0), card, if data.dark {egui::Color32::from_rgb(0xF0,0xEE,0xE8)} else {egui::Color32::from_rgb(0x25,0x27,0x20)}, Some(border), false).clicked() {
+                                report_problem = true;
+                            }
+                        });
                     });
                 if check_updates {
                     app.check_for_updates();
+                }
+                if report_problem {
+                    app.report_problem(ui.ctx());
                 }
             } else if page != "library-folder" {
                 app.show_preferences_page(main, &page);

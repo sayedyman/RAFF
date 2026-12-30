@@ -590,6 +590,8 @@ pub struct PdfCraftApp {
     pub pinned: folders_ui::PinnedFolders,
     /// The Raff library (one books folder, tags, status); shared with the Home section.
     pub library: std::rc::Rc<std::cell::RefCell<crate::home::library_ui::Library>>,
+    /// The EPUB open in the reader, shown in place of Home.
+    pub epub_reader: Option<crate::home::epub_ui::EpubReader>,
     /// Library folder scans running off the UI thread.
     pub(crate) library_jobs: Queue<(), Vec<crate::home::library_ui::Scanned>>,
     /// The egui context, kept so finished cover renders can become textures.
