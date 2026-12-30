@@ -7,7 +7,7 @@ use std::sync::Arc;
 use crate::as_docx::{image_mime, room_for};
 use crate::{Image, Page, Run, Table, hex};
 use craft_pptx::table::{Cell, Table as DmlTable};
-use craft_pptx::text::{Paragraph, Run as DmlRun, RunKind, RunProps, TextBody};
+use craft_pptx::text::{Align, BodyProps, ParaProps, Paragraph, Run as DmlRun, RunKind, RunProps, Spacing, TextBody};
 use craft_pptx::{
     ColorBase, ColorRef, Fill, Geom, Line, MediaId, MediaItem, Plain, Presentation, Rgba, Shape, ShapeId, ShapeKind, Size, Slide, SlideId, Xfrm,
     style::PictureFill,
@@ -69,6 +69,16 @@ fn dml_run(text: &str, size: f64, bold: bool, italic: bool, color: [f64; 3]) -> 
     }
 }
 
+/// A text body with no inset: the shape already stands at the page's margin, and the
+/// default tenth-inch inset pushed every slide's text in from it and narrowed its lines.
+fn text_body(paragraphs: Vec<Paragraph>) -> TextBody {
+    TextBody {
+        body: BodyProps { inset_l: Some(0.0), inset_t: Some(0.0), inset_r: Some(0.0), inset_b: Some(0.0), ..Default::default() },
+        paragraphs,
+        ..Default::default()
+    }
+}
+
 /// Generates a DrawingML table shape with explicit cell borders.
 fn pptx_table(shape_id: u32, t: &Table, x: f64, y: f64, content_w: f64) -> (Shape, f64) {
     let mut edges = t.cols.clone();
@@ -78,7 +88,8 @@ fn pptx_table(shape_id: u32, t: &Table, x: f64, y: f64, content_w: f64) -> (Shap
     let scale = if total_pt > 0.0 { (content_w / total_pt).min(1.0) } else { 1.0 };
     let widths: Vec<f64> = widths_pt.iter().map(|w| (w * scale).max(10.0)).collect();
     let table_w: f64 = widths.iter().sum();
-    let row_h: f64 = 24.0;
+    // Rows share the height the table is drawn with, not a fixed 24 pt.
+    let row_h: f64 = if t.rows.is_empty() { 24.0 } else { ((t.rect[3] - t.rect[1]) / t.rows.len() as f64).clamp(12.0, 200.0) };
     let table_h: f64 = (t.rows.len() as f64 * row_h).min(MAX_ITEM_PT);
 
     let border = Some(Line {
@@ -133,9 +144,16 @@ pub fn pptx(pages: &[Page], title: &str) -> Vec<u8> {
     let pages = if pages.is_empty() { &dummy[..] } else { pages };
 
     let (sw, sh) = pages.first().map_or((720.0, 540.0), |p| (slide_pt(p.width, 720.0), slide_pt(p.height, 540.0)));
-    let mx = (sw / 16.0).clamp(360000.0 / 12700.0, 72.0);
-    let my = (sh / 16.0).clamp(360000.0 / 12700.0, 72.0);
-    let content_w = sw - 2.0 * mx;
+    // The page's own margins where they could be measured, as Word's sections take them;
+    // a sixteenth of the slide put a letter page's text 38 pt from the edge, not 72.
+    let margins = crate::as_word::doc_margins(pages);
+    let (mx, my, content_w) = match margins {
+        Some([ml, mt, mr, _]) => (ml, mt, (sw - ml - mr).max(72.0)),
+        None => {
+            let mx = (sw / 16.0).clamp(360000.0 / 12700.0, 72.0);
+            (mx, (sh / 16.0).clamp(360000.0 / 12700.0, 72.0), sw - 2.0 * mx)
+        }
+    };
 
     let mut global_media: Vec<(String, &Image)> = Vec::new();
     // Shared picture bytes remain alive throughout export; only admitted media enter this map.
@@ -145,11 +163,20 @@ pub fn pptx(pages: &[Page], title: &str) -> Vec<u8> {
 
     for (slide_idx, p) in pages.iter().enumerate() {
         let (tables, consumed) = crate::tables(&p.blocks, &p.rules);
+        // The title is the largest text at the top of the page. The largest text anywhere
+        // lifted a section heading from the foot of a page to the top of its slide, out
+        // of order, and left the text above it below.
+        let page_top = p.blocks.iter().map(|b| b.rect[3]).fold(f64::NEG_INFINITY, f64::max);
         let title_idx = p
             .blocks
             .iter()
             .enumerate()
-            .filter(|(i, b)| !consumed.get(*i).copied().unwrap_or(false) && !b.text.trim().is_empty())
+            .filter(|(i, b)| {
+                !consumed.get(*i).copied().unwrap_or(false)
+                    && !b.text.trim().is_empty()
+                    && b.size >= body * 1.25
+                    && b.rect[3] >= page_top - 2.0
+            })
             .max_by(|(_, a), (_, b)| a.size.total_cmp(&b.size))
             .map(|(i, _)| i);
 
@@ -158,8 +185,11 @@ pub fn pptx(pages: &[Page], title: &str) -> Vec<u8> {
         let skip: Vec<bool> = (0..p.blocks.len()).map(|bi| Some(bi) == title_idx || consumed.get(bi).copied().unwrap_or(false)).collect();
         for runs in crate::flowing_paragraphs(&p.blocks, &skip, body) {
             let Some(first) = runs.first().map(|r| r.block) else { continue };
+            let x0 = runs.iter().map(|r| r.block.rect[0]).fold(first.rect[0], f64::min);
             let x1 = runs.iter().map(|r| r.block.rect[2]).fold(first.rect[2], f64::max);
-            parts.push(([first.rect[0], first.rect[1], x1, first.rect[3]], first.size, SlideBodyItem::Para(runs)));
+            let y0 = runs.iter().map(|r| r.block.rect[1]).fold(first.rect[1], f64::min);
+            let y1 = runs.iter().map(|r| r.block.rect[3]).fold(first.rect[3], f64::max);
+            parts.push(([x0, y0, x1, y1], first.size, SlideBodyItem::Para(runs)));
         }
         for t in tables {
             parts.push((t.rect, 11.0, SlideBodyItem::Table(t)));
@@ -173,9 +203,25 @@ pub fn pptx(pages: &[Page], title: &str) -> Vec<u8> {
         let mut shapes: Vec<Shape> = Vec::new();
         let mut shape_id = 2u32;
 
+        // The foot of the last item placed, for the next item's space before (as Word).
+        let mut prev_bottom: Option<f64> = None;
         if let Some(title_block) = title_idx.and_then(|ti| p.blocks.get(ti)) {
-            let title_h = height_pt((title_block.size * 1.5).max(36.0));
+            // Height for the lines the title wraps to at its own size: one line's height
+            // for a three-line title laid the body text over it.
+            let chars_per_line = (content_w / (0.52 * title_block.size.max(1.0))).max(8.0);
+            let lines = (title_block.text.chars().count() as f64 / chars_per_line).ceil().max(1.0);
+            let title_h = height_pt((lines * title_block.size * 1.34).max(36.0));
             let title_run = dml_run(&title_block.text, title_block.size, title_block.bold, title_block.italic, title_block.color);
+            let rtl = crate::layout::text_is_rtl(&title_block.text);
+            let centred = ((title_block.rect[0] + title_block.rect[2]) - p.width).abs() < 0.1 * p.width
+                && title_block.rect[0] > mx + 0.07 * content_w;
+            let title_props = ParaProps {
+                rtl: rtl.then_some(true),
+                align: if centred { Some(Align::Center) } else if rtl { Some(Align::Right) } else { None },
+                line_spacing: Some(Spacing::Pct(1.16)),
+                space_after: Some(Spacing::Pts(0.0)),
+                ..Default::default()
+            };
             shapes.push(Shape {
                 id: ShapeId(shape_id),
                 name: format!("Title {shape_id}"),
@@ -184,11 +230,12 @@ pub fn pptx(pages: &[Page], title: &str) -> Vec<u8> {
                 geom: Geom::Preset { name: "rect".into(), adj: Vec::new() },
                 fill: Some(Fill::None),
                 text_box: true,
-                text: Some(TextBody { paragraphs: vec![Paragraph { runs: vec![title_run], ..Default::default() }], ..Default::default() }),
+                text: Some(text_body(vec![Paragraph { props: title_props, runs: vec![title_run], ..Default::default() }])),
                 ..Default::default()
             });
             shape_id += 1;
-            current_y = (current_y + title_h + 18.0).min(MAX_ITEM_PT);
+            current_y = (current_y + title_h).min(MAX_ITEM_PT);
+            prev_bottom = Some(title_block.rect[1]);
         }
 
         let mut i = 0;
@@ -199,11 +246,39 @@ pub fn pptx(pages: &[Page], title: &str) -> Vec<u8> {
                     let mut est_h_pt = 0.0;
                     while let Some(SlideBodyItem::Para(runs)) = items.get(i) {
                         let dml_runs = runs.iter().map(|r| dml_run(&r.text, r.block.size, r.block.bold, r.block.italic, r.block.color)).collect();
-                        paragraphs.push(Paragraph { runs: dml_runs, ..Default::default() });
-                        let len = runs.iter().map(|r| r.text.len()).fold(0usize, usize::saturating_add);
+                        let text: String = runs.iter().map(|r| r.text.as_str()).collect();
                         let size = runs.iter().map(|r| r.block.size).fold(10.0, f64::max);
-                        let lines = (len as f64 / 60.0).ceil().max(1.0);
-                        est_h_pt += (size * 1.3) * lines + 6.0;
+                        let top = runs.iter().map(|r| r.block.rect[3]).fold(f64::NEG_INFINITY, f64::max);
+                        let bottom = runs.iter().map(|r| r.block.rect[1]).fold(f64::INFINITY, f64::min);
+                        // Space before from the gap the page leaves, as in Word; a fixed
+                        // 6 pt after every paragraph is what stretched the export.
+                        let above = prev_bottom.unwrap_or(p.height - my);
+                        let space = (above - top - 0.3 * size).clamp(0.0, 42.0);
+                        let rtl = crate::layout::text_is_rtl(&text);
+                        let mut props = ParaProps {
+                            rtl: rtl.then_some(true),
+                            align: rtl.then_some(Align::Right),
+                            line_spacing: Some(Spacing::Pct(1.16)),
+                            space_before: Some(Spacing::Pts(space)),
+                            space_after: Some(Spacing::Pts(0.0)),
+                            ..Default::default()
+                        };
+                        if crate::flow::list_item(&text) && runs.len() > 1 && !rtl {
+                            let text_edge = runs[1..].iter().map(|r| r.block.rect[0]).fold(f64::INFINITY, f64::min);
+                            let indent = text_edge - mx;
+                            if indent > 6.0 && indent < 144.0 {
+                                props.margin_left = Some(indent);
+                                props.indent = Some((runs[0].block.rect[0] - text_edge).clamp(-72.0, 0.0));
+                            }
+                        }
+                        paragraphs.push(Paragraph { props, runs: dml_runs, ..Default::default() });
+                        let len = text.chars().count();
+                        let chars_per_line = (content_w / (0.5 * size.max(1.0))).max(8.0);
+                        let lines = (len as f64 / chars_per_line).ceil().max(1.0);
+                        est_h_pt += (size * 1.34) * lines + space;
+                        if bottom.is_finite() {
+                            prev_bottom = Some(bottom);
+                        }
                         i += 1;
                     }
                     let box_h = height_pt(est_h_pt);
@@ -215,7 +290,7 @@ pub fn pptx(pages: &[Page], title: &str) -> Vec<u8> {
                         geom: Geom::Preset { name: "rect".into(), adj: Vec::new() },
                         fill: Some(Fill::None),
                         text_box: true,
-                        text: Some(TextBody { paragraphs, ..Default::default() }),
+                        text: Some(text_body(paragraphs)),
                         ..Default::default()
                     });
                     shape_id += 1;
@@ -256,6 +331,9 @@ pub fn pptx(pages: &[Page], title: &str) -> Vec<u8> {
                     i += 1;
                 }
                 SlideBodyItem::Table(t) => {
+                    let gap = (prev_bottom.unwrap_or(p.height - my) - t.rect[3] - 3.3).clamp(0.0, 42.0);
+                    current_y = (current_y + gap).min(MAX_ITEM_PT);
+                    prev_bottom = Some(t.rect[1]);
                     let (table_shape, table_h) = pptx_table(shape_id, t, mx, current_y, content_w);
                     shapes.push(table_shape);
                     shape_id += 1;

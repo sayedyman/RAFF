@@ -1602,6 +1602,66 @@ fn a_bulleted_list_is_paragraphs_not_a_table() {
     }
 }
 
+/// A list as Google Docs draws one: the marker carries a zero-width space, the item opens
+/// with a bold lead-in, and the rest is one block of several lines starting at the wrapped
+/// lines' edge. Marker, lead-in and text are one paragraph, in that order, in every
+/// format: not a bullet alone, its text, then the lead-in as a heading, and not a table.
+#[test]
+fn a_google_docs_list_item_is_one_paragraph() {
+    let item = |marker: &str, lead: &str, rest: &str, y: f64| {
+        vec![
+            line(marker, 90.0, 100.0, y),
+            Block { bold: true, ..line(lead, 108.0, 180.0, y) },
+            Block { rect: [108.0, y - 42.0, 540.0, y + 12.0], ..line(rest, 108.0, 540.0, y) },
+        ]
+    };
+    let mut blocks = item("\u{25CF}\u{200B}", "Decoupled Reach:", "we have transitioned to interest media and it runs on.", 686.0);
+    blocks.extend(item("1.\u{200B}", "Categorization:", "run polls to segment the audience by stage.", 616.0));
+    assert_eq!(
+        word_texts(blocks.clone()),
+        [
+            "\u{25CF} Decoupled Reach: we have transitioned to interest media and it runs on.",
+            "1. Categorization: run polls to segment the audience by stage."
+        ]
+    );
+    let p = Page { width: 612.0, height: 792.0, blocks, ..Page::default() };
+    let h = html(std::slice::from_ref(&p), "List");
+    assert!(!h.contains("<table>") && !h.contains('\u{200B}'), "{h}");
+    // The item hangs from its text edge in Word, its marker in the indent.
+    let xml = part(&docx(&[p], "List"), "word/document.xml");
+    assert!(xml.contains("<w:ind w:left=\"720\" w:hanging=\"360\"/>"), "{xml}");
+}
+
+/// Paragraph spacing in Word is the gap the page leaves, not a fixed style allowance:
+/// tight lines get none and a paragraph gap keeps its size.
+#[test]
+fn word_paragraph_spacing_follows_the_page() {
+    let blocks = vec![
+        line("First paragraph of the report, set at the top of the page.", 72.0, 540.0, 700.0),
+        line("Second paragraph, after a paragraph gap.", 72.0, 540.0, 660.0),
+        line("Third, tight below the second.", 72.0, 540.0, 646.0),
+    ];
+    let p = Page { width: 612.0, height: 792.0, blocks, ..Page::default() };
+    let xml = part(&docx(&[p], "Spacing"), "word/document.xml");
+    // 700 - 672 - 3 = 25 pt before the second paragraph; none before the tight third.
+    assert!(xml.contains("w:before=\"500\""), "{xml}");
+    assert!(xml.contains("w:before=\"0\" w:after=\"0\""), "{xml}");
+}
+
+/// Rich HTML marks right-to-left paragraphs and dresses the page at its own width.
+#[test]
+fn rich_html_marks_arabic_paragraphs_rtl() {
+    let p = Page {
+        width: 612.0,
+        height: 792.0,
+        blocks: vec![line("\u{627}\u{644}\u{633}\u{644}\u{627}\u{645} \u{639}\u{644}\u{64A}\u{643}\u{645}", 400.0, 540.0, 700.0)],
+        ..Page::default()
+    };
+    let h = html(&[p], "Arabic");
+    assert!(h.contains("<p dir=\"rtl\">"), "{h}");
+    assert!(h.contains("width:612pt"), "{h}");
+}
+
 /// A dash in a table row stands for "none": it is a cell like the others, not a bullet, so the
 /// table keeps all its rows.
 #[test]

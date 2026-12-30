@@ -109,6 +109,7 @@ mod platform;
 #[cfg(not(target_arch = "wasm32"))]
 mod script_dialog;
 mod state;
+pub(crate) mod theme;
 mod tools;
 mod workflows;
 

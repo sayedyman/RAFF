@@ -987,13 +987,26 @@ impl PdfCraftApp {
         // `prepare_raw_input` (app/frame.rs), before the runtime's key stage
         // translates the press into the command. Consuming the key here, in the
         // UI pass, was too late and never worked (Sayed, 29 Dec 2026).
-        // Every button shows the pointing hand on hover (Sayed, 28 Dec 2026).
-        // theme::apply sets this too, but the framework root env rewrites the
-        // style each frame, so set it here, after that and before any drawing.
-        ui.ctx().global_style_mut(|s| s.visuals.interact_cursor = Some(egui::CursorIcon::PointingHand));
-        let style = ui.ctx().global_style();
-        ui.ctx().set_style_of(egui::Theme::Light, style.clone());
-        ui.ctx().set_style_of(egui::Theme::Dark, style);
+        // Every button shows the pointing hand on hover (Sayed, 28 Dec 2026), and
+        // egui's own visuals follow the resolved Raff mode: the framework root env
+        // rewrites the style each frame and leaves egui's palette to the app, so
+        // without this every raw egui surface stayed on egui's dark default in
+        // light mode — the document tab above all (Sayed, 30 Dec 2026). Set here,
+        // after that rewrite and before any drawing.
+        let kind = match self.theme_preference {
+            craft::theme::ModeChoice::Light => crate::theme::ThemeKind::Light,
+            craft::theme::ModeChoice::Dark => crate::theme::ThemeKind::Dark,
+            _ => {
+                if craft::ui::runtime::env::system_appearance(ui.ctx()).appearance.mode
+                    == Some(craft::theme::Mode::Light)
+                {
+                    crate::theme::ThemeKind::Light
+                } else {
+                    crate::theme::ThemeKind::Dark
+                }
+            }
+        };
+        crate::theme::sync_egui(ui, kind);
         // Ctrl+S / Ctrl+P / Ctrl+D must always reach Save/Print/Properties with a
         // document open (Sayed, 28 Dec 2026); consume so nothing else eats them.
         if self.active.is_some() {

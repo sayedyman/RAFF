@@ -168,13 +168,15 @@ fn title_bar(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
             let home_resp = ui.interact(home_rect, ui.scope_id().with("library-home"), egui::Sense::click());
             let home_resp = home_resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(tl!("Home"));
             home_resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, tl!("Home")));
-            let visuals = ui.visuals().clone();
-            let fill = if home_resp.hovered() { visuals.widgets.hovered.bg_fill } else { visuals.widgets.inactive.bg_fill };
+            // Raff tokens, not egui's visuals: the home square stayed dark in
+            // light mode with the tab (Sayed, 30 Dec 2026).
+            let t = crate::theme::Tokens::get(ui.ctx());
+            let fill = if home_resp.hovered() { t.hover } else { t.card };
             let painter = ui.painter();
             painter.rect(home_rect, egui::CornerRadius::same(8), fill,
-                egui::Stroke::new(1.0, visuals.widgets.inactive.bg_stroke.color), egui::StrokeKind::Inside);
+                egui::Stroke::new(1.0, t.border), egui::StrokeKind::Inside);
             let c = home_rect.center();
-            let icon = egui::Stroke::new(1.8, visuals.weak_text_color());
+            let icon = egui::Stroke::new(1.8, t.text_muted);
             // House outline: roof, walls and door, centred like the Figma glyph.
             painter.add(egui::Shape::line(vec![
                 egui::pos2(c.x - 8.0, c.y - 1.0), egui::pos2(c.x, c.y - 8.5), egui::pos2(c.x + 8.0, c.y - 1.0),

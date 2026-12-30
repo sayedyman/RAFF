@@ -258,8 +258,11 @@ pub(crate) const MAX_COLS: usize = 63;
 const INLINE_GAP: f64 = 0.5;
 
 /// How many blocks ending near a block's start are looked at to find the one it continues; a
-/// page laid out so that many end at the same place stays quick.
-const CONTINUATION_PROBE: usize = 64;
+/// page laid out so that many end at the same place stays quick. A page of Arabic text
+/// reaches the exporter as hundreds of word-sized blocks, many ending at one x on
+/// different lines: at 64 the block a word continues was past the probe, every word
+/// stood alone, and table detection read the lines as a many-column table.
+const CONTINUATION_PROBE: usize = 512;
 
 /// How far (as a fraction of the font size) the block before may end past where a block starts
 /// and still be the one it continues: a slanted italic's box leans into the next word by about a
@@ -315,8 +318,51 @@ fn continued_from(blocks: &[Block]) -> Vec<Option<usize>> {
         })
         .collect();
     for (bullet, text) in super::flow::bullet_items(blocks) {
-        if let Some(slot @ None) = from.get_mut(text) {
-            *slot = Some(bullet);
+        // A marker at the far end of its line joins its item's paragraph as its last
+        // run; one at the start is the paragraph's head and the text runs on from it.
+        let at_end = match (blocks.get(bullet), blocks.get(text)) {
+            (Some(b), Some(t)) => line_span(b.rect, rtl).0 > line_span(t.rect, rtl).0,
+            _ => false,
+        };
+        let (joiner, head) = if at_end { (bullet, text) } else { (text, bullet) };
+        if let Some(slot @ None) = from.get_mut(joiner) {
+            *slot = Some(head);
+        }
+    }
+    // A block of several lines whose first line runs on from a lead-in on that line (a bold
+    // "Decoupled Reach:" and then the item's text): the block's box starts at its wrapped
+    // lines' edge, where the lead-in also starts, so the start-where-it-ends test above
+    // never sees the join and the lead-in came out a paragraph of its own, after its text.
+    // The lead-in is one line, at the block's start edge, on its top line, ending inside it.
+    let mut budget = 1_000_000usize;
+    for (bi, b) in blocks.iter().enumerate() {
+        if from.get(bi).copied().flatten().is_some() || b.rotation.abs() > 0.1 || !(b.size > 0.0) {
+            continue;
+        }
+        if b.rect[3] - b.rect[1] <= 1.6 * b.size {
+            continue;
+        }
+        let (b_start, b_end) = line_span(b.rect, rtl);
+        let mut lead: Option<usize> = None;
+        for (ai, a) in blocks.iter().enumerate() {
+            if budget == 0 {
+                break;
+            }
+            budget -= 1;
+            if ai == bi || a.rotation.abs() > 0.1 || (a.size - b.size).abs() > 0.5 || a.rect[3] - a.rect[1] > 1.6 * a.size.max(1.0) {
+                continue;
+            }
+            let (a_start, a_end) = line_span(a.rect, rtl);
+            let on_top_line = a.rect[3] <= b.rect[3] + 2.0 && a.rect[1] > b.rect[3] - 1.8 * b.size;
+            if on_top_line && (a_start - b_start).abs() <= 2.0 && a_end < b_end - b.size && a_end > a_start {
+                // The widest such lead-in is the one the text runs on from.
+                if lead.is_none_or(|li| blocks.get(li).is_some_and(|l| line_span(l.rect, rtl).1 < a_end)) {
+                    lead = Some(ai);
+                }
+            }
+        }
+        if let (Some(ai), Some(slot @ None)) = (lead, from.get_mut(bi)) {
+            *slot = Some(ai);
         }
     }
     from
@@ -349,7 +395,14 @@ pub(crate) fn paragraphs<'a>(blocks: &'a [Block], skip: &[bool]) -> Vec<Vec<Run<
     // first and has its paragraph already, and the links cannot form a cycle.
     let mut order: Vec<(f64, usize)> =
         blocks.iter().enumerate().filter(|(i, _)| !skipped(*i)).map(|(i, b)| (line_span(b.rect, rtl).0, i)).collect();
-    order.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    // At one start edge, the higher and narrower block first: a lead-in before the
+    // multi-line block that runs on from it, so its paragraph exists when that block joins.
+    order.sort_by(|a, b| {
+        a.0.total_cmp(&b.0)
+            .then(blocks[b.1].rect[3].total_cmp(&blocks[a.1].rect[3]))
+            .then((blocks[a.1].rect[2] - blocks[a.1].rect[0]).total_cmp(&(blocks[b.1].rect[2] - blocks[b.1].rect[0])))
+            .then(a.1.cmp(&b.1))
+    });
     // Each block's paragraph, named by its first block, and each paragraph's blocks in order.
     let mut head: Vec<usize> = (0..blocks.len()).collect();
     let mut members: Vec<Vec<usize>> = vec![Vec::new(); blocks.len()];
@@ -360,7 +413,14 @@ pub(crate) fn paragraphs<'a>(blocks: &'a [Block], skip: &[bool]) -> Vec<Vec<Run<
             .copied()
             .flatten()
             .filter(|ai| !skipped(*ai))
-            .filter(|ai| blocks.get(*ai).is_some_and(|a| line_span(a.rect, rtl).0.total_cmp(&x0).is_lt() && (a.rotation - b.rotation).abs() <= 0.1))
+            .filter(|ai| {
+                blocks.get(*ai).is_some_and(|a| {
+                    // Earlier on the line, or the lead-in a multi-line block runs on from,
+                    // which starts at that block's own start edge (see `continued_from`).
+                    let lead_in = (line_span(a.rect, rtl).0 - x0).abs() <= 2.0 && a.rect[3] >= b.rect[3] - 2.0;
+                    (line_span(a.rect, rtl).0.total_cmp(&x0).is_lt() || lead_in) && (a.rotation - b.rotation).abs() <= 0.1
+                })
+            })
             .and_then(|ai| head.get(ai).copied());
         let h = joined.unwrap_or(bi);
         if let Some(slot) = head.get_mut(bi) {
@@ -373,7 +433,40 @@ pub(crate) fn paragraphs<'a>(blocks: &'a [Block], skip: &[bool]) -> Vec<Vec<Run<
     members
         .into_iter()
         .filter(|m| !m.is_empty())
-        .map(|m| {
+        .map(|mut m| {
+            // Runs in reading order: line by line from the top, along each line from its
+            // start edge. A multi-line block's top is its first line's, so a lead-in on
+            // that line (same top, ending sooner) comes before the block it opens, and a
+            // raised footnote marker stays after the heading it follows.
+            m.sort_by(|&a, &b| blocks[b].rect[3].total_cmp(&blocks[a].rect[3]));
+            let mut lines: Vec<Vec<usize>> = Vec::new();
+            for bi in m {
+                let b = &blocks[bi];
+                match lines.last_mut() {
+                    Some(line)
+                        if line.first().is_some_and(|&fi| {
+                            let f = &blocks[fi];
+                            f.rect[3].min(b.rect[3]) - f.rect[1].max(b.rect[1])
+                                > 0.5 * (f.rect[3] - f.rect[1]).min(b.rect[3] - b.rect[1])
+                        }) =>
+                    {
+                        line.push(bi);
+                    }
+                    _ => lines.push(vec![bi]),
+                }
+            }
+            let m: Vec<usize> = lines
+                .into_iter()
+                .flat_map(|mut line| {
+                    line.sort_by(|&a, &b| {
+                        line_span(blocks[a].rect, rtl)
+                            .0
+                            .total_cmp(&line_span(blocks[b].rect, rtl).0)
+                            .then(line_span(blocks[a].rect, rtl).1.total_cmp(&line_span(blocks[b].rect, rtl).1))
+                    });
+                    line
+                })
+                .collect();
             let mut runs: Vec<Run<'a>> = Vec::with_capacity(m.len());
             for b in m.into_iter().filter_map(|bi| blocks.get(bi)) {
                 if let Some(prev) = runs.last_mut()
@@ -382,11 +475,15 @@ pub(crate) fn paragraphs<'a>(blocks: &'a [Block], skip: &[bool]) -> Vec<Vec<Run<
                     && (prev.block.space_around[1]
                         || b.space_around[0]
                         || direction_change(&prev.text, &b.text)
-                        || line_span(b.rect, rtl).0 - line_span(prev.block.rect, rtl).1 > b.size * WORD_GAP)
+                        || line_span(b.rect, rtl).0 - line_span(prev.block.rect, rtl).1 > b.size * WORD_GAP
+                        // A lead-in running into a multi-line block: the block's box starts
+                        // at its wrapped edge, behind the lead-in, so no gap shows where
+                        // the word space between them was.
+                        || (b.rect[3] - b.rect[1] > 1.6 * b.size && line_span(prev.block.rect, rtl).1 > line_span(b.rect, rtl).0))
                 {
                     prev.text.push(' ');
                 }
-                runs.push(Run { block: b, text: b.text.clone() });
+                runs.push(Run { block: b, text: b.text.chars().filter(|c| !super::flow::ignorable(*c)).collect() });
             }
             runs
         })
@@ -620,7 +717,15 @@ pub(crate) fn tables(blocks: &[Block], rules: &[[f64; 4]]) -> (Vec<Table>, Vec<b
                 let b = &blocks[bi];
                 let Some(slot) = edges.iter().position(|e| (*e - b.rect[0]).abs() <= COL_TOL) else { continue };
                 let span = edges[slot + 1..].iter().filter(|e| **e > b.rect[0] + COL_TOL && **e < b.rect[2] - COL_TOL).count() + 1;
-                let cell = Cell { text: b.text.trim().to_string(), size: b.size, bold: b.bold, italic: b.italic, color: b.color, span, font: b.font.clone() };
+                let cell = Cell {
+                    text: b.text.chars().filter(|c| !super::flow::ignorable(*c)).collect::<String>().trim().to_string(),
+                    size: b.size,
+                    bold: b.bold,
+                    italic: b.italic,
+                    color: b.color,
+                    span,
+                    font: b.font.clone(),
+                };
                 match slots.get_mut(slot) {
                     Some(Some((c, sources))) => {
                         c.text.push(' ');
@@ -895,7 +1000,11 @@ pub(crate) fn items(pages: &[Page]) -> Vec<Item<'_>> {
                 let x0 = runs.iter().map(|r| r.block.rect[0]).fold(first.rect[0], f64::min);
                 let x1 = runs.iter().map(|r| r.block.rect[2]).fold(first.rect[2], f64::max);
                 let lvl = para_level(&runs, body);
-                Some(([x0, first.rect[1], x1, first.rect[3]], first.size, Item::Para(runs, lvl)))
+                // The whole paragraph's box, not its first line's: reading order measures
+                // the gap below it from its last line.
+                let y0 = runs.iter().map(|r| r.block.rect[1]).fold(first.rect[1], f64::min);
+                let y1 = runs.iter().map(|r| r.block.rect[3]).fold(first.rect[3], f64::max);
+                Some(([x0, y0, x1, y1], first.size, Item::Para(runs, lvl)))
             })
             .collect();
         parts.extend(tables.into_iter().map(|t| (t.rect, body, Item::Table(t))));

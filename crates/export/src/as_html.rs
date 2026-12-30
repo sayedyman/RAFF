@@ -122,7 +122,86 @@ fn html_with_mode(pages: &[Page], title: &str, simple: bool, language: Option<&s
             Item::PageBreak => blocks.push(HtmlBlock::PageBreak),
         }
     }
-    html::render(&blocks, title, simple, language_tag(language))
+    let rendered = html::render(&blocks, title, simple, language_tag(language));
+    if simple {
+        return rendered;
+    }
+    rich_page_style(rendered, pages, &items)
+}
+
+/// The rich export dressed as the page it came from: its width and margins, its body and
+/// heading sizes, its line pitch, and right-to-left paragraphs marked as such. The shared
+/// renderer's own dress (a 46em column at 1.45 line height, no direction) made an
+/// 11-page report a long scroll in a different typeface, and Arabic paragraphs sat at
+/// the left edge with their punctuation at the wrong end.
+fn rich_page_style(rendered: String, pages: &[Page], items: &[Item<'_>]) -> String {
+    let body = super::layout::body_size(pages);
+    let size_of = |want: u8| -> f64 {
+        let mut sizes: Vec<f64> = items
+            .iter()
+            .filter_map(|it| match it {
+                Item::Para(runs, lvl) if *lvl == want => runs.iter().map(|r| r.block.size).fold(0.0, f64::max).into(),
+                _ => None,
+            })
+            .filter(|s: &f64| s.is_finite() && *s > 0.0)
+            .collect();
+        sizes.sort_by(f64::total_cmp);
+        sizes.get(sizes.len() / 2).copied().unwrap_or(body)
+    };
+    let (h1, h2) = (size_of(1), size_of(2));
+    let page_w = pages.first().map_or(612.0, |p| if p.width.is_finite() && p.width > 0.0 { p.width } else { 612.0 });
+    let [ml, mt, mr, _] = super::as_word::doc_margins(pages).unwrap_or([72.0, 72.0, 72.0, 72.0]);
+    let css = format!(
+        "body{{width:{page_w:.0}pt;max-width:96vw;margin:0 auto;padding:{mt:.0}pt {mr:.0}pt {mt:.0}pt {ml:.0}pt;box-sizing:border-box;\
+         font-family:Arial,Helvetica,sans-serif;font-size:{body:.1}pt;line-height:1.34;color:#000}}\
+         p{{margin:0 0 8pt}}h1{{font-size:{h1:.1}pt;line-height:1.34;margin:14pt 0 10pt}}\
+         h2{{font-size:{h2:.1}pt;line-height:1.34;margin:14pt 0 8pt}}\
+         img{{max-width:100%}}hr{{border:0;border-top:1px solid #ccc;margin:18pt 0}}\
+         table{{border-collapse:collapse;width:100%;margin:8pt 0}}td,th{{border:1px solid #999;padding:5pt;vertical-align:top}}\
+         [dir=rtl]{{text-align:right}}"
+    );
+    let styled = match (rendered.find("<style>"), rendered.find("</style>")) {
+        (Some(a), Some(b)) if b > a => format!("{}<style>{css}</style>{}", &rendered[..a], &rendered[b + "</style>".len()..]),
+        _ => rendered,
+    };
+    mark_rtl(styled)
+}
+
+/// `dir="rtl"` on every paragraph, heading and cell whose text reads right to left, so
+/// the browser aligns it at the right edge and puts its punctuation where it belongs.
+/// The text itself is already in logical order; this only names its direction.
+fn mark_rtl(html: String) -> String {
+    let mut out = String::with_capacity(html.len() + 256);
+    let mut rest = html.as_str();
+    while let Some(open) = rest.find('<') {
+        out.push_str(&rest[..open]);
+        let tail = &rest[open..];
+        let tag = ["<p>", "<p ", "<h1>", "<h1 ", "<h2>", "<h2 ", "<h3>", "<h3 ", "<td>", "<td ", "<th>", "<th "]
+            .iter()
+            .find(|t| tail.starts_with(**t));
+        match tag {
+            Some(tag) => {
+                let close = tail.find('>').map_or(tail.len(), |i| i + 1);
+                let end = tail[close..].find('<').map_or(tail.len(), |i| close + i);
+                // The whole element, nested emphasis included, decides its direction.
+                let name = &tag[1..tag.len() - 1].trim_end();
+                let element_end = tail.find(&format!("</{name}>")).map_or(end, |i| i);
+                if tail[close..element_end].chars().any(super::layout::is_rtl_char) {
+                    out.push_str(&format!("<{name} dir=\"rtl\""));
+                    out.push_str(&tail[1 + name.len()..close]);
+                } else {
+                    out.push_str(&tail[..close]);
+                }
+                rest = &tail[close..];
+            }
+            None => {
+                out.push('<');
+                rest = &tail[1..];
+            }
+        }
+    }
+    out.push_str(rest);
+    out
 }
 
 #[cfg(test)]

@@ -679,18 +679,17 @@ fn every_catalog_tool_is_listed_after_view_more() {
     }
 }
 
-/// The expanded sidebar fits the provider badge alongside the longest tool names, including
-/// the pin affordance revealed on hover. Check the painted bounds as well as the accessible text.
+/// The expanded sidebar fits the longest tool names, including the pin affordance revealed
+/// on hover. Check the painted bounds as well as the accessible text.
 #[test]
-fn expanded_sidebar_fits_tool_names_and_the_optional_badge() {
+fn expanded_sidebar_fits_tool_names() {
     let mut h = harness(|_| {});
     h.set_size(egui::vec2(1400.0, 1400.0));
     h.run_steps(3);
     h.get_by_label("View more").click();
     h.run_steps(4);
-    tool_row(&h, "AI assistant").hover();
+    tool_row(&h, "Use print production").hover();
     h.run_steps(3);
-    let ai = tool_row(&h, "AI assistant").rect();
     let text = painted_text(&h);
     for label in [
         "Use print production",
@@ -698,13 +697,10 @@ fn expanded_sidebar_fits_tool_names_and_the_optional_badge() {
         "Prepare for accessibility",
         "Apply PDF standards",
         "Add search index",
-        "AI assistant",
-        "Optional",
     ] {
-        let row = if label == "Optional" { ai } else { tool_row(&h, label).rect() };
+        let row = tool_row(&h, label).rect();
         assert!(text.iter().any(|(words, elided, rect)| words == label && !elided && row.contains_rect(*rect)), "{label} fits inside its row");
     }
-    h.get_by_label("Optional");
 }
 
 #[test]

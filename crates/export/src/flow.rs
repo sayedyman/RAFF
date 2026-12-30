@@ -58,12 +58,38 @@ fn on_one_line(a: [f64; 4], b: [f64; 4]) -> bool {
     a[3].min(b[3]) - a[1].max(b[1]) > 0.5 * (a[3] - a[1]).min(b[3] - b[1])
 }
 
-/// Whether a block is a bullet drawn on its own: one bullet, dash or middle dot, no wider than one
-/// and a half times its size.
+/// Characters that draw nothing and carry no word break of their own in an export: Google Docs
+/// puts a zero-width space after every list marker it draws ("●\u{200B}", "1.\u{200B}"), which
+/// left the marker unrecognised and its item in pieces. A zero-width non-joiner is not one of
+/// these: it shapes Arabic and Persian words.
+pub(crate) fn ignorable(c: char) -> bool {
+    matches!(c, '\u{200B}' | '\u{FEFF}' | '\u{2060}')
+}
+
+/// Whether a block is a list marker drawn on its own: one bullet, dash or middle dot, or a
+/// number or letter with its dot or bracket ("1.", "12)", "a)"), no wider than its size allows.
+/// Invisible characters after the marker do not count.
 fn is_bullet(b: &Block) -> bool {
-    let mut chars = b.text.trim().chars();
-    let (Some(c), None) = (chars.next(), chars.next()) else { return false };
-    (BULLETS.contains(&c) || DASHES.contains(&c)) && b.rect[2] - b.rect[0] <= 1.5 * b.size
+    let text: String = b.text.chars().filter(|c| !ignorable(*c)).collect();
+    let text = text.trim();
+    let mut chars = text.chars();
+    match (chars.next(), chars.next(), chars.next(), chars.next()) {
+        (Some(c), None, _, _) => (BULLETS.contains(&c) || DASHES.contains(&c)) && b.rect[2] - b.rect[0] <= 1.5 * b.size,
+        _ => {
+            // "1." / "12)" / "a)": the whole block is the marker, as a bullet is.
+            let marker = list_item(text)
+                && text.chars().count() <= 4
+                && text.chars().last().is_some_and(|c| c == '.' || c == ')')
+                && !text.chars().any(char::is_whitespace);
+            marker && b.rect[2] - b.rect[0] <= 3.0 * b.size
+        }
+    }
+}
+
+/// Whether the marker block `b` is a dash or a number/letter marker, which inside a line (or a
+/// table row) is punctuation or a cell, so it counts only when it opens its line.
+fn needs_open_line(b: &Block) -> bool {
+    b.text.chars().find(|c| !c.is_whitespace() && !ignorable(*c)).is_some_and(|c| !BULLETS.contains(&c))
 }
 
 /// Whether no other block on `blocks[i]`'s line starts left of it. Each block looked at takes a
@@ -99,6 +125,11 @@ pub(crate) fn bullet_items(blocks: &[Block]) -> Vec<(usize, usize)> {
         let a_end = line_span(a.rect, rtl).1;
         // The text may start a point inside the bullet's box, as a run that continues another can.
         let k = by_start.partition_point(|(x, _)| *x < a_end - 1.0);
+        // The item's text may reach the exporter as a bold lead-in on the marker's line and the
+        // rest as a block of several lines whose box starts at the wrapped lines' edge, the
+        // same x as the lead-in. Pairing the marker with that block left the lead-in a
+        // paragraph (and a heading) of its own, out of order. The one-line block on the
+        // marker's line is the item's start; a block of several lines only when there is none.
         let text = by_start
             .get(k..)
             .unwrap_or_default()
@@ -107,11 +138,33 @@ pub(crate) fn bullet_items(blocks: &[Block]) -> Vec<(usize, usize)> {
             .take_while(|_| step(&mut budget))
             .filter(|(_, bi)| *bi != ai)
             .filter_map(|(_, bi)| blocks.get(*bi).map(|b| (*bi, b)))
-            .find(|(_, b)| on_one_line(a.rect, b.rect) && (a.rotation - b.rotation).abs() <= 0.1 && !is_bullet(b))
+            .filter(|(_, b)| on_one_line(a.rect, b.rect) && (a.rotation - b.rotation).abs() <= 0.1 && !is_bullet(b))
+            .min_by(|(_, b), (_, c)| {
+                let tall = |b: &Block| b.size > 0.0 && b.rect[3] - b.rect[1] > ONE_LINE * b.size;
+                tall(b).cmp(&tall(c)).then((b.rect[2] - b.rect[0]).total_cmp(&(c.rect[2] - c.rect[0])))
+            })
             .map(|(bi, _)| bi);
+        // A marker drawn at the far end of its line (a right-to-left list whose bullets
+        // stand at the left margin, as Google Docs draws them) has no text after it in
+        // reading order: its item is the text that ends just before it on its line.
+        let text = text.or_else(|| {
+            let a_start = line_span(a.rect, rtl).0;
+            blocks
+                .iter()
+                .enumerate()
+                .filter(|(bi, b)| {
+                    *bi != ai
+                        && on_one_line(a.rect, b.rect)
+                        && (a.rotation - b.rotation).abs() <= 0.1
+                        && !is_bullet(b)
+                        && line_span(b.rect, rtl).1 <= a_start + 1.0
+                        && line_span(b.rect, rtl).1 >= a_start - BULLET_GAP * a.size
+                })
+                .max_by(|(_, b), (_, c)| line_span(b.rect, rtl).1.total_cmp(&line_span(c.rect, rtl).1))
+                .map(|(bi, _)| bi)
+        });
         let Some(text) = text else { continue };
-        let dash = a.text.trim().chars().next().is_some_and(|c| DASHES.contains(&c));
-        if !dash || opens_line(ai, blocks, &mut budget) {
+        if !needs_open_line(a) || opens_line(ai, blocks, &mut budget) {
             out.push((ai, text));
         }
     }
@@ -130,7 +183,7 @@ fn list_item_runs(runs: &[Run]) -> bool {
 }
 
 fn list_item_chars(mut chars: impl Iterator<Item = (usize, char)>) -> bool {
-    let Some((_, first)) = chars.find(|(_, c)| !c.is_whitespace()) else { return false };
+    let Some((_, first)) = chars.find(|(_, c)| !c.is_whitespace() && !ignorable(*c)) else { return false };
     if BULLETS.contains(&first) || DASHES.contains(&first) || first == '*' {
         return true;
     }
@@ -155,14 +208,14 @@ fn list_item_chars(mut chars: impl Iterator<Item = (usize, char)>) -> bool {
     } else {
         return false;
     };
-    chars.next().is_none_or(|(ri, c)| c.is_whitespace() || (ri != mark_run && !c.is_ascii_digit()))
+    chars.next().is_none_or(|(ri, c)| c.is_whitespace() || ignorable(c) || (ri != mark_run && !c.is_ascii_digit()))
 }
 
 /// Whether a paragraph's trailing text ends a sentence (closing quotes and brackets aside). Text
 /// set without paragraph spacing gives no other sign that a paragraph ends there, so such a line
 /// is left apart from the next rather than joined to it wrongly.
 fn ends_sentence(runs: &[Run]) -> bool {
-    let mut chars = runs.iter().rev().flat_map(|r| r.text.chars().rev()).skip_while(|c| c.is_whitespace());
+    let mut chars = runs.iter().rev().flat_map(|r| r.text.chars().rev()).skip_while(|c| c.is_whitespace() || ignorable(*c));
     chars
         .find(|c| !['"', '\'', '”', '’', '“', '»', ')', ']', '」', '』'].contains(c))
         .is_some_and(|c| ['.', '!', '?', ':', ';', '…', '。', '！', '？'].contains(&c))
@@ -211,7 +264,9 @@ pub(crate) fn join_wrapped<'a>(mut paras: Vec<Vec<Run<'a>>>, level: impl Fn(&[Ru
     for para in paras {
         let lvl = level(&para);
         match out.last_mut() {
-            Some((prev, 0)) if lvl == 0 && wraps_into(prev, &para, [left, right], rtl) => {
+            Some((prev, prev_lvl))
+                if *prev_lvl == lvl && (if lvl == 0 { wraps_into(prev, &para, [left, right], rtl) } else { heading_wraps(prev, &para) }) =>
+            {
                 // The line break was a word space, unless the line ends in a hyphen; the hyphen
                 // stays, as it may belong to the word ("well-known"). Chinese and Japanese text
                 // wraps between characters, with no space.
@@ -242,7 +297,9 @@ fn wraps_into(prev: &[Run], next: &[Run], [left, right]: [f64; 2], rtl: bool) ->
     let size = a.size;
     let alike = size.is_finite() && size > 0.0 && (a.size - b.size).abs() <= 0.5 && a.rotation.abs() <= 0.1 && b.rotation.abs() <= 0.1;
     let starts_list = if next.len() == 1 { list_item(&first.text) } else { list_item_runs(next) };
-    if !alike || a.rect[3] - a.rect[1] > ONE_LINE * size || starts_list || ends_sentence(prev) {
+    // A last run of several lines still ends at its box's foot, just above the next line;
+    // the full-line, gap and sentence tests below tell a wrap from a new paragraph.
+    if !alike || starts_list || ends_sentence(prev) {
         return false;
     }
     // The last line: the runs at the end of `prev` that share the last run's line.
@@ -261,10 +318,42 @@ fn wraps_into(prev: &[Run], next: &[Run], [left, right]: [f64; 2], rtl: bool) ->
         .take_while(|r| on_one_line(r.block.rect, b.rect))
         .map(|r| line_span(r.block.rect, rtl).0)
         .fold(f64::INFINITY, f64::min);
-    let same_left = (next_left - line_left).abs() <= SAME_LEFT;
+    // A list item's wrapped lines start at the item's text edge, a hanging indent in from
+    // its marker, not at the marker's edge where its first line starts.
+    let prev_list = if prev.len() == 1 { list_item(&prev[0].text) } else { list_item_runs(prev) };
+    let indent = next_left - line_left;
+    let same_left = indent.abs() <= SAME_LEFT || (prev_list && (0.0..=3.5 * size).contains(&indent));
     // Just below: no paragraph space between the two lines.
     let gap = a.rect[1] - b.rect[3];
     full && same_left && (-LINE_GAP * size..=LINE_GAP * size).contains(&gap)
+}
+
+/// Whether two heading paragraphs of one level are one heading wrapped onto a second line:
+/// the same size, the next line just below with no paragraph space, and the lines sharing a
+/// start edge or a centre (a centred title's shorter second line). A title drawn line by
+/// line otherwise came out as two headings, each with its own heading spacing.
+fn heading_wraps(prev: &[Run], next: &[Run]) -> bool {
+    let (Some(last), Some(first)) = (prev.last(), next.first()) else { return false };
+    let (a, b) = (last.block, first.block);
+    let size = a.size;
+    if !(size.is_finite() && size > 0.0 && (a.size - b.size).abs() <= 0.5 && a.rotation.abs() <= 0.1 && b.rotation.abs() <= 0.1) {
+        return false;
+    }
+    if list_item_runs(next) || ends_sentence(prev) {
+        return false;
+    }
+    let gap = a.rect[1] - b.rect[3];
+    if !(-LINE_GAP * size..=LINE_GAP * size).contains(&gap) {
+        return false;
+    }
+    let edges = |runs: &[Run]| {
+        (
+            runs.iter().map(|r| r.block.rect[0]).fold(f64::INFINITY, f64::min),
+            runs.iter().map(|r| r.block.rect[2]).fold(f64::NEG_INFINITY, f64::max),
+        )
+    };
+    let ((px0, px1), (nx0, nx1)) = (edges(prev), edges(next));
+    (px0 - nx0).abs() <= 3.0 * size || (px1 - nx1).abs() <= 3.0 * size || ((px0 + px1) - (nx0 + nx1)).abs() <= 4.0 * size
 }
 
 #[cfg(test)]

@@ -42,8 +42,10 @@ Or re-run the install command as a fallback:
 curl -fsSL https://raw.githubusercontent.com/sayedyman/RAFF/main/install.sh | sh
 ```
 
-Both download the latest release and update Raff in place, keeping your
-library and settings.
+Both check the installed version first: if Raff is already up to date they
+say so and download nothing, and if a newer release is available they ask
+before downloading it (`raff --update --yes` confirms up front). An update
+replaces Raff in place, keeping your library and settings.
 You can also download the AppImage directly from
 [Releases](https://github.com/sayedyman/RAFF/releases).
 

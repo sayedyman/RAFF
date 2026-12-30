@@ -82,6 +82,5 @@ mod availability_chip_tests {
         crate::i18n::set_current(crate::i18n::Lang::EN);
         assert_eq!(availability_chip(Availability::Ready), None);
         assert_eq!(availability_chip(Availability::Planned("M10")).as_deref(), Some("Coming soon"));
-        assert_eq!(availability_chip(Availability::Provider).as_deref(), Some("AI"));
     }
 }

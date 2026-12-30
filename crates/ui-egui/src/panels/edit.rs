@@ -136,7 +136,6 @@ fn tool_row(ui: &mut egui::Ui, icon: &'static str, label: &str, availability: Av
     row = match availability {
         Availability::Ready => row,
         Availability::Planned(m) => row.ink(RowInk::Dimmed).tooltip(format!("{} {m}", tl!("Planned for milestone"))),
-        Availability::Provider => row.ink(RowInk::Dimmed).tooltip(tl!("Optional: needs an AI provider you configure").to_string()),
     };
     if menu {
         // The disclosure arrow production shows at the end of Header and footer and Watermark; the whole row

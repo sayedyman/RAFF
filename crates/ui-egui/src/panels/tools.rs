@@ -74,17 +74,20 @@ fn reading_header(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     // Contents/Pages/Highlights/Search/Export live in the right sidebar.
     {
         use craft::ui::contract::Show as _;
+        // Raff tokens: the fixed dark-green fill stayed dark in light mode
+        // (Sayed, 30 Dec 2026).
+        let tok = crate::theme::Tokens::get(ui.ctx());
         let (rect, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 40.0), egui::Sense::click());
-        let fill = if resp.hovered() { Color32::from_rgb(0x2C,0x31,0x26) } else { Color32::from_rgb(0x25,0x29,0x20) };
+        let fill = if resp.hovered() { tok.hover } else { tok.accent_soft };
         ui.painter().rect_filled(rect, 8.0, fill);
-        ui.painter().rect_stroke(rect, 8.0, egui::Stroke::new(1.0, Color32::from_rgb(0x36,0x3B,0x2E)), egui::StrokeKind::Inside);
+        ui.painter().rect_stroke(rect, 8.0, egui::Stroke::new(1.0, tok.border), egui::StrokeKind::Inside);
         let icon_rect = egui::Rect::from_center_size(egui::pos2(rect.left() + 22.0, rect.center().y), egui::vec2(18.0, 18.0));
         let mut icon_ui = ui.new_child(egui::UiBuilder::new().max_rect(icon_rect)
             .layout(egui::Layout::centered_and_justified(egui::Direction::LeftToRight)));
         craft::ui::display::Icon::new(craft::ui::primitives::IconSpec::svg(craft::behavior::IconId::new("chevron_left"))
-            .color(craft::ui::style::StyleColor(Color32::from_rgb(0xE8,0xEA,0xE2)))).show(&mut icon_ui);
+            .color(craft::ui::style::StyleColor(tok.text))).show(&mut icon_ui);
         ui.painter().text(egui::pos2(rect.left() + 38.0, rect.center().y), egui::Align2::LEFT_CENTER,
-            crate::i18n::t("Back to Library"), egui::FontId::proportional(14.0), Color32::from_rgb(0xE8,0xEA,0xE2));
+            crate::i18n::t("Back to Library"), egui::FontId::proportional(14.0), tok.text);
         if resp.clicked() { app.active = None; }
     }
     ui.add_space(8.0);
@@ -99,9 +102,10 @@ pub(super) fn reading_tools(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     let has_outline = app.session.get(id).is_some_and(|d| !d.info.outline.is_empty());
     ui.vertical(|ui| {
         ui.spacing_mut().item_spacing.y = 8.0;
+        let tok = crate::theme::Tokens::get(ui.ctx());
         let chip = |ui: &mut egui::Ui, label: &str| {
-            ui.add(egui::Button::new(egui::RichText::new(label).size(13.0).color(Color32::from_rgb(0xE8,0xEA,0xE2)))
-                .fill(Color32::from_rgb(0x25,0x29,0x20)).stroke(egui::Stroke::new(1.0, Color32::from_rgb(0x36,0x3B,0x2E)))
+            ui.add(egui::Button::new(egui::RichText::new(label).size(13.0).color(tok.text))
+                .fill(tok.accent_soft).stroke(egui::Stroke::new(1.0, tok.border))
                 .corner_radius(8.0).min_size(egui::vec2(ui.available_width(), 36.0))).clicked()
         };
         if chip(ui, crate::i18n::t("Contents")) {
@@ -196,7 +200,6 @@ fn tool_row(g: &'static ToolGroup, pinned: bool) -> ListRow<'static> {
     let tip = match g.availability {
         Availability::Ready => tl!("Available").to_string(),
         Availability::Planned(m) => format!("{} {m} — {}", tl!("Planned for milestone"), tl!("open to see what it will include")),
-        Availability::Provider => tl!("Optional: needs an AI provider you configure").into(),
     };
     row.tooltip(tip)
 }
@@ -278,12 +281,11 @@ fn item_row(g: &'static ToolGroup, item: &'static ToolItem) -> ListRow<'static> 
 }
 
 /// The chip beside a tool in a tool group: none for a tool that works, "Coming soon" for one that
-/// isn't there yet, "AI" for one that needs a provider (#1839).
+/// isn't there yet.
 pub(super) fn availability_chip(a: Availability) -> Option<String> {
     match a {
         Availability::Ready => None,
         Availability::Planned(_) => Some(tl!("Coming soon").to_string()),
-        Availability::Provider => Some("AI".to_string()),
     }
 }
 

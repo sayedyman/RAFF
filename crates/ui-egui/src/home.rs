@@ -17,9 +17,12 @@ pub(crate) fn interactive_button(ui:&mut egui::Ui,label:&str,size:egui::Vec2,fil
  }
  let t=ui.ctx().animate_bool(resp.id.with("hover"),resp.hovered()||resp.is_pointer_button_down_on());
  let lerp=|a:egui::Color32,b:egui::Color32| egui::Color32::from_rgb((a.r() as f32+(b.r() as f32-a.r() as f32)*t) as u8,(a.g() as f32+(b.g() as f32-a.g() as f32)*t) as u8,(a.b() as f32+(b.b() as f32-a.b() as f32)*t) as u8);
- let hover=if primary{egui::Color32::from_rgb(0x9D,0xAC,0x7E)}else{egui::Color32::from_rgb(0x25,0x25,0x25)};
+ // Hover/press from the resolved tokens: the old fixed dark hover painted a
+ // near-black button in light mode (Sayed, 30 Dec 2026).
+ let tok=crate::theme::Tokens::get(ui.ctx());
+ let hover=if primary{fill.lerp_to_gamma(tok.text,0.18)}else{tok.hover};
  let mut bg=lerp(fill,hover);
- if resp.is_pointer_button_down_on(){bg=lerp(bg,egui::Color32::BLACK);}
+ if resp.is_pointer_button_down_on(){bg=bg.lerp_to_gamma(tok.text,0.25);}
  let painter=ui.painter();
  painter.rect_filled(rect,11.0,bg);
  if let Some(b)=border{painter.rect_stroke(rect,11.0,egui::Stroke::new(if resp.hovered(){1.5}else{1.0},if resp.hovered()&&primary{b}else{b}),egui::StrokeKind::Inside);}

@@ -59,7 +59,6 @@ fn tile(g: &'static ToolGroup, items: &[&'static str]) -> Tile<'static> {
         match g.availability {
             Availability::Ready => String::new(),
             Availability::Planned(m) => format!("{} · {m}", tl!("Planned")),
-            Availability::Provider => g.badge.map(|b| tl!(b).to_owned()).unwrap_or_default(),
         }
     } else {
         items.iter().take(MATCHES_SHOWN).map(|l| tl!(l)).collect::<Vec<_>>().join(" · ")

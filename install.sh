@@ -7,6 +7,14 @@
 # to ~/Applications/Raff.AppImage, puts a `raff` command in ~/.local/bin, and adds a
 # desktop entry + icon so Raff shows up in the app grid. Re-running updates in place;
 # `raff --update` does the same from the installed command.
+#
+# Version check first: if the installed Raff is already the latest release (or
+# newer), this says so and downloads nothing. If a newer release is available it
+# asks before downloading (on the terminal, even when piped through `curl | sh`);
+# with no terminal to ask on it downloads nothing and says how to confirm.
+# A fresh install (nothing installed yet) proceeds without asking.
+# `--yes` (or `-y`) confirms an available update up front:
+#   curl -fsSL https://raw.githubusercontent.com/sayedyman/RAFF/main/install.sh | sh -s -- --yes
 set -eu
 
 REPO="sayedyman/RAFF"
@@ -16,6 +24,85 @@ BIN_DIR="$HOME/.local/bin"
 DESKTOP_DIR="$HOME/.local/share/applications"
 ICON_DIR="$HOME/.local/share/icons/hicolor/256x256/apps"
 
+ASSUME_YES=0
+for arg in "$@"; do
+    case "$arg" in
+        --yes|-y) ASSUME_YES=1 ;;
+        --help|-h)
+            echo "Usage: install.sh [--yes]"
+            echo "Install or update Raff. An available update is only downloaded"
+            echo "after you confirm; --yes confirms it up front."
+            exit 0
+            ;;
+        *)
+            echo "error: unknown option: $arg (try --help)" >&2
+            exit 2
+            ;;
+    esac
+done
+
+# "v0.25.0", "raff 0.24.11 (label)" -> "0.25.0" / "0.24.11"; empty if no version.
+clean_version() {
+    printf '%s' "$1" | sed 's/^[^0-9]*//; s/[^0-9.].*$//; s/\.\.*/./g; s/^\.//; s/\.$//'
+}
+
+# True when version $1 is strictly newer than version $2 (numeric, dotted).
+version_newer() {
+    _a=$(clean_version "$1")
+    _b=$(clean_version "$2")
+    [ -n "$_a" ] && [ -n "$_b" ] || return 1
+    while [ -n "$_a" ] || [ -n "$_b" ]; do
+        _x=${_a%%.*}
+        _y=${_b%%.*}
+        case "$_a" in *.*) _a=${_a#*.} ;; *) _a="" ;; esac
+        case "$_b" in *.*) _b=${_b#*.} ;; *) _b="" ;; esac
+        [ -n "$_x" ] || _x=0
+        [ -n "$_y" ] || _y=0
+        if [ "$_x" -gt "$_y" ]; then return 0; fi
+        if [ "$_x" -lt "$_y" ]; then return 1; fi
+    done
+    return 1
+}
+
+# Ask "$1 [y/N] " on the terminal. Returns 0 for yes, 1 for no, 2 when there
+# is no terminal to ask on (never guess yes). stdin is the script itself under
+# `curl | sh`, so a non-terminal stdin is never read; /dev/tty is asked instead.
+confirm() {
+    if [ "$ASSUME_YES" = 1 ]; then
+        return 0
+    fi
+    if [ -t 0 ]; then
+        printf '%s [y/N] ' "$1"
+        IFS= read -r _answer || _answer=""
+    elif ( exec 3</dev/tty ) 2>/dev/null; then
+        # Probe in a subshell first: a failed `exec` redirection would make
+        # dash exit instead of reporting that there is no terminal.
+        printf '%s [y/N] ' "$1" >/dev/tty
+        IFS= read -r _answer </dev/tty || _answer=""
+    else
+        return 2
+    fi
+    case "$_answer" in
+        y|Y|yes|YES|Yes) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+# The installed Raff's version, or empty when nothing (readable) is installed.
+installed_version() {
+    if [ -x "$APP_IMAGE" ]; then
+        if command -v fusermount >/dev/null 2>&1 || command -v fusermount3 >/dev/null 2>&1; then
+            _out=$("$APP_IMAGE" --version 2>/dev/null) || _out=""
+        else
+            _out=$("$APP_IMAGE" --appimage-extract-and-run --version 2>/dev/null) || _out=""
+        fi
+        clean_version "$_out"
+    elif [ -x "$BIN_DIR/raff" ]; then
+        _out=$("$BIN_DIR/raff" --version 2>/dev/null) || _out=""
+        clean_version "$_out"
+    fi
+}
+
 if ! command -v curl >/dev/null 2>&1; then
     echo "error: curl is required to install Raff." >&2
     echo "On Fedora:  sudo dnf install curl" >&2
@@ -23,17 +110,56 @@ if ! command -v curl >/dev/null 2>&1; then
     exit 1
 fi
 
-echo "Finding the latest Raff release..."
-# Latest-release API: pick the first .AppImage asset's download URL.
+echo "Checking the latest Raff release..."
+# Latest-release API: its tag is the latest version; pick the first .AppImage
+# asset's download URL.
 api="https://api.github.com/repos/$REPO/releases/latest"
-url=$(curl -fsSL "$api" \
+response=$(curl -fsSL "$api") || response=""
+url=$(printf '%s' "$response" \
     | grep -o '"browser_download_url": *"[^"]*\.AppImage"' \
     | head -n 1 \
     | sed 's/.*"\(https[^"]*\)"/\1/') || url=""
+latest=$(printf '%s' "$response" \
+    | grep -o '"tag_name": *"[^"]*"' \
+    | head -n 1 \
+    | sed 's/.*"\([^"]*\)"$/\1/') || latest=""
+latest=$(clean_version "$latest")
 if [ -z "$url" ]; then
     echo "error: no AppImage found in the latest release of $REPO." >&2
     echo "Check https://github.com/$REPO/releases" >&2
     exit 1
+fi
+
+# Version gate: never download over an up-to-date install, and never download
+# a newer release without asking first. Nothing installed: fresh install.
+installed=$(installed_version)
+if [ -e "$APP_IMAGE" ] || [ -e "$BIN_DIR/raff" ]; then
+    if [ -n "$installed" ] && [ -n "$latest" ] && ! version_newer "$latest" "$installed"; then
+        echo "Raff $installed is already up to date (latest release: $latest). Nothing downloaded."
+        exit 0
+    fi
+    if [ -n "$installed" ] && [ -n "$latest" ]; then
+        question="Raff $latest is available (installed: $installed). Download and install it?"
+    elif [ -n "$latest" ]; then
+        question="Raff is already installed (version unknown); the latest release is $latest. Download and install it?"
+    else
+        question="Raff is already installed, but the latest version could not be read. Download and install it anyway?"
+    fi
+    confirm "$question" && answer=0 || answer=$?
+    if [ "$answer" = 1 ]; then
+        echo "Not downloaded. Run this again when you want the update."
+        exit 0
+    elif [ "$answer" = 2 ]; then
+        if [ -n "$latest" ] && [ -n "$installed" ]; then
+            echo "Raff $latest is available (installed: $installed), but there is no terminal here to ask on."
+        else
+            echo "A Raff update may be available, but there is no terminal here to ask on."
+        fi
+        echo "Nothing downloaded. To confirm the download, run:"
+        echo "  curl -fsSL https://raw.githubusercontent.com/$REPO/main/install.sh | sh -s -- --yes"
+        echo "or:  raff --update --yes"
+        exit 0
+    fi
 fi
 
 mkdir -p "$APP_DIR" "$BIN_DIR" "$DESKTOP_DIR" "$ICON_DIR"
@@ -64,7 +190,16 @@ if [ "${1:-}" = "--uninstall" ]; then
     exit 0
 fi
 if [ "${1:-}" = "--update" ]; then
-    exec sh -c 'curl -fsSL https://raw.githubusercontent.com/sayedyman/RAFF/main/install.sh | sh'
+    # The installer checks the installed version first and asks before
+    # downloading a newer release; --yes confirms it up front.
+    case "${2:-}" in
+        --yes|-y)
+            exec sh -c 'curl -fsSL https://raw.githubusercontent.com/sayedyman/RAFF/main/install.sh | sh -s -- --yes'
+            ;;
+        *)
+            exec sh -c 'curl -fsSL https://raw.githubusercontent.com/sayedyman/RAFF/main/install.sh | sh'
+            ;;
+    esac
 fi
 if command -v fusermount >/dev/null 2>&1 || command -v fusermount3 >/dev/null 2>&1; then
     exec "$HOME/Applications/Raff.AppImage" "$@"

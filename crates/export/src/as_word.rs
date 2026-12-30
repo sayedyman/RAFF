@@ -23,7 +23,7 @@ use super::layout::{
     Image, Item, Page, Table, bidi_language, blocks_are_rtl, body_size, is_complex_char, is_rtl_char, items, reading_order, text_is_rtl,
 };
 use craft_wordmodel::para::{Anchor, Float, ShapeKind, Wrap};
-use craft_wordmodel::props::{Align, Border, BorderStyle, Borders, CellProps, LineSpacing, TableProps};
+use craft_wordmodel::props::{Align, Border, BorderStyle, Borders, CellProps, HeightRule, LineSpacing, RowProps, TableProps};
 use craft_wordmodel::{Block, CharProps, Document, InlineObject, ParaProps, Paragraph, PartKind, Rgb, SectionProps, Style, StyleSheet, TextColor};
 
 /// A run's formatting: its size, bold, italic and colour (none for black, the default),
@@ -157,6 +157,17 @@ pub(crate) fn table(t: &Table, doc_lang_bidi: Option<&str>) -> craft_wordmodel::
     };
     let mut edges = t.cols.clone();
     edges.push(t.rect[2]);
+    // The column edges are where the cells' text starts, a cell inset inside the ruled
+    // frame. Widen the outer columns by that inset so the table spans the frame it had,
+    // not the narrower span of its text.
+    if t.ruled.is_some() {
+        if let Some(first) = edges.first_mut() {
+            *first -= 5.4;
+        }
+        if let Some(last) = edges.last_mut() {
+            *last += 5.4;
+        }
+    }
     // Whole twips, at least 20 pt wide, and within Word's range of 3 pt to 22 inches.
     let mut widths: Vec<f32> = edges.windows(2).map(|w| (((w[1] - w[0]).max(20.0) * 20.0).round().clamp(60.0, 31680.0) / 20.0) as f32).collect();
     if rtl {
@@ -191,6 +202,9 @@ pub(crate) fn table(t: &Table, doc_lang_bidi: Option<&str>) -> craft_wordmodel::
                 let w: f32 = widths.iter().skip(column).take(span).sum();
                 let mut p = Paragraph::new();
                 p.props = para_direction(&c.text, &[], None, false, c.size);
+                // No paragraph spacing inside a cell: the row's height is the table's own.
+                p.props.space_before = Some(0.0);
+                p.props.space_after = Some(0.0);
                 push_text(&mut p, &c.text, chr(&c.text, c.size, c.bold, c.italic, c.color, &c.font, doc_lang_bidi));
                 cells.push(craft_wordmodel::Cell {
                     props: CellProps { width: Some(w), span: span as u32, ..CellProps::default() },
@@ -207,30 +221,90 @@ pub(crate) fn table(t: &Table, doc_lang_bidi: Option<&str>) -> craft_wordmodel::
                     ..Default::default()
                 });
             }
-            craft_wordmodel::Row { cells, ..Default::default() }
+            // The rows share the table's height as drawn, at least: a one-line cell in a
+            // tall ruled row keeps that row tall instead of collapsing to its line.
+            let row_h = if t.rows.is_empty() { 0.0 } else { ((t.rect[3] - t.rect[1]) / t.rows.len() as f64).clamp(0.0, 400.0) };
+            let props = if row_h > 0.0 {
+                RowProps { height: Some(row_h as f32), height_rule: HeightRule::AtLeast, ..RowProps::default() }
+            } else {
+                RowProps::default()
+            };
+            craft_wordmodel::Row { props, cells, ..Default::default() }
         })
         .collect();
     craft_wordmodel::Table { props, grid: widths, rows, ..Default::default() }
 }
 
-/// A page's section: its size, with margins of an eighth of each side, at most an inch,
-/// and right-to-left (`w:bidi` in the section properties) when the page reads that way,
-/// so Word's rulers, indents and column order follow the text.
-fn section(page: &Page) -> SectionProps {
+/// The document's margins (left, top, right, bottom, points) as its pages draw them: the
+/// text's inset from each edge, page by page. The side insets are the pages' median (a
+/// page of indented quotes does not move them); the top and bottom are the closest any
+/// page's text comes to the edge (a title page's space above its title is paragraph
+/// spacing, not margin, and a short last page does not deepen the bottom margin).
+/// `None` when the insets are not margins a document would have, and the section falls
+/// back to an eighth of each side, at most an inch.
+pub(crate) fn doc_margins(pages: &[Page]) -> Option<[f64; 4]> {
+    let mut sides: [Vec<f64>; 4] = Default::default();
+    for p in pages {
+        if !(p.width > 0.0 && p.height > 0.0 && p.width.is_finite() && p.height.is_finite()) {
+            continue;
+        }
+        let mut extent: Option<[f64; 4]> = None;
+        for b in &p.blocks {
+            if b.rotation.abs() > 0.1 || !b.rect.iter().all(|v| v.is_finite()) || b.text.trim().is_empty() {
+                continue;
+            }
+            extent = Some(match extent {
+                Some([x0, y0, x1, y1]) => [x0.min(b.rect[0]), y0.min(b.rect[1]), x1.max(b.rect[2]), y1.max(b.rect[3])],
+                None => b.rect,
+            });
+        }
+        if let Some([x0, y0, x1, y1]) = extent {
+            sides[0].push(x0);
+            sides[1].push(p.height - y1);
+            sides[2].push(p.width - x1);
+            sides[3].push(y0);
+        }
+    }
+    let median = |mut v: Vec<f64>| -> Option<f64> {
+        if v.is_empty() {
+            return None;
+        }
+        v.sort_by(f64::total_cmp);
+        v.get(v.len() / 2).copied()
+    };
+    let closest = |v: &[f64]| v.iter().copied().reduce(f64::min);
+    let margins = [median(sides[0].clone())?, closest(&sides[1])?, median(sides[2].clone())?, closest(&sides[3])?];
+    let page = pages.first()?;
+    let plausible = margins[0] >= 12.0
+        && margins[2] >= 12.0
+        && margins[1] >= 12.0
+        && margins[3] >= 12.0
+        && margins[0] + margins[2] < page.width * 0.7
+        && margins[1] + margins[3] < page.height * 0.7
+        && margins.iter().all(|m| m.is_finite());
+    plausible.then_some(margins.map(|m| m.clamp(12.0, 216.0)))
+}
+
+/// A page's section: its size, the document's own margins where they could be measured
+/// ([`doc_margins`]), else an eighth of each side, at most an inch, and right-to-left
+/// (`w:bidi` in the section properties) when the page reads that way, so Word's rulers,
+/// indents and column order follow the text.
+fn section(page: &Page, margins: Option<[f64; 4]>) -> SectionProps {
     let twips = |pt: f64| if pt.is_finite() { (pt * 20.0).round().clamp(144.0, 31680.0) as i64 } else { 12240 };
     let (w, h) = (twips(page.width), twips(page.height));
     let (mx, my) = ((w / 8).min(1440), (h / 8).min(1440));
     let pt = |t: i64| t as f32 / 20.0;
+    let [ml, mt, mr, mb] = margins.map_or([pt(mx), pt(my), pt(mx), pt(my)], |m| m.map(|v| v as f32));
     SectionProps {
         page_w: pt(w),
         page_h: pt(h),
         landscape: false,
-        margin_top: pt(my),
-        margin_bottom: pt(my),
-        margin_left: pt(mx),
-        margin_right: pt(mx),
-        header: pt(my / 2),
-        footer: pt(my / 2),
+        margin_top: mt,
+        margin_bottom: mb,
+        margin_left: ml,
+        margin_right: mr,
+        header: mt / 2.0,
+        footer: mb / 2.0,
         rtl: blocks_are_rtl(&page.blocks),
         ..SectionProps::default()
     }
@@ -314,6 +388,11 @@ struct Builder<'a> {
     lang_bidi: Option<String>,
     /// The current page text's left and right edges, for alignment ([`para_direction`]).
     span: Option<(f64, f64)>,
+    /// The document's measured margins ([`doc_margins`]), for every section.
+    margins: Option<[f64; 4]>,
+    /// The foot of the last item placed on this page (points, y up), so the next item's
+    /// space before is the gap the page itself leaves there. `None` at a page's top.
+    prev_bottom: Option<f64>,
 }
 
 /// The left and right edges of a page's text.
@@ -343,7 +422,20 @@ impl<'a> Builder<'a> {
         }
         let lang_bidi = language_tag(meta.language).map(language).and_then(|c| c.lang_bidi);
         let span = pages.first().and_then(page_span);
-        Builder { doc, body: Vec::new(), media: Vec::new(), rtf, page: 0, omitted: Vec::new(), text_only: false, lang_bidi, span }
+        let margins = doc_margins(pages);
+        Builder {
+            doc,
+            body: Vec::new(),
+            media: Vec::new(),
+            rtf,
+            page: 0,
+            omitted: Vec::new(),
+            text_only: false,
+            lang_bidi,
+            span,
+            margins,
+            prev_bottom: None,
+        }
     }
 
     /// The media key for `im`, or `None` for an empty picture, and past the limits or for one that
@@ -370,6 +462,22 @@ impl<'a> Builder<'a> {
         Some(key)
     }
 
+    /// The space before an item whose top is at `top` (points, y up) in text of `size`:
+    /// the gap the page leaves above it, less the part of a line box that sits above the
+    /// text itself. At a page's top the gap is measured from the top margin, so a title's
+    /// space above it survives and a page that starts at its margin gets none. Fixed
+    /// style spacing (6 pt after every paragraph, 12 before every heading) is what pushed
+    /// an 11-page report to 19 pages in Word: list items the page sets tight each gained
+    /// a paragraph's worth of air.
+    fn space_before(&self, top: f64, size: f64, sec: &SectionProps) -> f32 {
+        let above = match self.prev_bottom {
+            Some(bottom) => bottom,
+            None => f64::from(sec.page_h - sec.margin_top),
+        };
+        let gap = above - top - 0.3 * size.max(0.0);
+        if gap.is_finite() { gap.clamp(0.0, 42.0) as f32 } else { 0.0 }
+    }
+
     /// One flowing item: a paragraph, a table, or a picture scaled to fit between the margins of
     /// `sec`.
     fn flow(&mut self, it: Item<'a>, sec: &SectionProps) {
@@ -378,26 +486,93 @@ impl<'a> Builder<'a> {
                 let mut p = Paragraph::new();
                 let text: String = runs.iter().map(|r| r.text.as_str()).collect();
                 let rects: Vec<[f64; 4]> = runs.iter().map(|r| r.block.rect).collect();
-                p.props = para_direction(&text, &rects, self.span, matches!(lvl, 1 | 2), runs.iter().map(|r| r.block.size).fold(0.0, f64::max));
+                let size = runs.iter().map(|r| r.block.size).fold(0.0, f64::max);
+                p.props = para_direction(&text, &rects, self.span, matches!(lvl, 1 | 2), size);
                 if matches!(lvl, 1 | 2) {
                     p.props.style = Some(format!("Heading{lvl}"));
+                }
+                let top = rects.iter().map(|r| r[3]).fold(f64::NEG_INFINITY, f64::max);
+                let bottom = rects.iter().map(|r| r[1]).fold(f64::INFINITY, f64::min);
+                p.props.space_before = Some(self.space_before(top, size, sec));
+                p.props.space_after = Some(0.0);
+                // Indents as drawn: a list item hangs from its text edge, its marker in
+                // the indent; a block set in from the margin (a quote) keeps its inset.
+                if p.props.align != Some(Align::Center) && !rects.is_empty() {
+                    let rtl = text_is_rtl(&text);
+                    let list = super::flow::list_item(&text);
+                    if rtl {
+                        let boundary = f64::from(sec.page_w - sec.margin_right);
+                        let text_edge = if list && rects.len() > 1 {
+                            rects[1..].iter().map(|r| r[2]).fold(f64::NEG_INFINITY, f64::max)
+                        } else {
+                            rects.iter().map(|r| r[2]).fold(f64::NEG_INFINITY, f64::max)
+                        };
+                        let indent = boundary - text_edge;
+                        if indent > 6.0 && indent < 144.0 {
+                            p.props.indent_right = Some(indent as f32);
+                        }
+                        if list {
+                            let hanging = text_edge - rects[0][2];
+                            if hanging < -1.0 {
+                                p.props.indent_first = Some(hanging.clamp(-72.0, 0.0) as f32);
+                                if p.props.indent_right.is_none() && indent > 0.0 {
+                                    p.props.indent_right = Some(indent as f32);
+                                }
+                            }
+                        }
+                    } else {
+                        let text_edge = if list && rects.len() > 1 {
+                            rects[1..].iter().map(|r| r[0]).fold(f64::INFINITY, f64::min)
+                        } else {
+                            rects.iter().map(|r| r[0]).fold(f64::INFINITY, f64::min)
+                        };
+                        let indent = text_edge - f64::from(sec.margin_left);
+                        if indent > 6.0 && indent < 144.0 {
+                            p.props.indent_left = Some(indent as f32);
+                        }
+                        if list {
+                            let hanging = rects[0][0] - text_edge;
+                            if hanging < -1.0 {
+                                p.props.indent_first = Some(hanging.clamp(-72.0, 0.0) as f32);
+                                if p.props.indent_left.is_none() && indent > 0.0 {
+                                    p.props.indent_left = Some(indent as f32);
+                                }
+                            }
+                        }
+                    }
                 }
                 for r in &runs {
                     let props = chr(&r.text, r.block.size, r.block.bold, r.block.italic, r.block.color, &r.block.font, self.lang_bidi.as_deref());
                     push_text(&mut p, &r.text, props);
                 }
                 self.body.push(Block::Para(p));
+                if bottom.is_finite() {
+                    self.prev_bottom = Some(bottom);
+                }
             }
             Item::Table(t) => {
+                // A table has no space before of its own in Word: the gap above it goes
+                // on the paragraph before it.
+                let gap = self.space_before(t.rect[3], 11.0, sec);
+                if let Some(Block::Para(prev)) = self.body.last_mut() {
+                    prev.props.space_after = Some(gap);
+                }
                 // Tables that touch become one table: a paragraph keeps them apart.
                 if matches!(self.body.last(), Some(Block::Table(_))) {
-                    self.body.push(Block::Para(Paragraph::new()));
+                    let mut sep = Paragraph::new();
+                    sep.props = exact_1pt();
+                    self.body.push(Block::Para(sep));
                 }
+                self.prev_bottom = Some(t.rect[1]);
                 self.body.push(Block::Table(table(&t, self.lang_bidi.as_deref())));
             }
             Item::Img(im) => {
                 let Some(media) = self.add_media(im) else { return };
-                self.body.push(Block::Para(picture(media, im, sec)));
+                let mut p = picture(media, im, sec);
+                p.props.space_before = Some(self.space_before(im.rect[3], 11.0, sec));
+                p.props.space_after = Some(0.0);
+                self.prev_bottom = Some(im.rect[1]);
+                self.body.push(Block::Para(p));
             }
             Item::PageBreak => {}
         }
@@ -409,6 +584,7 @@ impl<'a> Builder<'a> {
         p.props = exact_1pt();
         p.section = Some(Box::new(sec));
         self.body.push(Block::Para(p));
+        self.prev_bottom = None;
     }
 
     fn finish(mut self, last: SectionProps) -> Document {
@@ -457,12 +633,12 @@ pub(crate) fn flow_doc(pages: &[Page], meta: &Meta) -> (Document, Vec<usize>) {
 
 fn flow_doc_with_budget(pages: &[Page], meta: &Meta, budget: pictures::Budget) -> (Document, Vec<usize>) {
     let mut b = Builder::new(pages, meta, Some(budget));
-    let mut sec = pages.first().map(section).unwrap_or_default();
+    let mut sec = pages.first().map(|p| section(p, b.margins)).unwrap_or_default();
     for it in items(pages) {
         if matches!(it, Item::PageBreak) {
             b.end_page(sec);
             b.page += 1;
-            sec = pages.get(b.page).map(section).unwrap_or_default();
+            sec = pages.get(b.page).map(|p| section(p, b.margins)).unwrap_or_default();
             b.span = pages.get(b.page).and_then(page_span);
         } else {
             b.flow(it, &sec);
@@ -617,7 +793,7 @@ pub(crate) fn word_doc(pages: &[Page], meta: &Meta) -> Document {
     for (i, page) in pages.iter().enumerate() {
         b.page = i;
         b.span = page_span(page);
-        let sec = section(page);
+        let sec = section(page, b.margins);
         if positioned(page) {
             positioned_page(&mut b, page);
         } else {

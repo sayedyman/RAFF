@@ -117,11 +117,17 @@ pub(crate) fn strip(app: &mut PdfCraftApp, ui: &mut egui::Ui, place: Place) {
 /// 1px outline) with document icon, label and close mark. Inactive tabs are
 /// plain label + close, no frame.
 fn paint_figma_tabs(ui: &egui::Ui, entries: &[StripEntry], selected: Option<&StripTab>, tab_rects: &[(StripTab, egui::Rect)]) {
-    let visuals = ui.visuals().clone();
-    let bar = visuals.panel_fill;
-    let fill = visuals.widgets.inactive.bg_fill;
-    let stroke = visuals.widgets.inactive.bg_stroke.color;
-    let text_color = if visuals.dark_mode { egui::Color32::from_rgb(0xF0, 0xEE, 0xE8) } else { egui::Color32::from_rgb(0x25, 0x27, 0x20) };
+    // Raff tokens for the pill, the framework's own bar colour for the cover:
+    // reading egui's visuals here painted the tab near-black in light mode,
+    // because egui's palette was never synced to the resolved mode (30 Dec 2026).
+    let t = crate::theme::Tokens::get(ui.ctx());
+    let bar = {
+        let [r, g, b, a] = craft::ui::runtime::env::Env::of(ui).tokens.color.surface.background.0;
+        egui::Color32::from_rgba_unmultiplied(r, g, b, a)
+    };
+    let fill = t.card;
+    let stroke = t.border;
+    let text_color = t.text;
     for (key, rect) in tab_rects {
         let Some(entry) = entries.iter().find(|e| &e.key == key) else { continue };
         let painter = ui.painter();
@@ -133,10 +139,10 @@ fn paint_figma_tabs(ui: &egui::Ui, entries: &[StripEntry], selected: Option<&Str
         }
         // Document icon: small outlined page in olive, as the Figma frame.
         let icon = egui::Rect::from_center_size(egui::pos2(pill.left() + 18.0, pill.center().y), egui::vec2(12.0, 15.0));
-        painter.rect_stroke(icon, egui::CornerRadius::same(2), egui::Stroke::new(1.4, egui::Color32::from_rgb(0x87, 0x96, 0x6A)), egui::StrokeKind::Inside);
+        painter.rect_stroke(icon, egui::CornerRadius::same(2), egui::Stroke::new(1.4, t.accent), egui::StrokeKind::Inside);
         for i in 0..3 {
             let y = icon.top() + 4.0 + i as f32 * 3.5;
-            painter.line_segment([egui::pos2(icon.left() + 2.5, y), egui::pos2(icon.right() - 2.5, y)], egui::Stroke::new(1.0, egui::Color32::from_rgb(0x87, 0x96, 0x6A)));
+            painter.line_segment([egui::pos2(icon.left() + 2.5, y), egui::pos2(icon.right() - 2.5, y)], egui::Stroke::new(1.0, t.accent));
         }
         let label = if entry.modified { format!("{} \u{2022}", entry.label) } else { entry.label.clone() };
         let clip = egui::Rect::from_min_max(egui::pos2(pill.left() + 30.0, pill.top()), egui::pos2(pill.right() - 26.0, pill.bottom()));
@@ -145,7 +151,7 @@ fn paint_figma_tabs(ui: &egui::Ui, entries: &[StripEntry], selected: Option<&Str
             egui::Align2::LEFT_CENTER,
             label,
             egui::FontId::proportional(13.5),
-            if active { text_color } else { visuals.weak_text_color() },
+            if active { text_color } else { t.text_muted },
         );
         if entry.closable {
             painter.text(
@@ -153,7 +159,7 @@ fn paint_figma_tabs(ui: &egui::Ui, entries: &[StripEntry], selected: Option<&Str
                 egui::Align2::CENTER_CENTER,
                 "\u{00d7}",
                 egui::FontId::proportional(15.0),
-                visuals.weak_text_color(),
+                t.text_muted,
             );
         }
     }

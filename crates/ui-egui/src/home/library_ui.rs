@@ -597,7 +597,9 @@ fn progress(ui: &mut egui::Ui, frac: f32, width: f32) {
     let width = width.min(ui.available_width()).max(0.0);
     let (rect, _) = ui.allocate_exact_size(egui::vec2(width, 4.0), egui::Sense::hover());
     let rect = rect.intersect(ui.clip_rect());
-    ui.painter().rect_filled(rect, 2.0, pal::chip());
+    // Border, not chip: chip is white in light mode and the track vanished
+    // against the white card (30 Dec 2026).
+    ui.painter().rect_filled(rect, 2.0, pal::border());
     let mut fill = rect;
     fill.set_width(rect.width() * frac.clamp(0.0, 1.0));
     ui.painter().rect_filled(fill, 2.0, pal::accent());
@@ -875,7 +877,13 @@ pub fn show(lib: &mut Library, ui: &mut egui::Ui, progress_map: &HashMap<String,
         let add_label = if collapsed { "+".to_string() } else { format!("+ {}", tl!("Import Books")) };
         let (add_rect, add) = side.allocate_exact_size(egui::vec2(side.available_width(), 44.0), egui::Sense::click());
         let add = add.on_hover_cursor(egui::CursorIcon::PointingHand);
-        let add_bg = if add.is_pointer_button_down_on() { egui::Color32::from_rgb(0x65,0x73,0x4F) } else if add.hovered() { egui::Color32::from_rgb(0x9D,0xAC,0x7E) } else { pal::accent() };
+        let add_bg = if add.is_pointer_button_down_on() {
+            pal::accent().lerp_to_gamma(pal::text(), 0.35)
+        } else if add.hovered() {
+            pal::accent().lerp_to_gamma(pal::text(), 0.18)
+        } else {
+            pal::accent()
+        };
         side.painter().rect_filled(add_rect, 10.0, add_bg);
         side.painter().text(add_rect.center(), egui::Align2::CENTER_CENTER, add_label,
             egui::FontId::proportional(15.0), pal::accent_text());
@@ -996,10 +1004,21 @@ fn library_view(lib: &mut Library, ui: &mut egui::Ui, progress_map: &HashMap<Str
     // framework text stop, so typing in it fired the single-letter shortcuts
     // (F went full screen while searching, Sayed 29 Dec 2026). The framework
     // field holds its typing before any shortcut.
-    TextField::search(tl!("Search books, authors…"), Bind::bound(&mut lib.search))
-        .placeholder(tl!("Search books, authors…"))
-        .sizing(Sizing::FillWidth)
-        .show(ui);
+    // Prominent, as before the framework swap (Sayed, 30 Dec 2026): the old raw
+    // field stood ~54px tall with larger text; the standard field shrank to a
+    // ~28px strip. BodyLarge is the framework's prominent-field role, and the
+    // 54px row it fills restores the height without leaving the framework field.
+    ui.allocate_ui_with_layout(
+        egui::vec2(ui.available_width(), 54.0),
+        egui::Layout::left_to_right(egui::Align::Center),
+        |ui| {
+            TextField::search(tl!("Search books, authors…"), Bind::bound(&mut lib.search))
+                .placeholder(tl!("Search books, authors…"))
+                .role(craft::theme::TypeRole::BodyLarge)
+                .sizing(Sizing::Fill)
+                .show(ui);
+        },
+    );
     ui.add_space(20.0);
     ui.label(strong(if lib.show_favorites { tl!("Favorites") } else { tl!("My Library") }.to_string(), 28.0));
     if lib.show_favorites {
@@ -1365,6 +1384,7 @@ fn hero_card(lib: &Library, ui: &mut egui::Ui, book: &Book, page: usize, frac: f
     let mut inner = ui.new_child(
         egui::UiBuilder::new().max_rect(rect.shrink(20.0)).layout(egui::Layout::left_to_right(egui::Align::Min)),
     );
+    inner.set_clip_rect(inner.clip_rect().intersect(rect.shrink(6.0)));
     inner.spacing_mut().item_spacing.x = 20.0;
     match lib.covers.get(&book.path) {
         Some(tex) => {
@@ -1463,7 +1483,12 @@ fn open_book(book: &Book, asked: &mut Vec<LibAsked>) {
 }
 
 fn continue_card(lib: &Library, ui: &mut egui::Ui, book: &Book, frac: f32, width: f32, asked: &mut Vec<LibAsked>) {
-    let (rect, resp) = ui.allocate_exact_size(egui::vec2(width, 104.0), egui::Sense::click());
+    // 124 tall: at 104 the title/author/progress stack (about 84 with spacing)
+    // overflowed the 72px inner height, so the progress bar and its text painted
+    // below the frame — outside it for author books, clipped for the rest
+    // (Sayed, 30 Dec 2026). The author line is always reserved and the cover
+    // slot always taken, so every card lines up the same.
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(width, 124.0), egui::Sense::click());
     let fill = if resp.hovered() { pal::card_hover() } else { pal::card() };
     ui.painter().rect_filled(rect, 12.0, fill);
     ui.painter().rect_stroke(rect, 12.0, egui::Stroke::new(1.0, pal::border()), egui::StrokeKind::Inside);
@@ -1472,23 +1497,43 @@ fn continue_card(lib: &Library, ui: &mut egui::Ui, book: &Book, frac: f32, width
             .max_rect(rect.shrink(16.0))
             .layout(egui::Layout::left_to_right(egui::Align::Min)),
     );
+    inner.set_clip_rect(inner.clip_rect().intersect(rect.shrink(6.0)));
     inner.spacing_mut().item_spacing.x = 12.0;
-    if let Some(tex) = lib.covers.get(&book.path) {
-        inner.add(egui::Image::new(egui::load::SizedTexture::new(tex.id(), egui::vec2(54.0, 72.0))));
+    match lib.covers.get(&book.path) {
+        Some(tex) => {
+            inner.add(egui::Image::new(egui::load::SizedTexture::new(tex.id(), egui::vec2(54.0, 72.0))).corner_radius(4.0));
+        }
+        None => {
+            inner.allocate_ui_with_layout(egui::vec2(54.0, 72.0), egui::Layout::centered_and_justified(egui::Direction::LeftToRight), |ui| {
+                ui.painter().rect_filled(ui.max_rect(), 4.0, pal::chip());
+                ui.label(text(if book.epub { "EPUB" } else { "PDF" }.to_string(), 12.0, pal::muted()));
+            });
+        }
     }
     inner.vertical(|ui| {
-        ui.set_width((width - 98.0).max(120.0));
-        ui.add(egui::Label::new(strong(book.title.clone(), 15.0)).truncate());
-        if let Some(author) = &book.author {
-            ui.add(egui::Label::new(text(author.clone(), 12.0, pal::muted())).truncate());
-        }
-        ui.add_space(6.0);
+        ui.spacing_mut().item_spacing.y = 4.0;
+        let text_w = (width - 98.0).max(120.0);
+        ui.set_width(text_w);
+        ui.allocate_ui_with_layout(egui::vec2(text_w, 20.0), egui::Layout::top_down(egui::Align::Min), |ui| {
+            ui.set_clip_rect(ui.clip_rect().intersect(ui.max_rect()));
+            ui.add(egui::Label::new(strong(book.title.clone(), 15.0)).truncate());
+        });
+        ui.allocate_ui_with_layout(egui::vec2(text_w, 16.0), egui::Layout::top_down(egui::Align::Min), |ui| {
+            ui.set_clip_rect(ui.clip_rect().intersect(ui.max_rect()));
+            if let Some(author) = &book.author {
+                ui.add(egui::Label::new(text(author.clone(), 12.0, pal::muted())).truncate());
+            }
+        });
+        ui.add_space(8.0);
+        // The bar shows even at 0 (as on the All Books cards), so the stack is
+        // the same height started or not.
+        progress(ui, frac, text_w);
+        ui.add_space(2.0);
         if frac > 0.0 {
-            progress(ui, frac, (width - 98.0).max(120.0));
             let page = (frac * book.pages as f32).round() as usize;
             ui.label(text(format!("{}% · {} {} {}", (frac * 100.0).round() as u32, page, tl!("of"), book.pages), 12.0, pal::muted()));
         } else {
-            // Marked Reading but not started: no bar, just 0%.
+            // Marked Reading but not started.
             ui.label(text(tl!("0% · Not started yet").to_string(), 12.0, pal::muted()));
         }
     });
