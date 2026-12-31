@@ -1,6 +1,6 @@
 {
-  "version": "0.3.1",
-  "versionCode": 4,
-  "notes": "Phone app matched to desktop IA: File/Edit/View/Convert/E-Sign/Help menu in reader, convert/edit tools inside open PDF, settings bottom only.",
+  "version": "0.3.2",
+  "versionCode": 5,
+  "notes": "Fix Continue Reading long title overflowing its card; PDF covers render in true sRGB colors on white (novel cover no longer pink) and cached covers regenerate.",
   "apkUrl": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/raff-android.apk"
 }
