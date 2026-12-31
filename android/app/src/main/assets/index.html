@@ -91,7 +91,6 @@ body.light .searchrow button{color:#fff}
 .result b{color:var(--olive)}
 .empty .rowbtn{max-width:320px;margin:12px auto 0;text-align:center}
 #pdfpages.night .pg canvas{filter:invert(0.92) hue-rotate(180deg)}
-.settingsbtn{font-weight:700}
 .tocitem{display:block;width:100%;text-align:start;background:none;border:0;border-bottom:1px solid var(--border);color:var(--text);padding:13px 4px;font-size:15px}
 .rowbtn{display:block;width:100%;text-align:start;background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:14px;font-size:15px;margin-top:10px}
 .rowbtn.danger{color:var(--terra)}
@@ -142,7 +141,6 @@ textarea.note{width:100%;background:var(--card);border:1px solid var(--border);b
       <div class="hsp"></div>
       <button class="iconbtn" id="langbtn"></button>
       <button class="iconbtn" id="themebtn"></button>
-      <button class="iconbtn settingsbtn" id="settingsbtn">⚙</button>
     </div>
     <div class="search" id="searchrow"><input id="q" type="search"></div>
     <div class="chips" id="chips"></div>
@@ -166,6 +164,7 @@ textarea.note{width:100%;background:var(--card);border:1px solid var(--border);b
     <button class="iconbtn" id="rbookmark">⚑</button>
     <button class="iconbtn" id="rnotes">✎</button>
     <button class="iconbtn" id="rtoc">☰</button>
+    <button class="iconbtn" id="rtools">⚒</button>
     <button class="iconbtn" id="rsettings">Aa</button>
   </div>
   <div id="rbody"></div>
@@ -221,7 +220,7 @@ const I18N = {
       chooseBook:"اختر كتاب",chooseBooks:"اختر الكتب",runTool:"نفّذ",pagesRange:"الصفحات (مثال: 1-3,5)",degrees:"الدرجات",
       toolDone:"خلصت، الكتاب الجديد في مكتبتك",toolFailed:"الأداة فشلت: ",needTwoBooks:"اختر كتابين على الأقل",
       toolsHint:"أدوات PDF وEPUB اللي تنفع على الفون، زي نسخة الكمبيوتر. النتيجة بتتضاف لمكتبتك أو بتتحفظ في التنزيلات.",
-      general:"عام والواجهة",appearance:"المظهر",documentsView:"المستندات والعرض",readerDefaults:"إعدادات القراءة الافتراضية"},
+      convert:"تحويل",editTools:"تعديل",readerTools:"أدوات الكتاب",toolPdfEpub:"PDF إلى EPUB",toolPdfEpubD:"حوّل نص الكتاب إلى EPUB يفتح في رَفّ",toolPdfHtml:"PDF إلى HTML",toolPdfHtmlD:"صفحة HTML بنص الكتاب",toolAllImages:"كل الصفحات صور",toolAllImagesD:"ZIP فيه صورة لكل صفحة",toolPageNumbers:"أرقام الصفحات",toolPageNumbersD:"ضيف رقم تحت كل صفحة",toolMetadata:"بيانات الكتاب",toolMetadataD:"غيّر العنوان والمؤلف جوه الملف",toolStamp:"ضيف نص على الصفحة",toolStampD:"نص إنجليزي على الصفحة الحالية",stampHint:"النص (إنجليزي)…",metaTitle:"العنوان",metaAuthor:"المؤلف",phoneLimits:"حدود نسخة الفون بصراحة: تعديل نص PDF الأصلي والنماذج والتوقيع وتحويل Word/Excel/PowerPoint دي أدوات نسخة الكمبيوتر ومش موجودة هنا. اللي هنا تحويل وتعديل صفحات وبيانات ونص مضاف، والنتيجة نسخة جديدة في مكتبتك والأصل ما بيتلمسش.",general:"عام والواجهة",appearance:"المظهر",documentsView:"المستندات والعرض",readerDefaults:"إعدادات القراءة الافتراضية"},
   en:{tagline:"Your Books. Your Space.",search:"Search your library…",import:"＋ Import books",continue:"Continue Reading",recent:"Recently Read",all:"All Books",favorites:"Favorites",pdf:"PDF",epub:"EPUB",
       empty:"Your library is empty.\nImport PDF or EPUB books and start reading, with no ads.",noResults:"No books match your search.",
       page:"Page",of:"of",chapter:"Chapter",prev:"Previous",next:"Next",contents:"Contents",fontSize:"Font size",zoom:"Zoom",
@@ -252,7 +251,7 @@ const I18N = {
       chooseBook:"Choose a book",chooseBooks:"Choose books",runTool:"Run",pagesRange:"Pages (e.g. 1-3,5)",degrees:"Degrees",
       toolDone:"Done, the new book is in your library",toolFailed:"Tool failed: ",needTwoBooks:"Choose at least two books",
       toolsHint:"The PDF and EPUB tools that work on a phone, like the desktop app. Results go to your library or your Downloads.",
-      general:"General & Interface",appearance:"Appearance",documentsView:"Documents & View",readerDefaults:"Default reading settings"}
+      convert:"Convert",editTools:"Edit",readerTools:"Book tools",toolPdfEpub:"PDF to EPUB",toolPdfEpubD:"Turn the book text into an EPUB Raff can open",toolPdfHtml:"PDF to HTML",toolPdfHtmlD:"An HTML page with the book text",toolAllImages:"All pages as images",toolAllImagesD:"A ZIP with an image per page",toolPageNumbers:"Page numbers",toolPageNumbersD:"Add a number under every page",toolMetadata:"Book metadata",toolMetadataD:"Change title and author inside the file",toolStamp:"Add text to page",toolStampD:"English text on the current page",stampHint:"Text (English)…",metaTitle:"Title",metaAuthor:"Author",phoneLimits:"Honest phone limits: editing the original PDF text, forms, signing and Word/Excel/PowerPoint conversion are desktop tools and are not here. Here you get conversion, page editing, metadata and added text; the result is a new copy in your library and the original is untouched.",general:"General & Interface",appearance:"Appearance",documentsView:"Documents & View",readerDefaults:"Default reading settings"}
 };
 let lang = localStorage.getItem("lang") || (navigator.language.startsWith("ar") ? "ar" : "en");
 let theme = localStorage.getItem("theme") || "dark";
@@ -291,7 +290,6 @@ function applyChrome(){
   $("importbtn").textContent = t().import;
   $("langbtn").textContent = lang==="ar" ? "EN" : "عربي";
   $("themebtn").textContent = theme==="dark" ? "☀" : "☾";
-  $("settingsbtn").textContent = "⚙ "+t().settings;
   $("rtoc").title=t().contents; $("rsearchbtn").title=t().searchInBook;
   $("rbookmark").title=t().bookmarks; $("rnotes").title=t().notes; $("rsettings").title=t().readingSettings;
   $("rprev").textContent = (lang==="ar"?"› ":"‹ ")+t().prev;
@@ -549,7 +547,6 @@ function openSettings(){
   };
   $("setimport").onclick=()=>{ closeSheet(); if(window.Android) Android.pickBooks(); };
 }
-$("settingsbtn").onclick=()=>setScreen("settings");
 function setScreen(name){
   screen=name; applyChrome(); render();
   window.scrollTo(0,0);
@@ -1225,7 +1222,13 @@ const TOOLS=[
   ["compress","⤓","toolCompress","toolCompressD","pdf"],
   ["pdftext","¶","toolPdfText","toolPdfTextD","pdf"],
   ["pageimage","▣","toolPageImage","toolPageImageD","pdf"],
-  ["epubtext","❡","toolEpubText","toolEpubTextD","epub"]
+  ["epubtext","❡","toolEpubText","toolEpubTextD","epub"],
+  ["pdfepub","❡","toolPdfEpub","toolPdfEpubD","pdf"],
+  ["pdfhtml","🌐","toolPdfHtml","toolPdfHtmlD","pdf"],
+  ["allimages","▦","toolAllImages","toolAllImagesD","pdf"],
+  ["pagenumbers","#","toolPageNumbers","toolPageNumbersD","pdf"],
+  ["metadata","✎","toolMetadata","toolMetadataD","pdf"],
+  ["stamp","T","toolStamp","toolStampD","pdf"]
 ];
 function renderTools(){
   let html="<h2 class='sec'>⚒ "+t().toolsNav+"</h2><p class='hint' style='color:var(--sec);line-height:1.7'>"+t().toolsHint+"</p>";
@@ -1269,6 +1272,7 @@ function openTool(kind){
       :'<p class="hint">'+t().noResults+"</p>"));
   $("sheetpanel").querySelectorAll("[data-toolbook]").forEach(el=>el.onclick=()=>toolOptions(kind,el.dataset.toolbook));
 }
+let optsPage=1;
 function toolOptions(kind,id){
   const b=books.find(x=>x.id===id);
   const def=TOOLS.find(x=>x[0]===kind);
@@ -1277,6 +1281,10 @@ function toolOptions(kind,id){
     extra='<div class="gopage"><input id="toolrange" type="text" placeholder="'+t().pagesRange+'"></div>';
   if(kind==="pageimage")
     extra='<div class="gopage"><input id="toolpage" type="number" inputmode="numeric" min="1" value="1"></div>';
+  if(kind==="stamp")
+    extra='<div class="gopage"><input id="toolstamp" type="text" placeholder="'+t().stampHint+'"></div><div class="gopage"><input id="toolpage" type="number" inputmode="numeric" min="1" value="'+(optsPage||1)+'"></div>';
+  if(kind==="metadata")
+    extra='<div class="gopage"><input id="toolmtitle" type="text" placeholder="'+t().metaTitle+'" value="'+esc(titleOf(b))+'"></div><div class="gopage"><input id="toolmauthor" type="text" placeholder="'+t().metaAuthor+'"></div>';
   if(kind==="rotate")
     extra="<h4>"+t().degrees+'</h4><div class="seg">'+[90,180,270].map(d=>'<button data-deg="'+d+'" class="'+(d===90?"on":"")+'">'+d+"°</button>").join("")+"</div>";
   openSheet("<h3>"+def[1]+" "+t()[def[2]]+"</h3><p class='hint'>"+esc(titleOf(b))+"</p>"+extra+
@@ -1287,7 +1295,7 @@ function toolOptions(kind,id){
     $("sheetpanel").querySelectorAll("[data-deg]").forEach(x=>x.classList.toggle("on",x===el));
   });
   $("toolrun").onclick=async ()=>{
-    const opts={deg,
+    const opts={deg,stamp:($("toolstamp")||{}).value||"",mtitle:($("toolmtitle")||{}).value||"",mauthor:($("toolmauthor")||{}).value||"",
       range:($("toolrange")||{}).value||"",
       page:parseInt(($("toolpage")||{}).value||"1")};
     await runTool(kind,[id],opts);
@@ -1361,12 +1369,91 @@ async function runTool(kind,ids,opts){
       const blob=await new Promise(r=>c.toBlob(r,"image/png"));
       saveDownload(titleOf(b)+" - "+t().page+" "+pageNum+".png","image/png",
         new Uint8Array(await blob.arrayBuffer()));
+    }else if(kind==="pdfepub"||kind==="pdfhtml"){
+      const b=books.find(x=>x.id===ids[0]);
+      const doc=await pdfjsLib.getDocument({data:await fetchBook(ids[0])}).promise;
+      const chapters=[];
+      for(let i=1;i<=doc.numPages;i++){
+        const tc=await (await doc.getPage(i)).getTextContent();
+        chapters.push(tc.items.map(x=>x.str).join(" "));
+      }
+      doc.destroy(); closeSheet();
+      if(kind==="pdfhtml"){
+        const html="<!doctype html><html><head><meta charset=utf-8><title>"+esc(titleOf(b))+"</title></head><body><h1>"+esc(titleOf(b))+"</h1>"+
+          chapters.map((c,i)=>"<h2>"+t().page+" "+(i+1)+"</h2><p>"+esc(c)+"</p>").join("")+"</body></html>";
+        saveDownload(titleOf(b)+".html","text/html",new TextEncoder().encode(html));
+      }else{
+        const zip=new JSZip();
+        zip.file("mimetype","application/epub+zip",{compression:"STORE"});
+        zip.file("META-INF/container.xml",'<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>');
+        const items=chapters.map((c,i)=>'<item id="c'+i+'" href="c'+i+'.xhtml" media-type="application/xhtml+xml"/>').join("");
+        const spine=chapters.map((c,i)=>'<itemref idref="c'+i+'"/>').join("");
+        zip.file("OEBPS/content.opf",'<?xml version="1.0" encoding="UTF-8"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="uid">raff-'+Date.now()+'</dc:identifier><dc:title>'+esc(titleOf(b))+'</dc:title><dc:language>ar</dc:language></metadata><manifest>'+items+'</manifest><spine>'+spine+'</spine></package>');
+        chapters.forEach((c,i)=>zip.file("OEBPS/c"+i+".xhtml",'<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>'+t().page+" "+(i+1)+'</title></head><body><h2>'+t().page+" "+(i+1)+'</h2><p>'+esc(c)+'</p></body></html>'));
+        const blob=await zip.generateAsync({type:"blob",mimeType:"application/epub+zip"});
+        saveAsBook(titleOf(b)+".epub",new Uint8Array(await blob.arrayBuffer()));
+      }
+    }else if(kind==="allimages"){
+      const b=books.find(x=>x.id===ids[0]);
+      const doc=await pdfjsLib.getDocument({data:await fetchBook(ids[0])}).promise;
+      const zip=new JSZip();
+      for(let i=1;i<=doc.numPages;i++){
+        const page=await doc.getPage(i); const vp=page.getViewport({scale:2});
+        const c=document.createElement("canvas"); c.width=vp.width; c.height=vp.height;
+        await page.render({canvasContext:c.getContext("2d"),viewport:vp}).promise;
+        const blob=await new Promise(r=>c.toBlob(r,"image/png"));
+        zip.file("page-"+String(i).padStart(3,"0")+".png",blob);
+      }
+      doc.destroy(); closeSheet();
+      const blob=await zip.generateAsync({type:"blob"});
+      saveDownload(titleOf(b)+" - images.zip","application/zip",new Uint8Array(await blob.arrayBuffer()));
+    }else if(kind==="pagenumbers"||kind==="metadata"||kind==="stamp"){
+      const b=books.find(x=>x.id===ids[0]);
+      const doc=await PDFDocument.load(await fetchBook(ids[0]));
+      if(kind==="pagenumbers"){
+        const font=await doc.embedFont(PDFLib.StandardFonts.Helvetica);
+        doc.getPages().forEach((pg,i)=>{const w=pg.getWidth();
+          pg.drawText(String(i+1),{x:w/2-6,y:24,size:11,font,color:PDFLib.rgb(0.4,0.4,0.4)});});
+      }else if(kind==="metadata"){
+        if(opts.mtitle) doc.setTitle(opts.mtitle);
+        if(opts.mauthor) doc.setAuthor(opts.mauthor);
+      }else{
+        if(!opts.stamp.trim()) throw new Error(t().stampHint);
+        const font=await doc.embedFont(PDFLib.StandardFonts.HelveticaBold);
+        const pg=doc.getPage(Math.max(0,Math.min(doc.getPageCount()-1,(opts.page||1)-1)));
+        pg.drawText(opts.stamp,{x:48,y:pg.getHeight()-56,size:16,font,color:PDFLib.rgb(0.55,0.35,0.2)});
+      }
+      closeSheet(); saveAsBook(titleOf(b)+" (edited).pdf",await doc.save());
     }
   }catch(e){
     closeSheet();
     if(window.Android) Android.toast(t().toolFailed+(e.message||e));
   }
 }
+
+
+/* ---------- Reader book tools (convert/edit inside the open book) ---------- */
+function openReaderTools(){
+  if(!cur) return;
+  const id=cur.book.id;
+  const pdfTools=["pdftext","pdfepub","pdfhtml","pageimage","allimages","split","deletepages","rotate","compress","pagenumbers","metadata","stamp"];
+  const epubTools=["epubtext"];
+  const list=(cur.kind==="pdf"?pdfTools:epubTools).map(k=>TOOLS.find(x=>x[0]===k)).filter(Boolean);
+  const conv=list.filter(x=>["pdftext","pdfepub","pdfhtml","pageimage","allimages","epubtext"].includes(x[0]));
+  const edit=list.filter(x=>!conv.includes(x));
+  const btn=x=>'<button class="rowbtn" data-rtool="'+x[0]+'">'+x[1]+" "+t()[x[2]]+" — "+t()[x[3]]+"</button>";
+  openSheet("<h3>⚒ "+t().readerTools+"</h3><p class='hint'>"+esc(titleOf(cur.book))+"</p>"+
+    "<h4>"+t().convert+"</h4>"+conv.map(btn).join("")+
+    (edit.length?"<h4>"+t().editTools+"</h4>"+edit.map(btn).join(""):"")+
+    "<p class='hint'>"+t().phoneLimits+"</p>");
+  $("sheetpanel").querySelectorAll("[data-rtool]").forEach(el=>el.onclick=()=>{
+    optsPage=cur.kind==="pdf"?cur.page:1;
+    if(["split","deletepages","pageimage","rotate","stamp","metadata"].includes(el.dataset.rtool))
+      toolOptions(el.dataset.rtool,id);
+    else runTool(el.dataset.rtool,[id],{page:optsPage});
+  });
+}
+$("rtools").onclick=openReaderTools;
 
 applyChrome();
 refreshBooks();
