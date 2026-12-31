@@ -77,8 +77,10 @@ body.light .fab{color:#fff}
 .rbar .rt{min-width:0}
 .rfoot .iconbtn{min-width:38px;padding:0 8px}
 button.pos{background:none;border:0;font-family:inherit}
-#rzoomctl{display:flex;align-items:center;gap:4px}
-#rzoomctl .zval{color:var(--sec);font-size:12px;min-width:38px;text-align:center}
+.rfoot{gap:6px;padding:10px 8px}
+.rfoot .pos{min-width:0}
+#rzoomctl{display:flex;align-items:center;gap:4px;flex:none}
+#rzoomctl .zval{color:var(--sec);font-size:12px;min-width:36px;text-align:center}
 .gopage{display:flex;gap:8px;margin-top:10px}
 .gopage input{flex:1;background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:12px;font-size:16px;outline:none;min-width:0}
 .gopage button{background:var(--olive);color:#0D0D0D;border:0;border-radius:8px;padding:0 20px;font-weight:700}
@@ -160,23 +162,25 @@ textarea.note{width:100%;background:var(--card);border:1px solid var(--border);b
   <div class="rbar">
     <button class="iconbtn" id="rback">←</button>
     <div class="rt" id="rtitle"></div>
+    <button class="iconbtn" id="rbookmark" aria-label="Bookmark">⚑</button>
+    <button class="iconbtn" id="rnotes" aria-label="Notes">✎</button>
     <button class="iconbtn" id="rmenu" aria-label="Menu">☰</button>
   </div>
-  <!-- extra reader actions live in the burger menu; kept hidden for their handlers -->
+  <!-- burger-menu actions; kept hidden for their handlers -->
   <div style="display:none">
     <button id="rsearchbtn">⌕</button>
-    <button id="rbookmark">⚑</button>
-    <button id="rnotes">✎</button>
     <button id="rtoc">☰</button>
     <button id="rtools">⚒</button>
     <button id="rsettings">Aa</button>
-    <button id="rzminus">−</button>
-    <span id="rzval"></span>
-    <button id="rzplus">＋</button>
   </div>
   <div id="rbody"></div>
   <div class="rfoot">
     <button class="iconbtn" id="rprev"></button>
+    <div id="rzoomctl">
+      <button class="iconbtn" id="rzminus" aria-label="Zoom out">−</button>
+      <span class="zval" id="rzval"></span>
+      <button class="iconbtn" id="rzplus" aria-label="Zoom in">＋</button>
+    </div>
     <button class="pos" id="rpos"></button>
     <button class="iconbtn" id="rnext"></button>
   </div>
@@ -1437,19 +1441,19 @@ async function runTool(kind,ids,opts){
 
 
 /* ---------- Reader book tools (convert/edit inside the open book) ---------- */
-function openReaderTools(){
-  if(!cur) return;
-  const id=cur.book.id;
+function readerToolLists(){
   const pdfTools=["pdftext","pdfepub","pdfhtml","pageimage","allimages","split","deletepages","rotate","compress","pagenumbers","metadata","stamp"];
   const epubTools=["epubtext"];
   const list=(cur.kind==="pdf"?pdfTools:epubTools).map(k=>TOOLS.find(x=>x[0]===k)).filter(Boolean);
   const conv=list.filter(x=>["pdftext","pdfepub","pdfhtml","pageimage","allimages","epubtext"].includes(x[0]));
   const edit=list.filter(x=>!conv.includes(x));
-  const btn=x=>'<button class="rowbtn" data-rtool="'+x[0]+'">'+x[1]+" "+t()[x[2]]+" — "+t()[x[3]]+"</button>";
-  openSheet("<h3>⚒ "+t().readerTools+"</h3><p class='hint'>"+esc(titleOf(cur.book))+"</p>"+
-    "<h4>"+t().convert+"</h4>"+conv.map(btn).join("")+
-    (edit.length?"<h4>"+t().editTools+"</h4>"+edit.map(btn).join(""):"")+
-    "<p class='hint'>"+t().phoneLimits+"</p>");
+  return {conv,edit};
+}
+function readerToolBtn(x){
+  return '<button class="rowbtn" data-rtool="'+x[0]+'">'+x[1]+" "+t()[x[2]]+" — "+t()[x[3]]+"</button>";
+}
+function bindReaderToolButtons(){
+  const id=cur.book.id;
   $("sheetpanel").querySelectorAll("[data-rtool]").forEach(el=>el.onclick=()=>{
     optsPage=cur.kind==="pdf"?cur.page:1;
     if(["split","deletepages","pageimage","rotate","stamp","metadata"].includes(el.dataset.rtool))
@@ -1457,28 +1461,32 @@ function openReaderTools(){
     else runTool(el.dataset.rtool,[id],{page:optsPage});
   });
 }
+function openReaderTools(){
+  if(!cur) return;
+  const {conv,edit}=readerToolLists();
+  openSheet("<h3>⚒ "+t().readerTools+"</h3><p class='hint'>"+esc(titleOf(cur.book))+"</p>"+
+    "<h4>"+t().convert+"</h4>"+conv.map(readerToolBtn).join("")+
+    (edit.length?"<h4>"+t().editTools+"</h4>"+edit.map(readerToolBtn).join(""):""));
+  bindReaderToolButtons();
+}
 $("rtools").onclick=openReaderTools;
 
 $("rmenu").onclick=()=>{
   if(!cur)return;
-  const bmOn=bookmarksOf(cur.book.id).includes(curPos());
+  const {conv,edit}=readerToolLists();
   openSheet("<h3>"+esc(titleOf(cur.book))+"</h3>"+
+   "<h4>"+t().file+"</h4>"+
    "<button class='rowbtn' data-m='search'>⌕ "+t().searchInBook+"</button>"+
-   "<button class='rowbtn' data-m='bookmark'>⚑ "+t().bookmarks+(bmOn?" ✓":"")+"</button>"+
-   "<button class='rowbtn' data-m='notes'>✎ "+t().notes+"</button>"+
    "<button class='rowbtn' data-m='toc'>☰ "+t().contents+"</button>"+
    "<button class='rowbtn' data-m='aa'>Aa "+t().readingSettings+"</button>"+
-   "<h4>"+t().convert+" / "+t().editTools+"</h4><button class='rowbtn' data-m='tools'>⚒ "+t().readerTools+"</button>"+
-   "<h4>"+t().esign+"</h4><p class='hint'>"+t().signNote+"</p>"+
-   "<h4>"+t().help+"</h4><p class='hint'>"+t().phoneLimits+"</p>");
+   "<h4>"+t().convert+"</h4>"+conv.map(readerToolBtn).join("")+
+   (edit.length?"<h4>"+t().editTools+"</h4>"+edit.map(readerToolBtn).join(""):""));
   $("sheetpanel").querySelectorAll("[data-m]").forEach(el=>el.onclick=()=>{
-    if(el.dataset.m==="tools")openReaderTools();
-    else if(el.dataset.m==="search")$("rsearchbtn").click();
-    else if(el.dataset.m==="bookmark"){$("rbookmark").click();closeSheet();}
-    else if(el.dataset.m==="notes")$("rnotes").click();
+    if(el.dataset.m==="search")$("rsearchbtn").click();
     else if(el.dataset.m==="toc")$("rtoc").click();
     else if(el.dataset.m==="aa")$("rsettings").click();
   });
+  bindReaderToolButtons();
 };
 
 
