@@ -33,9 +33,9 @@ h2.sec{font-size:17px;margin:22px 0 12px}
 .meta{color:var(--sec);font-size:12px;margin-top:6px}
 .continuebtn{margin-top:12px;background:var(--olive);color:#0D0D0D;border:0;border-radius:8px;padding:10px 18px;font-weight:700;font-size:15px}
 body.light .continuebtn{color:#fff}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 12px}
-@media(min-width:640px){.grid{grid-template-columns:repeat(5,1fr)}}
-.book{min-width:0;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:10px;display:flex;flex-direction:column}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 12px}
+@media(min-width:640px){.grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.book{min-width:0;overflow:hidden;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:10px;display:flex;flex-direction:column}
 .book .coverwrap{position:relative}
 .book img.cover{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:6px;display:block}
 .book .nocover{width:100%;aspect-ratio:2/3;border-radius:6px}
@@ -45,7 +45,11 @@ body.light .continuebtn{color:#fff}
 .book .t{font-weight:600;font-size:13px;line-height:1.4;margin-top:8px;height:36px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .book .a{color:var(--sec);font-size:11px;height:15px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;margin-top:2px}
 .book .progress{margin-top:8px}
-.book .meta{margin-top:5px;font-size:11px;line-height:1.6;min-height:34px}
+.book .meta{margin-top:5px;font-size:11px;line-height:1.6;min-height:34px;overflow:hidden;overflow-wrap:anywhere}
+.book .statusline{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.tagrow{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;max-height:44px;overflow:hidden}
+.listview .book{min-width:0;overflow:hidden}
+.listview .book>div:last-child{min-width:0;flex:1}
 .empty{text-align:center;color:var(--sec);padding:64px 24px;line-height:1.8}
 .empty .big{font-size:44px;color:var(--olive);font-weight:800}
 .fab{position:fixed;bottom:22px;inset-inline-end:18px;z-index:30;background:var(--olive);color:#0D0D0D;border:0;border-radius:28px;padding:15px 22px;font-size:16px;font-weight:800;box-shadow:0 6px 20px rgba(0,0,0,.4)}
@@ -116,7 +120,9 @@ main{padding-bottom:170px}
 .sortrow{display:flex;align-items:center;gap:8px;margin:22px 0 12px}
 .sortrow h2{flex:1;margin:0;font-size:17px}
 .sortrow select{background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:9px;font-size:13px}
-.tagchip{background:var(--hover);color:var(--sec);border-radius:10px;padding:2px 8px;font-size:11px;margin-inline-end:4px}
+.tagchip{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:var(--hover);color:var(--sec);border-radius:10px;padding:2px 8px;font-size:11px}
+.filterrow{display:flex;gap:8px;margin-top:10px}
+.filterrow select{flex:1;min-width:0;background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:10px 8px;font-size:14px}
 .toolgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .toolcard{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;text-align:start;color:var(--text)}
 .toolcard .ic{font-size:26px}
@@ -146,7 +152,7 @@ textarea.note{width:100%;background:var(--card);border:1px solid var(--border);b
     </div>
     <div class="search" id="searchrow"><input id="q" type="search"></div>
     <div class="chips" id="chips"></div>
-    <div class="chips" id="tagchips"></div>
+    <div class="filterrow" id="filterrow"><select id="tagfilter" aria-label="Tags"></select><select id="statusfilter" aria-label="Status"></select></div>
   </header>
   <main id="main"></main>
   <button class="fab" id="importbtn"></button>
@@ -213,11 +219,11 @@ const I18N = {
       nightMode:"وضع ليلي للصفحات",on:"شغال",off:"مقفل",viewMode:"طريقة العرض",continuous:"تمرير مستمر",singlePage:"صفحة واحدة",
       fitWidth:"على قد الشاشة",rotate:"دوّر الصفحة",tools:"أدوات القراءة",
       myLibrary:"مكتبتي",toolsNav:"الأدوات",sortTitle:"العنوان",sortRecent:"الأخير قراءة",sortAdded:"الأحدث إضافة",sortProgress:"التقدم",
-      status:"الحالة",stReading:"بقرأه",stFinished:"خلصته",stUpNext:"اللي جاي",stNone:"بدون حالة",tags:"التاجات",addTag:"ضيف تاج",tagHint:"اسم التاج…",add:"ضيف",
+      status:"الحالة",allTags:"كل التاجات",filterAll:"الكل",stReading:"بقرأه",stFinished:"خلصته",stUpNext:"اللي جاي",stNone:"بدون حالة",tags:"التاجات",addTag:"ضيف تاج",tagHint:"اسم التاج…",add:"ضيف",
       notes:"الملاحظات",addNote:"ضيف ملاحظة هنا",noteHint:"اكتب ملاحظتك…",saveNote:"احفظ الملاحظة",noNotes:"مفيش ملاحظات لسه على الكتاب ده.",
       exportMd:"تصدير Markdown",copyAll:"انسخ الكل",copied:"اتنسخ",share:"مشاركة",saveFile:"احفظ ملف",savedTo:"اتحفظ في ",
       checkUpdates:"شوف التحديثات",checking:"بنشوف…",upToDate:"انت على أحدث نسخة",updateAvailable:"في نسخة جديدة من رَفّ",
-      downloadUpdate:"نزّل التحديث",later:"بعدين",whatsNew:"إيه الجديد",updateSize:"حجم التحديث",updateOnLaunch:"فحص التحديث عند الفتح",updateFailed:"ما قدرناش نشوف التحديثات، اتأكد من النت",
+      downloadUpdate:"نزّل التحديث",installUpdate:"نزّل وثبّت التحديث",downloadingUpdate:"بننزّل التحديث…",installPermission:"اسمح لرَفّ بالتثبيت من الإعدادات، وبعدين ارجع وهيكمل التثبيت",later:"بعدين",whatsNew:"إيه الجديد",updateSize:"حجم التحديث",updateOnLaunch:"فحص التحديث عند الفتح",updateFailed:"ما قدرناش نشوف التحديثات، اتأكد من النت",
       github:"GitHub",reportProblem:"بلّغ عن مشكلة",
       toolMerge:"دمج PDF",toolMergeD:"اجمع كذا PDF في ملف واحد",toolSplit:"استخراج صفحات",toolSplitD:"طلّع صفحات معينة في PDF جديد",
       toolRotate:"تدوير الصفحات",toolRotateD:"دوّر صفحات PDF كلها",toolDeletePages:"حذف صفحات",toolDeletePagesD:"شيل صفحات من PDF",
@@ -244,11 +250,11 @@ const I18N = {
       nightMode:"Night mode for pages",on:"On",off:"Off",viewMode:"View mode",continuous:"Continuous scroll",singlePage:"Single page",
       fitWidth:"Fit width",rotate:"Rotate page",tools:"Reading tools",
       myLibrary:"My Library",toolsNav:"Tools",sortTitle:"Title",sortRecent:"Recently read",sortAdded:"Recently added",sortProgress:"Progress",
-      status:"Status",stReading:"Reading",stFinished:"Finished",stUpNext:"Up next",stNone:"No status",tags:"Tags",addTag:"Add tag",tagHint:"Tag name…",add:"Add",
+      status:"Status",allTags:"All tags",filterAll:"All",stReading:"Reading",stFinished:"Finished",stUpNext:"Up next",stNone:"No status",tags:"Tags",addTag:"Add tag",tagHint:"Tag name…",add:"Add",
       notes:"Notes",addNote:"Add a note here",noteHint:"Write your note…",saveNote:"Save note",noNotes:"No notes on this book yet.",
       exportMd:"Export Markdown",copyAll:"Copy all",copied:"Copied",share:"Share",saveFile:"Save file",savedTo:"Saved to ",
       checkUpdates:"Check for updates",checking:"Checking…",upToDate:"You are on the latest version",updateAvailable:"A new version of Raff is available",
-      downloadUpdate:"Download update",later:"Later",whatsNew:"What's new",updateSize:"Update size",updateOnLaunch:"Check for updates on launch",updateFailed:"Could not check for updates, check your connection",
+      downloadUpdate:"Download update",installUpdate:"Download and install update",downloadingUpdate:"Downloading update…",installPermission:"Allow Raff to install apps in Settings, then come back and installation will continue",later:"Later",whatsNew:"What's new",updateSize:"Update size",updateOnLaunch:"Check for updates on launch",updateFailed:"Could not check for updates, check your connection",
       github:"GitHub",reportProblem:"Report a problem",
       toolMerge:"Merge PDFs",toolMergeD:"Combine several PDFs into one file",toolSplit:"Extract pages",toolSplitD:"Pull selected pages into a new PDF",
       toolRotate:"Rotate pages",toolRotateD:"Rotate all pages of a PDF",toolDeletePages:"Delete pages",toolDeletePagesD:"Remove pages from a PDF",
@@ -264,6 +270,7 @@ let theme = localStorage.getItem("theme") || "dark";
 let filter = "all";
 let screen = "library"; // library | favorites | tools | settings
 let filterTag = "";
+let filterStatus = "";
 let sortMode = localStorage.getItem("sort") || "title";
 let libView = localStorage.getItem("libview") || "grid";
 let books = [];       // {id,name,size,added}
@@ -309,11 +316,11 @@ function applyChrome(){
   const showSearch=(screen==="library"||screen==="favorites");
   $("searchrow").style.display=showSearch?"":"none";
   $("chips").style.display=showSearch?"":"none";
-  $("tagchips").style.display=showSearch?"":"none";
+  $("filterrow").style.display=showSearch?"flex":"none";
   $("importbtn").style.display=showSearch?"":"none";
   const chips=[["all",t().all],["pdf",t().pdf],["epub",t().epub]];
   $("chips").innerHTML = chips.map(c=>'<button class="chip'+(filter===c[0]?" on":"")+'" data-f="'+c[0]+'">'+c[1]+"</button>").join("");
-  document.querySelectorAll(".chip").forEach(ch=>ch.onclick=()=>{filter=ch.dataset.f;applyChrome();render();});
+  document.querySelectorAll("#chips .chip").forEach(ch=>ch.onclick=()=>{filter=ch.dataset.f;applyChrome();render();});
 }
 
 function coverHtml(b,cls){
@@ -323,9 +330,25 @@ function coverHtml(b,cls){
 }
 function statusTagsHtml(b){
   const s=st(b.id); let h="";
-  if(s.status) h+="<br>"+esc({reading:t().stReading,finished:t().stFinished,upnext:t().stUpNext}[s.status]||"");
-  if(s.tags&&s.tags.length) h+="<br>"+s.tags.map(x=>'<span class="tagchip">'+esc(x)+"</span>").join("");
+  if(s.status) h+='<span class="statusline">'+esc({reading:t().stReading,finished:t().stFinished,upnext:t().stUpNext}[s.status]||"")+"</span>";
+  if(s.tags&&s.tags.length){
+    const shown=s.tags.slice(0,3), rest=s.tags.length-shown.length;
+    h+='<span class="tagrow">'+shown.map(x=>'<span class="tagchip" title="'+esc(x)+'">'+esc(x)+"</span>").join("")+
+      (rest>0?'<span class="tagchip" dir="ltr">+'+rest+"</span>":"")+"</span>";
+  }
   return h;
+}
+function renderFilters(){
+  const allTags=[...new Set(books.flatMap(b=>st(b.id).tags||[]))].sort();
+  if(filterTag&&!allTags.includes(filterTag)) filterTag="";
+  const tf=$("tagfilter"), sf=$("statusfilter");
+  if(!tf||!sf) return;
+  tf.innerHTML='<option value="">'+esc(t().allTags)+"</option>"+
+    allTags.map(x=>'<option value="'+esc(x)+'"'+(filterTag===x?" selected":"")+">#"+esc(x)+"</option>").join("");
+  sf.innerHTML=[["",t().filterAll],["reading",t().stReading],["finished",t().stFinished],["upnext",t().stUpNext]]
+    .map(o=>'<option value="'+o[0]+'"'+(filterStatus===o[0]?" selected":"")+">"+esc(o[1])+"</option>").join("");
+  tf.onchange=()=>{filterTag=tf.value;render();};
+  sf.onchange=()=>{filterStatus=sf.value;render();};
 }
 function cardHtml(b){
   const fav = st(b.id).fav;
@@ -344,13 +367,9 @@ function render(){
   if(filter==="pdf") list=list.filter(b=>b.id.endsWith(".pdf"));
   if(filter==="epub") list=list.filter(b=>b.id.endsWith(".epub"));
   if(filterTag) list=list.filter(b=>(st(b.id).tags||[]).includes(filterTag));
+  if(filterStatus) list=list.filter(b=>st(b.id).status===filterStatus);
   if(q) list=list.filter(b=>(titleOf(b)+" "+authorOf(b)).toLowerCase().includes(q));
-  // tag chips
-  const allTags=[...new Set(books.flatMap(b=>st(b.id).tags||[]))].sort();
-  $("tagchips").innerHTML=allTags.map(x=>'<button class="chip'+(filterTag===x?" on":"")+'" data-tag="'+esc(x)+'">#'+esc(x)+"</button>").join("");
-  $("tagchips").querySelectorAll("[data-tag]").forEach(ch=>ch.onclick=()=>{
-    filterTag=filterTag===ch.dataset.tag?"":ch.dataset.tag; render();
-  });
+  renderFilters();
   const main=$("main");
   if(!books.length){
     main.innerHTML='<div class="empty"><div class="big">رَفّ</div><p>'+esc(t().empty).replace(/\n/g,"<br>")+"</p>"+
@@ -362,7 +381,7 @@ function render(){
   }
   let html="";
   const opened = books.filter(b=>st(b.id).lastOpened).sort((a,b)=>st(b.id).lastOpened-st(a.id).lastOpened);
-  if(screen==="library" && !q && filter==="all" && !filterTag && opened.length){
+  if(screen==="library" && !q && filter==="all" && !filterTag && !filterStatus && opened.length){
     const hero=opened[0];
     html+='<h2 class="sec">'+t().continue+'</h2><div class="hero" data-id="'+hero.id+'">'+coverHtml(hero,"")+
       '<div style="flex:1;min-width:0"><div class="t">'+esc(titleOf(hero))+'</div><div class="a">'+esc(authorOf(hero))+"</div>"+
@@ -1200,7 +1219,19 @@ async function checkForUpdates(manual){
         updateNotesHtml(info,curVer)+
         '<button class="rowbtn" id="updgo">'+t().downloadUpdate+"</button>"+
         '<button class="rowbtn" id="updlater">'+t().later+"</button>");
-      $("updgo").onclick=()=>{ closeSheet(); openExternal(info.apkUrl||"https://github.com/sayedyman/RAFF/tree/main/android"); };
+      if(window.Android&&Android.installUpdate){
+        $("updgo").textContent=t().installUpdate;
+        $("updgo").onclick=()=>{
+          $("updgo").disabled=true;
+          $("updgo").textContent=t().downloadingUpdate;
+          window.onUpdateProgress=pct=>{ $("updgo").textContent=t().downloadingUpdate+" "+pct+"%"; };
+          window.onInstallPermissionNeeded=()=>{ if(window.Android) Android.toast(t().installPermission); };
+          window.onUpdateFailed=()=>{ $("updgo").disabled=false; $("updgo").textContent=t().installUpdate; Android.toast(t().updateFailed); };
+          Android.installUpdate(info.apkUrl||"",info.apkSha256||"");
+        };
+      }else{
+        $("updgo").onclick=()=>{ closeSheet(); openExternal(info.apkUrl||"https://github.com/sayedyman/RAFF/tree/main/android"); };
+      }
       $("updlater").onclick=closeSheet;
       return true;
     }
