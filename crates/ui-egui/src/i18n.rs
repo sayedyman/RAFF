@@ -565,7 +565,7 @@ pub fn key_name(s: &str) -> &str {
 /// live here. RAFF the logo stays English.
 fn raff_ar(s: &str) -> Option<&'static str> {
     Some(match s {
-        "My Library" => "مكتبتي", "Favorites" => "المفضلة", "Import Books" => "استيراد الكتب",
+        "My Library" => "مكتبتي", "Favorites" => "المفضلة", "Import Books" => "استيراد الكتب", "Added {n} book(s) to your library" => "اتضاف {n} كتاب لمكتبتك",
         // Reworded for Raff, so craft-i18n's PdfCraft-keyed row no longer matches.
         "This field's font can't draw “{c}” ({code}), so Raff shows ? in its place. The value is saved, and other PDF viewers redraw the field from it." =>
             "خط هذا الحقل لا يستطيع رسم «{c}» ({code})، لذا يعرض رَفّ علامة ? مكانه. القيمة محفوظة، وتعيد برامج عرض PDF الأخرى رسم الحقل منها.",

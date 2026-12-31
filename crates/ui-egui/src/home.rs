@@ -115,6 +115,7 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     for ask in asked {
         match ask {
             library_ui::LibAsked::ChooseFolder => app.library_choose_folder(),
+            library_ui::LibAsked::ImportBooks => app.library_import_books(),
             library_ui::LibAsked::Open(path) => app.open_recent(&path),
             library_ui::LibAsked::OpenEpub(path) => {
                 if let Err(e) = app.open_epub_path(&path) {

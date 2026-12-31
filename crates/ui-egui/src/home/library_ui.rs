@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use craft::host::PickRequest;
+use craft::host::{PickRequest, Picked};
 use craft::host::queue::Priority;
 use craft::ui::contract::{Bind, Props as _, Show as _, Sizing};
 use craft::ui::text::TextField;
@@ -102,6 +102,10 @@ struct LibraryFile {
     books: HashMap<String, BookMeta>,
     #[serde(default)]
     cached_books: Vec<Book>,
+    /// Books imported one by one (Import Books): referenced in place, like folder
+    /// books, and kept apart from `folder` so importing never moves the library.
+    #[serde(default)]
+    imported: Vec<String>,
     #[serde(default)]
     welcomed: bool,
     #[serde(default)]
@@ -131,6 +135,7 @@ pub struct Scanned {
 /// What the library section asked Home to do.
 pub enum LibAsked {
     ChooseFolder,
+    ImportBooks,
     Open(String),
     OpenEpub(String),
     SelectTool(&'static str),
@@ -158,6 +163,8 @@ pub enum SortBy {
 #[derive(Default)]
 pub struct Library {
     pub folder: Option<String>,
+    /// Individually imported book paths; importing never changes `folder`.
+    pub imported: Vec<String>,
     pub books: Vec<Book>,
     pub meta: HashMap<String, BookMeta>,
     covers: HashMap<String, egui::TextureHandle>,
@@ -229,6 +236,7 @@ impl Library {
         let Some(text) = text else { return };
         if let Ok(saved) = serde_json::from_str::<LibraryFile>(&text) {
             self.folder = saved.folder;
+            self.imported = saved.imported;
             self.meta = saved.books;
             self.books = saved.cached_books;
             self.welcomed = saved.welcomed;
@@ -240,7 +248,7 @@ impl Library {
 
     pub fn save(&self) {
         let Some(file) = config_file() else { return };
-        let saved = LibraryFile { folder: self.folder.clone(), books: self.meta.clone(), cached_books: self.books.clone(), welcomed: self.welcomed, welcomed_v2: self.welcomed_v2, welcomed_v3: self.welcomed_v3 };
+        let saved = LibraryFile { folder: self.folder.clone(), books: self.meta.clone(), cached_books: self.books.clone(), imported: self.imported.clone(), welcomed: self.welcomed, welcomed_v2: self.welcomed_v2, welcomed_v3: self.welcomed_v3 };
         if let Ok(text) = serde_json::to_string_pretty(&saved) {
             if let Some(parent) = file.parent() {
                 let _ = std::fs::create_dir_all(parent);
@@ -297,11 +305,27 @@ impl Library {
     }
 }
 
+/// The imported paths after adding `picked`: PDF/EPUB only, no duplicates, order kept.
+/// Importing touches only this list; the library folder is never part of it.
+fn add_imported(imported: &[String], picked: &[PathBuf]) -> Vec<String> {
+    let mut out = imported.to_vec();
+    for path in picked {
+        let is_book = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf") || e.eq_ignore_ascii_case("epub"));
+        let text = path.to_string_lossy().into_owned();
+        if is_book && !out.contains(&text) {
+            out.push(text);
+        }
+    }
+    out
+}
+
 /// Scan `folder` recursively for PDF/EPUB books, reading metadata and rendering PDF covers.
-/// Runs on the job queue; a book that cannot be read still lists by file name.
-fn scan(folder: &str, cached: &[Book]) -> Vec<Scanned> {
+/// Individually imported books join the same list, wherever they live; a book already in
+/// the folder is not listed twice. Runs on the job queue; a book that cannot be read
+/// still lists by file name.
+fn scan(folder: Option<&str>, imported: &[String], cached: &[Book]) -> Vec<Scanned> {
     let mut paths: Vec<PathBuf> = Vec::new();
-    let mut stack = vec![PathBuf::from(folder)];
+    let mut stack: Vec<PathBuf> = folder.map(PathBuf::from).into_iter().collect();
     let mut entries = 0usize;
     while let Some(dir) = stack.pop() {
         let Ok(read) = std::fs::read_dir(&dir) else { continue };
@@ -316,6 +340,12 @@ fn scan(folder: &str, cached: &[Book]) -> Vec<Scanned> {
             } else if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf") || e.eq_ignore_ascii_case("epub")) {
                 paths.push(path);
             }
+        }
+    }
+    for path in imported {
+        let path = PathBuf::from(path);
+        if path.is_file() && !paths.contains(&path) {
+            paths.push(path);
         }
     }
     paths.sort();
@@ -427,14 +457,12 @@ impl PdfCraftApp {
         let (folder, need) = {
             let mut lib = self.library.borrow_mut();
             lib.load();
-            let need = lib.folder.is_some() && !lib.scan_started && !lib.scanning;
+            let need = (lib.folder.is_some() || !lib.imported.is_empty()) && !lib.scan_started && !lib.scanning;
             if need { lib.scan_started = true; }
             (lib.folder.clone(), need)
         };
         if need {
-            if let Some(folder) = folder {
-                self.library_scan(folder);
-            }
+            self.library_scan(folder);
         }
         self.library_poll();
         let mut lib = self.library.borrow_mut();
@@ -484,10 +512,14 @@ impl PdfCraftApp {
         });
     }
 
-    fn library_scan(&mut self, folder: String) {
-        let cached = { let mut lib = self.library.borrow_mut(); lib.scanning = true; lib.books.clone() };
+    fn library_scan(&mut self, folder: Option<String>) {
+        let (cached, imported) = {
+            let mut lib = self.library.borrow_mut();
+            lib.scanning = true;
+            (lib.books.clone(), lib.imported.clone())
+        };
         self.library_jobs.submit((), Priority::BACKGROUND, move |_| {
-            pdfcraft_engine::guard(|| scan(&folder, &cached)).unwrap_or_default()
+            pdfcraft_engine::guard(|| scan(folder.as_deref(), &imported, &cached)).unwrap_or_default()
         });
     }
 
@@ -527,7 +559,7 @@ impl PdfCraftApp {
                 lib.covers.clear();
                 lib.save();
             }
-            app.library_scan(folder);
+            app.library_scan(Some(folder));
         });
         #[cfg(target_arch = "wasm32")]
         self.notify_tr("The library needs the desktop app");
@@ -535,12 +567,43 @@ impl PdfCraftApp {
 }
 
 impl PdfCraftApp {
+    /// Import Books: pick book files (PDF/EPUB) and add them to the library where they
+    /// are. The chosen library folder is left exactly as it was (Sayed, 1 Jan 2027:
+    /// importing one book used to replace the folder with that book's folder).
+    pub fn library_import_books(&mut self) {
+        #[cfg(not(target_arch = "wasm32"))]
+        self.pick_file(
+            PickRequest::open_many("raff-import")
+                .title(tl!("Import Books").to_string())
+                .filter("PDF", &["pdf"])
+                .filter("EPUB", &["epub"]),
+            None,
+            |app, _, picked| {
+                let Picked::Paths(paths) = picked else { return };
+                let (folder, added) = {
+                    let mut lib = app.library.borrow_mut();
+                    let before = lib.imported.len();
+                    lib.imported = add_imported(&lib.imported, &paths);
+                    let added = lib.imported.len() - before;
+                    if added > 0 {
+                        lib.save();
+                    }
+                    (lib.folder.clone(), added)
+                };
+                if added > 0 {
+                    app.notify_fmt("Added {n} book(s) to your library", &[("n", &added.to_string())]);
+                    app.library_scan(folder);
+                }
+            },
+        );
+        #[cfg(target_arch = "wasm32")]
+        self.notify_tr("The library needs the desktop app");
+    }
+
     /// Rescan the library folder now (Settings > Library Folder).
     pub fn library_rescan(&mut self) {
         let folder = self.library.borrow().folder.clone();
-        if let Some(folder) = folder {
-            self.library_scan(folder);
-        }
+        self.library_scan(folder);
     }
 
     /// Remove the library folder: books leave the library, files stay on disk.
@@ -553,6 +616,11 @@ impl PdfCraftApp {
             lib.scan_started = false;
             lib.scanning = false;
             lib.save();
+        }
+        // Individually imported books stay: removing the folder is not removing them.
+        if !self.library.borrow().imported.is_empty() {
+            self.library.borrow_mut().scan_started = true;
+            self.library_scan(None);
         }
     }
 }
@@ -917,7 +985,7 @@ pub fn show(lib: &mut Library, ui: &mut egui::Ui, progress_map: &HashMap<String,
             egui::FontId::proportional(15.0), pal::accent_text());
         let add = if collapsed { add.on_hover_text(tl!("Import Books")) } else { add };
         if add.clicked() {
-            asked.push(LibAsked::ChooseFolder);
+            asked.push(LibAsked::ImportBooks);
         }
         side.add_space(6.0);
         if side_item(&mut side, "settings", tl!("Settings"), lib.show_settings, collapsed) {
@@ -1094,7 +1162,7 @@ fn library_view(lib: &mut Library, ui: &mut egui::Ui, progress_map: &HashMap<Str
         }
     }
 
-    if lib.folder.is_none() || (lib.books.is_empty() && !lib.scanning) {
+    if lib.books.is_empty() && !lib.scanning {
         // Empty state, centred: one folder is the library (Obsidian-style); Raff reads
         // from it and never collects PDFs from the whole device on its own.
         let avail_h = ui.available_height();
@@ -1951,6 +2019,24 @@ mod tests {
         let library = find("My Library");
         assert!(library.iter().any(|p| p.x > 240.0 && p.y < 200.0), "main My Library title right of sidebar: {library:?}");
         assert!(library.iter().any(|p| p.x < 240.0), "sidebar My Library nav present: {library:?}");
+    }
+
+    #[test]
+    fn importing_books_never_touches_the_library_folder() {
+        // Regression (1 Jan 2027): Import Books replaced the chosen library folder
+        // with the imported book's folder. Import now only grows the imported list.
+        let picked = vec![
+            PathBuf::from("/elsewhere/novel.pdf"),
+            PathBuf::from("/elsewhere/notes.txt"),
+            PathBuf::from("/elsewhere/novel.pdf"),
+            PathBuf::from("/other/book.EPUB"),
+        ];
+        let imported = add_imported(&["/kept/old.pdf".to_string()], &picked);
+        assert_eq!(imported, ["/kept/old.pdf", "/elsewhere/novel.pdf", "/other/book.EPUB"]);
+        let file = LibraryFile { folder: Some("/books".into()), imported, ..Default::default() };
+        let back: LibraryFile = serde_json::from_str(&serde_json::to_string(&file).unwrap_or_default()).unwrap_or_default();
+        assert_eq!(back.folder.as_deref(), Some("/books"), "folder survives import + save/load");
+        assert_eq!(back.imported.len(), 3);
     }
 
     #[test]

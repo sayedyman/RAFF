@@ -1,7 +1,7 @@
 //! Shaping an explicitly selected source/document face, with OpenType features and UAX #9.
 use harfrust::{BufferClusterLevel, Direction, ShapeOptions, ShaperData, UnicodeBuffer};
 use skrifa::raw::TableProvider;
-use skrifa::{FontRef, GlyphId};
+use skrifa::{FontRef, GlyphId, MetadataProvider};
 use unicode_bidi::{Level, ParagraphBidiInfo};
 
 #[derive(Clone, Debug)]
@@ -121,7 +121,39 @@ fn shape_inner(bytes: &[u8], text: &str, legacy_thai: bool) -> Result<ShapedRun,
     if !x.is_finite() || glyphs.len() > 65_534 {
         return Err("shaped row exceeds its geometry budget".into());
     }
+    // A subset program can cover every letter and still shape nothing: its GSUB
+    // joining lookups were stripped, so Arabic comes out in isolated forms,
+    // disconnected (Sayed, 1 Jan 2027, editing his novel). That is a failed
+    // shaping, not a result: refuse it so the caller falls back to a complete
+    // face instead of writing disconnected letters into the page.
+    if arabic_joining_expected(text)
+        && glyphs.iter().filter(|g| g.text.chars().count() == 1).all(|g| {
+            let c = g.text.chars().next().unwrap_or_default();
+            !is_arabic_letter(c) || face.charmap().map(c) == Some(g.id)
+        })
+        && glyphs.iter().any(|g| g.text.chars().next().is_some_and(is_arabic_letter))
+    {
+        return Err("the source subset has no Arabic letter joining; select its full font".into());
+    }
     Ok(ShapedRun { glyphs, advance: x })
+}
+
+fn is_arabic_letter(c: char) -> bool {
+    matches!(u32::from(c), 0x0621..=0x064A | 0x066E..=0x06D3)
+}
+
+/// Whether `text` holds two Arabic letters that must join: a dual-joining letter
+/// (one that connects to the letter after it) followed by another Arabic letter.
+fn arabic_joining_expected(text: &str) -> bool {
+    // Right-joining only: these never connect to the following letter.
+    const RIGHT_JOINING: &str = "\u{0627}\u{0623}\u{0625}\u{0622}\u{062F}\u{0630}\u{0631}\u{0632}\u{0648}\u{0624}\u{0629}\u{0649}\u{0671}";
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        if is_arabic_letter(c) && !RIGHT_JOINING.contains(c) && chars.peek().is_some_and(|n| is_arabic_letter(*n)) {
+            return true;
+        }
+    }
+    false
 }
 
 #[cfg(test)]
@@ -248,5 +280,25 @@ mod tests {
         let shaped = shape(&bytes, "กิ่ น้ำ").unwrap();
         assert!(shaped.advance > 0.0);
         assert!(shaped.glyphs.iter().all(|g| g.position.iter().all(|p| p.is_finite())));
+    }
+
+    /// Regression (1 Jan 2027): a subset whose GSUB joining features were stripped
+    /// shaped Arabic into disconnected isolated forms and the edit wrote them.
+    /// Shaping must refuse, so the caller uses a complete face instead.
+    #[test]
+    fn arabic_without_joining_features_is_refused_not_disconnected() {
+        let face = crate::bundled_arabic_faces().into_iter().next().expect("bundled Arabic face");
+        let shaped = shape(face.bytes, "\u{0645}\u{062D}\u{0645}\u{062F}").expect("complete face shapes joined");
+        assert!(shaped.glyphs.len() >= 4);
+        let mut stripped = face.bytes.to_vec();
+        for tag in [b"init", b"medi", b"fina", b"isol"] {
+            let mut at = 0;
+            while let Some(pos) = stripped[at..].windows(4).position(|w| w == tag) {
+                stripped[at + pos..at + pos + 4].copy_from_slice(b"zzzz");
+                at += pos + 4;
+            }
+        }
+        let error = shape(&stripped, "\u{0645}\u{062D}\u{0645}\u{062F}").unwrap_err();
+        assert!(error.contains("joining"), "{error}");
     }
 }
