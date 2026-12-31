@@ -266,28 +266,20 @@ mod tests {
     }
 }
 
-/// Download the release AppImage and replace the running one (APPIMAGE env).
+/// Install the update through install.sh (already confirmed in the popup,
+/// hence --yes): it downloads only the delta patch for the installed
+/// version when the release carries one, verifies the patched AppImage's
+/// SHA-256, and falls back to the full download otherwise. The same path
+/// `raff --update` uses, so every update route is a delta update.
 /// Returns true on success; the caller relaunches and exits.
 fn install_update(asset_url: &str) -> bool {
     if asset_url.is_empty() {
         return false;
     }
-    let Ok(current) = std::env::var("APPIMAGE") else { return false };
-    let tmp = format!("{current}.new");
-    let ok = std::process::Command::new("curl")
-        .args(["-fsSL", "--max-time", "600", "-o", &tmp, asset_url])
+    std::process::Command::new("sh")
+        .arg("-c")
+        .arg("curl -fsSL https://raw.githubusercontent.com/sayedyman/RAFF/main/install.sh | sh -s -- --yes")
         .status()
         .map(|s| s.success())
-        .unwrap_or(false);
-    if !ok {
-        let _ = std::fs::remove_file(&tmp);
-        return false;
-    }
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let _ = std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o755));
-    }
-    // Rename over the running AppImage (safe: the running image is mounted).
-    std::fs::rename(&tmp, &current).is_ok()
+        .unwrap_or(false)
 }
