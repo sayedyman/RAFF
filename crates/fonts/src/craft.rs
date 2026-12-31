@@ -35,7 +35,30 @@ pub fn ui_arabic_fonts() -> Vec<&'static EmbeddedFace> {
 /// The face for Arabic text written into PDFs: the first `Arab` face. `None` when built without
 /// craft-fonts or when its revision has no Arabic face.
 pub fn document_arabic_font() -> Option<&'static EmbeddedFace> {
-    ui_arabic_fonts().into_iter().next()
+    ui_arabic_fonts().into_iter().next().or(Some(&NOTO_NASKH_REGULAR_FACE))
+}
+
+/// Bundled Arabic document faces (assets/fonts, OFL): every build has them, so editing
+/// Arabic text whose PDF font is only a subset still shapes with a complete program.
+static ARAB_SCRIPTS: &[&str] = &["Arab"];
+pub static NOTO_NASKH_REGULAR_FACE: EmbeddedFace = EmbeddedFace {
+    family: "Noto Naskh Arabic",
+    style: "Regular",
+    scripts: ARAB_SCRIPTS,
+    index: 0,
+    bytes: include_bytes!("../../../assets/fonts/NotoNaskhArabic-Regular.ttf"),
+    role: None,
+};
+pub static NOTO_NASKH_BOLD_FACE: EmbeddedFace = EmbeddedFace {
+    family: "Noto Naskh Arabic",
+    style: "Bold",
+    scripts: ARAB_SCRIPTS,
+    index: 0,
+    bytes: include_bytes!("../../../assets/fonts/NotoNaskhArabic-Bold.ttf"),
+    role: None,
+};
+pub fn bundled_arabic_faces() -> [&'static EmbeddedFace; 2] {
+    [&NOTO_NASKH_REGULAR_FACE, &NOTO_NASKH_BOLD_FACE]
 }
 
 fn arabic<'a>(faces: impl IntoIterator<Item = &'a EmbeddedFace>) -> Vec<&'a EmbeddedFace> {
