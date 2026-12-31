@@ -124,6 +124,17 @@ latest=$(printf '%s' "$response" \
     | head -n 1 \
     | sed 's/.*"\([^"]*\)"$/\1/') || latest=""
 latest=$(clean_version "$latest")
+# Delta update assets (when the release carries them): a bsdiff patch from a
+# specific installed version to this release, plus the full AppImage's
+# SHA-256 to verify the patched result. Updating then downloads only the
+# patch (the changed part), not the whole ~90 MB AppImage.
+asset_url() {
+    printf '%s' "$response" \
+        | grep -o "\"browser_download_url\": *\"[^\"]*/$1\"" \
+        | head -n 1 \
+        | sed 's/.*"\(https[^"]*\)"/\1/'
+}
+sha_url=$(asset_url "Raff-x86_64.AppImage.sha256") || sha_url=""
 if [ -z "$url" ]; then
     echo "error: no AppImage found in the latest release of $REPO." >&2
     echo "Check https://github.com/$REPO/releases" >&2
@@ -164,10 +175,64 @@ fi
 
 mkdir -p "$APP_DIR" "$BIN_DIR" "$DESKTOP_DIR" "$ICON_DIR"
 
-echo "Downloading $url"
 tmp=$(mktemp "$APP_DIR/.Raff.AppImage.tmp.XXXXXX")
-trap 'rm -f "$tmp"' EXIT
-curl -fL --progress-bar -o "$tmp" "$url"
+trap 'rm -f "$tmp" "$tmp.patch" "$tmp.sha256"' EXIT
+downloaded=""
+# Delta first: patch the installed AppImage with only the changed part.
+if [ -n "$installed" ] && [ -f "$APP_IMAGE" ] && command -v python3 >/dev/null 2>&1; then
+    delta_url=$(asset_url "Raff-delta-$installed-to-$latest.bsdiff") || delta_url=""
+    if [ -n "$delta_url" ] && [ -n "$sha_url" ]; then
+        echo "Downloading delta update $installed -> $latest (changed part only): $delta_url"
+        if curl -fL --progress-bar -o "$tmp.patch" "$delta_url" \
+            && curl -fsSL -o "$tmp.sha256" "$sha_url" \
+            && python3 - "$APP_IMAGE" "$tmp.patch" "$tmp" <<'PYEOF'
+import bz2, hashlib, sys
+def offtin(b):
+    y = b[7] & 0x7f
+    for i in range(6, -1, -1):
+        y = y * 256 + b[i]
+    return -y if b[7] & 0x80 else y
+old = open(sys.argv[1], 'rb').read()
+p = open(sys.argv[2], 'rb').read()
+if p[:8] != b'BSDIFF40':
+    sys.exit(1)
+clen, dlen, nlen = offtin(p[8:16]), offtin(p[16:24]), offtin(p[24:32])
+ctrl = bz2.decompress(p[32:32+clen])
+diff = bz2.decompress(p[32+clen:32+clen+dlen])
+extra = bz2.decompress(p[32+clen+dlen:])
+new = bytearray(nlen)
+oldpos = newpos = ctrlpos = diffpos = extrapos = 0
+while newpos < nlen:
+    x, y, z = [offtin(ctrl[ctrlpos+i*8:ctrlpos+i*8+8]) for i in range(3)]
+    ctrlpos += 24
+    for i in range(x):
+        o = old[oldpos+i] if 0 <= oldpos+i < len(old) else 0
+        new[newpos+i] = (diff[diffpos+i] + o) & 0xff
+    newpos += x; oldpos += x; diffpos += x
+    new[newpos:newpos+y] = extra[extrapos:extrapos+y]
+    newpos += y; extrapos += y; oldpos += z
+open(sys.argv[3], 'wb').write(new)
+print("delta applied:", len(p), "bytes patch ->", nlen, "bytes AppImage")
+PYEOF
+        then
+            want=$(cut -d' ' -f1 "$tmp.sha256")
+            got=$(python3 -c 'import hashlib,sys;print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$tmp")
+            if [ "$want" = "$got" ]; then
+                downloaded="delta"
+                echo "Delta update verified (SHA-256 matches the release)."
+            else
+                echo "warning: delta result did not verify; falling back to the full download." >&2
+            fi
+        else
+            echo "warning: delta update failed; falling back to the full download." >&2
+        fi
+        rm -f "$tmp.patch" "$tmp.sha256"
+    fi
+fi
+if [ -z "$downloaded" ]; then
+    echo "Downloading $url"
+    curl -fL --progress-bar -o "$tmp" "$url"
+fi
 chmod +x "$tmp"
 # Atomic replace: the running copy (if any) keeps its inode, the new one lands whole.
 mv -f "$tmp" "$APP_IMAGE"
