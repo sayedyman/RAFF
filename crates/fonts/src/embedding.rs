@@ -23,7 +23,7 @@ pub fn face_key(name: &str) -> String {
 /// Full, approved faces of the source family. This never silently selects another family.
 pub fn matching_faces(name: &str) -> Vec<&'static crate::EmbeddedFace> {
     let key = face_key(name);
-    crate::CRAFT_FONTS.iter().filter(|f| face_key(f.family) == key || face_key(&f.name()) == key).collect()
+    crate::CRAFT_FONTS.iter().chain(crate::bundled_arabic_faces()).filter(|f| face_key(f.family) == key || face_key(&f.name()) == key || face_key(&format!("{}-{}", f.family, f.style)) == key).collect()
 }
 
 /// Whether a complete font program can show every non-newline character.
