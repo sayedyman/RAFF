@@ -459,8 +459,11 @@ fn prepare_shaped_rows(
     let mut char_advances = HashMap::new();
     for (row_index, row) in rows.iter().enumerate().filter(|(index, _)| !kept.get(*index).copied().unwrap_or(false)) {
         let mut at = 0;
+        // An Arabic row must shape as one run: splitting at subset-font boundaries
+        // breaks joining and letters overlap.
+        let arabic_row = row.iter().any(|c| matches!(u32::from(c.0), 0x0600..=0x06FF | 0x0750..=0x077F | 0xFB50..=0xFDFF | 0xFE70..=0xFEFF));
         while let Some(item) = row.get(at) {
-            let end = styled_run_end(row, at);
+            let end = if arabic_row { row.len() } else { styled_run_end(row, at) };
             let segment = row.get(at..end).unwrap_or_default();
             let widths: Vec<f64> = segment.iter().map(&advance).collect();
             advances.insert((row_index, at), widths.iter().copied().sum());
@@ -610,7 +613,10 @@ impl ShapedRunDrawing<'_> {
 fn validate_contextual_rows(rows: &[Vec<StyledChar>], kept: &[bool]) -> Result<(), EditError> {
     for (row, _) in rows.iter().zip(kept).filter(|(_, retained)| !**retained) {
         let text: String = row.iter().map(|character| character.0).collect();
+        // Arabic rows are shaped whole with the bundled complete face (prepare_shaped_rows),
+        // so subset/style boundaries inside the row do not break letter joining.
         if pdfcraft_fonts::source_shaping::required(&text)
+            && !text.chars().any(|c| matches!(u32::from(c), 0x0600..=0x06FF | 0x0750..=0x077F | 0xFB50..=0xFDFF | 0xFE70..=0xFEFF))
             && row.first().is_some_and(|first| row.iter().any(|character| character.1 != first.1 || character.2 != first.2))
         {
             return Err(EditError::Invalid(
@@ -1688,6 +1694,32 @@ fn shape_source(doc: &Document, fonts: &Dict, thai: &ThaiShaping, name: &str, te
     for (_, font) in program_candidates(doc, fonts, name, source, &family) {
         if let Some((bytes, shaped)) = shape_with_program(doc, &font, text) {
             return Ok(Some(ShapedText { run: shaped, font: ShapedFont::Program { bytes, family } }));
+        }
+    }
+    // Bundled complete face of the same family (e.g. Noto Naskh Arabic): the PDF often
+    // embeds only a subset, which cannot shape edited Arabic (letters overlap / refuse).
+    for face in pdfcraft_fonts::embedding::matching_faces(&family) {
+        if pdfcraft_fonts::embedding::covers(face.bytes, text) {
+            if let Ok(shaped) = pdfcraft_fonts::source_shaping::shape(face.bytes, text) {
+                return Ok(Some(ShapedText {
+                    run: shaped,
+                    font: ShapedFont::Program { bytes: face.bytes.to_vec(), family: face.family.to_owned() },
+                }));
+            }
+        }
+    }
+    // Any Arabic text: bundled Naskh shapes it correctly rather than refusing the edit.
+    if text.chars().any(|c| matches!(u32::from(c), 0x0600..=0x06FF | 0x0750..=0x077F | 0xFB50..=0xFDFF | 0xFE70..=0xFEFF)) {
+        let bold = family.to_ascii_lowercase().contains("bold");
+        for face in pdfcraft_fonts::bundled_arabic_faces().into_iter().filter(|f| (f.style == "Bold") == bold).chain(pdfcraft_fonts::bundled_arabic_faces()) {
+            if pdfcraft_fonts::embedding::covers(face.bytes, text) {
+                if let Ok(shaped) = pdfcraft_fonts::source_shaping::shape(face.bytes, text) {
+                    return Ok(Some(ShapedText {
+                        run: shaped,
+                        font: ShapedFont::Program { bytes: face.bytes.to_vec(), family: face.family.to_owned() },
+                    }));
+                }
+            }
         }
     }
     if let Some(error) = in_place {
