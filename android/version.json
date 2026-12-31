@@ -1,6 +1,6 @@
 {
-  "version": "0.2.0",
-  "versionCode": 2,
-  "notes": "Settings screen, books folder picker, full PDF reader controls, Tools, notes and bookmarks, update check.",
+  "version": "0.3.0",
+  "versionCode": 3,
+  "notes": "Settings only in bottom nav. Convert and Edit tools inside the open PDF: text, EPUB, HTML, page images, extract/delete/rotate/compress pages, page numbers, metadata, add text.",
   "apkUrl": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/raff-android.apk"
 }
