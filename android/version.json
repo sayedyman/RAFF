@@ -1,6 +1,6 @@
 {
-  "version": "0.3.0",
-  "versionCode": 3,
-  "notes": "Settings only in bottom nav. Convert and Edit tools inside the open PDF: text, EPUB, HTML, page images, extract/delete/rotate/compress pages, page numbers, metadata, add text.",
+  "version": "0.3.1",
+  "versionCode": 4,
+  "notes": "Phone app matched to desktop IA: File/Edit/View/Convert/E-Sign/Help menu in reader, convert/edit tools inside open PDF, settings bottom only.",
   "apkUrl": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/raff-android.apk"
 }
