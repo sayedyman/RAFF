@@ -1,14 +1,28 @@
 {
-  "version": "0.3.5",
-  "versionCode": 8,
-  "nativeVersion": "0.3.5",
-  "notes": "Delta updates: future updates download only the changed part (usually ~90 KB), not the whole APK.",
+  "version": "0.3.6",
+  "versionCode": 9,
+  "nativeVersion": "0.3.6",
+  "notes": "• إصلاح العربي المشوّه في تحويل PDF إلى HTML ونص وEPUB، وفي البحث جوه الكتاب • إصلاح إضافة نص عربي على الصفحة • أداتين جداد: «اعمل PDF جديد» و«صور إلى PDF» • حماية PDF: العنوان والمؤلف جوه الملف، وحماية من التعديل بكلمة مرور المالك • نافذة التحديث بتعرض محتوى النسخة الجديدة والنسخ اللي فاتتك | • Fixed garbled Arabic in PDF to HTML/text/EPUB conversion and in-book search • Fixed adding Arabic text to a page • Two new tools: Create a new PDF, and Images to PDF • Protect a PDF: title and author inside the file, edit protection with an owner password • The update popup now shows what is in the new version and any versions you skipped",
+  "notesAr": "• إصلاح العربي المشوّه في تحويل PDF إلى HTML ونص وEPUB، وفي البحث جوه الكتاب\n• إصلاح إضافة نص عربي على الصفحة\n• أداتين جداد: «اعمل PDF جديد» و«صور إلى PDF»\n• حماية PDF: العنوان والمؤلف جوه الملف، وحماية من التعديل بكلمة مرور المالك\n• نافذة التحديث بتعرض محتوى النسخة الجديدة والنسخ اللي فاتتك",
+  "notesEn": "• Fixed garbled Arabic in PDF to HTML/text/EPUB conversion and in-book search\n• Fixed adding Arabic text to a page\n• Two new tools: Create a new PDF, and Images to PDF\n• Protect a PDF: title and author inside the file, edit protection with an owner password\n• The update popup now shows what is in the new version and any versions you skipped",
+  "history": [
+    {
+      "version": "0.3.6",
+      "notesAr": "• إصلاح العربي المشوّه في تحويل PDF إلى HTML ونص وEPUB، وفي البحث جوه الكتاب\n• إصلاح إضافة نص عربي على الصفحة\n• أداتين جداد: «اعمل PDF جديد» و«صور إلى PDF»\n• حماية PDF: العنوان والمؤلف جوه الملف، وحماية من التعديل بكلمة مرور المالك\n• نافذة التحديث بتعرض محتوى النسخة الجديدة والنسخ اللي فاتتك",
+      "notesEn": "• Fixed garbled Arabic in PDF to HTML/text/EPUB conversion and in-book search\n• Fixed adding Arabic text to a page\n• Two new tools: Create a new PDF, and Images to PDF\n• Protect a PDF: title and author inside the file, edit protection with an owner password\n• The update popup now shows what is in the new version and any versions you skipped"
+    },
+    {
+      "version": "0.3.5",
+      "notesAr": "تحديثات صغيرة (Delta): التحديثات الجاية تنزّل الجزء المتغير بس (حوالي 90 KB غالبًا) بدل الـAPK كله.",
+      "notesEn": "Delta updates: future updates download only the changed part (usually ~90 KB), not the whole APK."
+    }
+  ],
   "apkUrl": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/raff-android.apk",
   "assets": {
     "index.html": {
       "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/assets/index.html",
-      "sha256": "81a2dfc4da2599212f041901c01ac8082f53800e14926537607ead6d4605a793",
-      "size": 91206
+      "sha256": "b652a15657024066372c7dcbfc6a1875231312305ca5419972bba20bf7545c1c",
+      "size": 113478
     },
     "lib/pdf.min.js": {
       "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/assets/lib/pdf.min.js",
@@ -27,8 +41,8 @@
     },
     "lib/pdf-lib.min.js": {
       "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/assets/lib/pdf-lib.min.js",
-      "sha256": "0f9a5cad07941f0826586c94e089d89b918c46e5c17cf2d5a3c6f666e3bc694f",
-      "size": 525099
+      "sha256": "2294a0bb8742d8948ae2d49a60cb6a3600c0b5deae6de198e57fb368d1b79ba9",
+      "size": 616746
     },
     "logo.png": {
       "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/assets/logo.png",
