@@ -1,11 +1,16 @@
 {
-  "version": "0.3.6",
-  "versionCode": 9,
-  "nativeVersion": "0.3.6",
-  "notes": "• إصلاح العربي المشوّه في تحويل PDF إلى HTML ونص وEPUB، وفي البحث جوه الكتاب • إصلاح إضافة نص عربي على الصفحة • أداتين جداد: «اعمل PDF جديد» و«صور إلى PDF» • حماية PDF: العنوان والمؤلف جوه الملف، وحماية من التعديل بكلمة مرور المالك • نافذة التحديث بتعرض محتوى النسخة الجديدة والنسخ اللي فاتتك | • Fixed garbled Arabic in PDF to HTML/text/EPUB conversion and in-book search • Fixed adding Arabic text to a page • Two new tools: Create a new PDF, and Images to PDF • Protect a PDF: title and author inside the file, edit protection with an owner password • The update popup now shows what is in the new version and any versions you skipped",
-  "notesAr": "• إصلاح العربي المشوّه في تحويل PDF إلى HTML ونص وEPUB، وفي البحث جوه الكتاب\n• إصلاح إضافة نص عربي على الصفحة\n• أداتين جداد: «اعمل PDF جديد» و«صور إلى PDF»\n• حماية PDF: العنوان والمؤلف جوه الملف، وحماية من التعديل بكلمة مرور المالك\n• نافذة التحديث بتعرض محتوى النسخة الجديدة والنسخ اللي فاتتك",
-  "notesEn": "• Fixed garbled Arabic in PDF to HTML/text/EPUB conversion and in-book search\n• Fixed adding Arabic text to a page\n• Two new tools: Create a new PDF, and Images to PDF\n• Protect a PDF: title and author inside the file, edit protection with an owner password\n• The update popup now shows what is in the new version and any versions you skipped",
+  "version": "0.3.7",
+  "versionCode": 10,
+  "nativeVersion": "0.3.7",
+  "notes": "• التاجات بقت جوه كارت الكتاب في «قرأتها مؤخرًا» و«كل الكتب» ومش بتطلع بره • فلتر التاجات بقى قائمة «كل التاجات» زي الكمبيوتر بدل شرايح مليانة الشاشة • فلتر الحالة ظاهر: الكل / بقرأه / خلصته / اللي جاي • التحديث بقى يتنزّل ويتثبّت من جوه التطبيق من غير ما تخرج منه (أندرويد هيطلب إذن التثبيت أول مرة) | • Tags now stay inside the book card in Recently Read and All Books • Tag filter is now an All tags dropdown like desktop, not chips filling the screen • Status filter is visible: All / Reading / Finished / Up next • Updates now download and install from inside the app without leaving it (Android asks for install permission the first time)",
+  "notesAr": "• التاجات بقت جوه كارت الكتاب في «قرأتها مؤخرًا» و«كل الكتب» ومش بتطلع بره\n• فلتر التاجات بقى قائمة «كل التاجات» زي الكمبيوتر بدل شرايح مليانة الشاشة\n• فلتر الحالة ظاهر: الكل / بقرأه / خلصته / اللي جاي\n• التحديث بقى يتنزّل ويتثبّت من جوه التطبيق من غير ما تخرج منه (أندرويد هيطلب إذن التثبيت أول مرة)",
+  "notesEn": "• Tags now stay inside the book card in Recently Read and All Books\n• Tag filter is now an All tags dropdown like desktop, not chips filling the screen\n• Status filter is visible: All / Reading / Finished / Up next\n• Updates now download and install from inside the app without leaving it (Android asks for install permission the first time)",
   "history": [
+    {
+      "version": "0.3.7",
+      "notesAr": "• التاجات بقت جوه كارت الكتاب في «قرأتها مؤخرًا» و«كل الكتب» ومش بتطلع بره\n• فلتر التاجات بقى قائمة «كل التاجات» زي الكمبيوتر بدل شرايح مليانة الشاشة\n• فلتر الحالة ظاهر: الكل / بقرأه / خلصته / اللي جاي\n• التحديث بقى يتنزّل ويتثبّت من جوه التطبيق من غير ما تخرج منه (أندرويد هيطلب إذن التثبيت أول مرة)",
+      "notesEn": "• Tags now stay inside the book card in Recently Read and All Books\n• Tag filter is now an All tags dropdown like desktop, not chips filling the screen\n• Status filter is visible: All / Reading / Finished / Up next\n• Updates now download and install from inside the app without leaving it (Android asks for install permission the first time)"
+    },
     {
       "version": "0.3.6",
       "notesAr": "• إصلاح العربي المشوّه في تحويل PDF إلى HTML ونص وEPUB، وفي البحث جوه الكتاب\n• إصلاح إضافة نص عربي على الصفحة\n• أداتين جداد: «اعمل PDF جديد» و«صور إلى PDF»\n• حماية PDF: العنوان والمؤلف جوه الملف، وحماية من التعديل بكلمة مرور المالك\n• نافذة التحديث بتعرض محتوى النسخة الجديدة والنسخ اللي فاتتك",
@@ -21,8 +26,8 @@
   "assets": {
     "index.html": {
       "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/assets/index.html",
-      "sha256": "b652a15657024066372c7dcbfc6a1875231312305ca5419972bba20bf7545c1c",
-      "size": 113478
+      "sha256": "6f8095dc07449a4c1f8a493968984815ca2b821225f360e326f0776d970d6e3e",
+      "size": 116139
     },
     "lib/pdf.min.js": {
       "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/assets/lib/pdf.min.js",
@@ -49,5 +54,7 @@
       "sha256": "44a6a9506771892e84c426579a207869fd31432205e997cee680620058b5aadf",
       "size": 5896
     }
-  }
+  },
+  "apkSha256": "549b5c6718203e1a86c3b6c1546b7ad935d35749a3f058a347108692d883fa76",
+  "apkSize": 734414
 }
