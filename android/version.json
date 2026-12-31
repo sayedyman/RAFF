@@ -1,6 +1,6 @@
 {
-  "version": "0.3.2",
-  "versionCode": 5,
-  "notes": "Fix Continue Reading long title overflowing its card; PDF covers render in true sRGB colors on white (novel cover no longer pink) and cached covers regenerate.",
+  "version": "0.3.3",
+  "versionCode": 6,
+  "notes": "PDF reader bar simplified: back, title and burger menu only; search, bookmarks, notes, contents, reading settings and convert/edit tools moved into the burger menu. Footer is previous, position, next.",
   "apkUrl": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/raff-android.apk"
 }
