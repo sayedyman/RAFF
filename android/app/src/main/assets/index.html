@@ -164,6 +164,7 @@ textarea.note{width:100%;background:var(--card);border:1px solid var(--border);b
     <button class="iconbtn" id="rbookmark">⚑</button>
     <button class="iconbtn" id="rnotes">✎</button>
     <button class="iconbtn" id="rtoc">☰</button>
+    <button class="iconbtn" id="rmenu">☰</button>
     <button class="iconbtn" id="rtools">⚒</button>
     <button class="iconbtn" id="rsettings">Aa</button>
   </div>
@@ -220,7 +221,7 @@ const I18N = {
       chooseBook:"اختر كتاب",chooseBooks:"اختر الكتب",runTool:"نفّذ",pagesRange:"الصفحات (مثال: 1-3,5)",degrees:"الدرجات",
       toolDone:"خلصت، الكتاب الجديد في مكتبتك",toolFailed:"الأداة فشلت: ",needTwoBooks:"اختر كتابين على الأقل",
       toolsHint:"أدوات PDF وEPUB اللي تنفع على الفون، زي نسخة الكمبيوتر. النتيجة بتتضاف لمكتبتك أو بتتحفظ في التنزيلات.",
-      convert:"تحويل",editTools:"تعديل",readerTools:"أدوات الكتاب",toolPdfEpub:"PDF إلى EPUB",toolPdfEpubD:"حوّل نص الكتاب إلى EPUB يفتح في رَفّ",toolPdfHtml:"PDF إلى HTML",toolPdfHtmlD:"صفحة HTML بنص الكتاب",toolAllImages:"كل الصفحات صور",toolAllImagesD:"ZIP فيه صورة لكل صفحة",toolPageNumbers:"أرقام الصفحات",toolPageNumbersD:"ضيف رقم تحت كل صفحة",toolMetadata:"بيانات الكتاب",toolMetadataD:"غيّر العنوان والمؤلف جوه الملف",toolStamp:"ضيف نص على الصفحة",toolStampD:"نص إنجليزي على الصفحة الحالية",stampHint:"النص (إنجليزي)…",metaTitle:"العنوان",metaAuthor:"المؤلف",phoneLimits:"حدود نسخة الفون بصراحة: تعديل نص PDF الأصلي والنماذج والتوقيع وتحويل Word/Excel/PowerPoint دي أدوات نسخة الكمبيوتر ومش موجودة هنا. اللي هنا تحويل وتعديل صفحات وبيانات ونص مضاف، والنتيجة نسخة جديدة في مكتبتك والأصل ما بيتلمسش.",general:"عام والواجهة",appearance:"المظهر",documentsView:"المستندات والعرض",readerDefaults:"إعدادات القراءة الافتراضية"},
+      convert:"تحويل",file:"ملف",view:"عرض",esign:"توقيع",help:"مساعدة",allTools:"كل الأدوات",desktopOnly:"نسخة الكمبيوتر بس",signNote:"التوقيع والنماذج وتعديل النص الأصلي أدوات كمبيوتر، مش موجودة على الفون بصراحة.",editTools:"تعديل",readerTools:"أدوات الكتاب",toolPdfEpub:"PDF إلى EPUB",toolPdfEpubD:"حوّل نص الكتاب إلى EPUB يفتح في رَفّ",toolPdfHtml:"PDF إلى HTML",toolPdfHtmlD:"صفحة HTML بنص الكتاب",toolAllImages:"كل الصفحات صور",toolAllImagesD:"ZIP فيه صورة لكل صفحة",toolPageNumbers:"أرقام الصفحات",toolPageNumbersD:"ضيف رقم تحت كل صفحة",toolMetadata:"بيانات الكتاب",toolMetadataD:"غيّر العنوان والمؤلف جوه الملف",toolStamp:"ضيف نص على الصفحة",toolStampD:"نص إنجليزي على الصفحة الحالية",stampHint:"النص (إنجليزي)…",metaTitle:"العنوان",metaAuthor:"المؤلف",phoneLimits:"حدود نسخة الفون بصراحة: تعديل نص PDF الأصلي والنماذج والتوقيع وتحويل Word/Excel/PowerPoint دي أدوات نسخة الكمبيوتر ومش موجودة هنا. اللي هنا تحويل وتعديل صفحات وبيانات ونص مضاف، والنتيجة نسخة جديدة في مكتبتك والأصل ما بيتلمسش.",general:"عام والواجهة",appearance:"المظهر",documentsView:"المستندات والعرض",readerDefaults:"إعدادات القراءة الافتراضية"},
   en:{tagline:"Your Books. Your Space.",search:"Search your library…",import:"＋ Import books",continue:"Continue Reading",recent:"Recently Read",all:"All Books",favorites:"Favorites",pdf:"PDF",epub:"EPUB",
       empty:"Your library is empty.\nImport PDF or EPUB books and start reading, with no ads.",noResults:"No books match your search.",
       page:"Page",of:"of",chapter:"Chapter",prev:"Previous",next:"Next",contents:"Contents",fontSize:"Font size",zoom:"Zoom",
@@ -251,7 +252,7 @@ const I18N = {
       chooseBook:"Choose a book",chooseBooks:"Choose books",runTool:"Run",pagesRange:"Pages (e.g. 1-3,5)",degrees:"Degrees",
       toolDone:"Done, the new book is in your library",toolFailed:"Tool failed: ",needTwoBooks:"Choose at least two books",
       toolsHint:"The PDF and EPUB tools that work on a phone, like the desktop app. Results go to your library or your Downloads.",
-      convert:"Convert",editTools:"Edit",readerTools:"Book tools",toolPdfEpub:"PDF to EPUB",toolPdfEpubD:"Turn the book text into an EPUB Raff can open",toolPdfHtml:"PDF to HTML",toolPdfHtmlD:"An HTML page with the book text",toolAllImages:"All pages as images",toolAllImagesD:"A ZIP with an image per page",toolPageNumbers:"Page numbers",toolPageNumbersD:"Add a number under every page",toolMetadata:"Book metadata",toolMetadataD:"Change title and author inside the file",toolStamp:"Add text to page",toolStampD:"English text on the current page",stampHint:"Text (English)…",metaTitle:"Title",metaAuthor:"Author",phoneLimits:"Honest phone limits: editing the original PDF text, forms, signing and Word/Excel/PowerPoint conversion are desktop tools and are not here. Here you get conversion, page editing, metadata and added text; the result is a new copy in your library and the original is untouched.",general:"General & Interface",appearance:"Appearance",documentsView:"Documents & View",readerDefaults:"Default reading settings"}
+      convert:"Convert",file:"File",view:"View",esign:"E-Sign",help:"Help",allTools:"All tools",desktopOnly:"Desktop only",signNote:"Signing, forms and editing original text are desktop tools, honestly not on the phone.",editTools:"Edit",readerTools:"Book tools",toolPdfEpub:"PDF to EPUB",toolPdfEpubD:"Turn the book text into an EPUB Raff can open",toolPdfHtml:"PDF to HTML",toolPdfHtmlD:"An HTML page with the book text",toolAllImages:"All pages as images",toolAllImagesD:"A ZIP with an image per page",toolPageNumbers:"Page numbers",toolPageNumbersD:"Add a number under every page",toolMetadata:"Book metadata",toolMetadataD:"Change title and author inside the file",toolStamp:"Add text to page",toolStampD:"English text on the current page",stampHint:"Text (English)…",metaTitle:"Title",metaAuthor:"Author",phoneLimits:"Honest phone limits: editing the original PDF text, forms, signing and Word/Excel/PowerPoint conversion are desktop tools and are not here. Here you get conversion, page editing, metadata and added text; the result is a new copy in your library and the original is untouched.",general:"General & Interface",appearance:"Appearance",documentsView:"Documents & View",readerDefaults:"Default reading settings"}
 };
 let lang = localStorage.getItem("lang") || (navigator.language.startsWith("ar") ? "ar" : "en");
 let theme = localStorage.getItem("theme") || "dark";
@@ -1454,6 +1455,23 @@ function openReaderTools(){
   });
 }
 $("rtools").onclick=openReaderTools;
+
+$("rmenu").onclick=()=>{
+  if(!cur)return;
+  openSheet("<h3>"+esc(titleOf(cur.book))+"</h3>"+
+   "<h4>"+t().file+"</h4><button class='rowbtn' data-m='tools'>⚒ "+t().readerTools+"</button><button class='rowbtn' data-m='notes'>✎ "+t().notes+"</button>"+
+   "<h4>"+t().editTools+"</h4><button class='rowbtn' data-m='tools'>"+t().editTools+" / "+t().convert+"</button>"+
+   "<h4>"+t().view+"</h4><button class='rowbtn' data-m='toc'>☰ "+t().contents+"</button><button class='rowbtn' data-m='aa'>Aa "+t().readingSettings+"</button>"+
+   "<h4>"+t().esign+"</h4><p class='hint'>"+t().signNote+"</p>"+
+   "<h4>"+t().help+"</h4><p class='hint'>"+t().phoneLimits+"</p>");
+  $("sheetpanel").querySelectorAll("[data-m]").forEach(el=>el.onclick=()=>{
+    if(el.dataset.m==="tools")openReaderTools();
+    else if(el.dataset.m==="notes")$("rnotes").click();
+    else if(el.dataset.m==="toc")$("rtoc").click();
+    else if(el.dataset.m==="aa")$("rsettings").click();
+  });
+};
+
 
 applyChrome();
 refreshBooks();
