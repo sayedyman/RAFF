@@ -1,11 +1,16 @@
 {
-  "version": "0.3.8",
-  "versionCode": 11,
-  "nativeVersion": "0.3.8",
-  "notes": "• توقيع رقمي بشهادة باسمك من أدوات الكتاب: أي تعديل بعد التوقيع يبان، والمفتاح ما بيطلعش من فونك | • Certificate digital signature from the book tools: later edits show, and the key never leaves your phone",
-  "notesAr": "• توقيع رقمي بشهادة باسمك من أدوات الكتاب: أي تعديل بعد التوقيع يبان، والمفتاح ما بيطلعش من فونك",
-  "notesEn": "• Certificate digital signature from the book tools: later edits show, and the key never leaves your phone",
+  "version": "0.3.9",
+  "versionCode": 12,
+  "nativeVersion": "0.3.9",
+  "notes": "• من النسخة دي التحديثات دلتا بالكامل: حتى تحديثات التطبيق نفسه هتنزّل الجزء المتغيّر بس (حوالي 60 KB بدل 742 KB) وتتثبّت من جوه التطبيق، مش الـAPK كله أبدًا | • From this version updates are fully delta: even app updates will download only the changed part (~60 KB instead of 742 KB) and install in-app, never the whole APK",
+  "notesAr": "• من النسخة دي التحديثات دلتا بالكامل: حتى تحديثات التطبيق نفسه هتنزّل الجزء المتغيّر بس (حوالي 60 KB بدل 742 KB) وتتثبّت من جوه التطبيق، مش الـAPK كله أبدًا",
+  "notesEn": "• From this version updates are fully delta: even app updates will download only the changed part (~60 KB instead of 742 KB) and install in-app, never the whole APK",
   "history": [
+    {
+      "version": "0.3.9",
+      "notesAr": "• من النسخة دي التحديثات دلتا بالكامل: حتى تحديثات التطبيق نفسه هتنزّل الجزء المتغيّر بس (حوالي 60 KB بدل 742 KB) وتتثبّت من جوه التطبيق، مش الـAPK كله أبدًا",
+      "notesEn": "• From this version updates are fully delta: even app updates will download only the changed part (~60 KB instead of 742 KB) and install in-app, never the whole APK"
+    },
     {
       "version": "0.3.8",
       "notesAr": "• توقيع رقمي بشهادة باسمك من أدوات الكتاب: أي تعديل بعد التوقيع يبان، والمفتاح ما بيطلعش من فونك",
@@ -31,8 +36,8 @@
   "assets": {
     "index.html": {
       "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/assets/index.html",
-      "sha256": "536eba13ab717ce15a5e01f2d9b36618fdefc3210f27c39fcb701a8a35b82cf1",
-      "size": 118890
+      "sha256": "3d1958c50cea05e15b2c1d4b15a3f5ed2d764b29b7a0d01baee3a17275db5bb2",
+      "size": 120740
     },
     "lib/pdf.min.js": {
       "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/assets/lib/pdf.min.js",
@@ -60,6 +65,17 @@
       "size": 5896
     }
   },
-  "apkSha256": "2624f4db48c7aa86ef2e0b63b6e06facad04e4c498e6f030c801a881286e9f23",
-  "apkSize": 742606
+  "patches": [
+    {
+      "fromVersion": "0.3.8",
+      "toVersion": "0.3.9",
+      "fromSha256": "2624f4db48c7aa86ef2e0b63b6e06facad04e4c498e6f030c801a881286e9f23",
+      "toSha256": "d151c3f63e03f9f3aa2c54cdba752eafe810943b64f4ef0511417be52eb0619c",
+      "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/patches/raff-0.3.8-to-0.3.9.patch",
+      "sha256": "f55f83cd2699e4da80f5d72248a0ef183e08da425e108ef6c0395f431290290f",
+      "size": 59388
+    }
+  ],
+  "apkSha256": "d151c3f63e03f9f3aa2c54cdba752eafe810943b64f4ef0511417be52eb0619c",
+  "apkSize": 742582
 }

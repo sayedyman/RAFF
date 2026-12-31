@@ -1174,11 +1174,12 @@ async function checkForUpdates(manual){
     const r=await fetch(UPDATE_URL+"?t="+Date.now(),{cache:"no-store"});
     if(!r.ok) throw new Error(r.status);
     const info=await r.json();
-    const newer=info.version&&cmpVer(info.version,curVer)>0;
+    const nativeVer=(window.Android&&Android.appVersion)?Android.appVersion():"0.0.0";
+    const nativeDue=!!(info.nativeVersion&&cmpVer(info.nativeVersion,nativeVer)>0);
+    const newer=(info.version&&cmpVer(info.version,curVer)>0)||nativeDue;
     // Delta update: download only changed asset files (usually just
     // index.html) instead of the whole APK, unless a native update is due.
-    if(info.assets&&window.Android&&Android.saveOtaBase64&&
-       !(info.nativeVersion&&cmpVer(info.nativeVersion,curVer)>0)){
+    if(info.assets&&window.Android&&Android.saveOtaBase64&&!nativeDue){
       const changedNames=Object.keys(info.assets).filter(
         name=>Android.assetHash(name)!==info.assets[name].sha256);
       if(changedNames.length){
@@ -1214,12 +1215,36 @@ async function checkForUpdates(manual){
       return false;
     }
     if(newer){
+      // Native update, delta only: pick the binary patch whose base is
+      // exactly the installed APK (by SHA-256, falling back to version).
+      // The whole APK is never downloaded for an update; apkUrl remains
+      // only for first-time installs from the GitHub page.
+      const installedSha=(window.Android&&Android.installedApkSha256)?Android.installedApkSha256():"";
+      const patch=(Array.isArray(info.patches)?info.patches:[]).find(p=>p&&
+        p.toVersion===(info.nativeVersion||info.version)&&
+        ((installedSha&&p.fromSha256===installedSha)||
+         (!installedSha&&p.fromVersion===nativeVer)));
+      const canDelta=!!(window.Android&&Android.installDeltaUpdate&&patch);
       openSheet("<h3>⬆ "+t().updateAvailable+"</h3>"+
-        '<p class="hint">'+t().version+" "+esc(info.version)+"</p>"+
+        '<p class="hint">'+t().version+" "+esc(info.version)+
+        (canDelta?" · "+t().updateSize+" "+Math.max(1,Math.round((patch.size||0)/1024))+" KB":"")+"</p>"+
         updateNotesHtml(info,curVer)+
         '<button class="rowbtn" id="updgo">'+t().downloadUpdate+"</button>"+
         '<button class="rowbtn" id="updlater">'+t().later+"</button>");
-      if(window.Android&&Android.installUpdate){
+      if(window.Android&&Android.installDeltaUpdate){
+        $("updgo").textContent=t().installUpdate;
+        $("updgo").onclick=()=>{
+          if(!canDelta){ Android.toast(t().updateFailed); return; }
+          $("updgo").disabled=true;
+          $("updgo").textContent=t().downloadingUpdate;
+          window.onUpdateProgress=pct=>{ $("updgo").textContent=t().downloadingUpdate+" "+pct+"%"; };
+          window.onInstallPermissionNeeded=()=>{ if(window.Android) Android.toast(t().installPermission); };
+          window.onUpdateFailed=()=>{ $("updgo").disabled=false; $("updgo").textContent=t().installUpdate; Android.toast(t().updateFailed); };
+          Android.installDeltaUpdate(patch.url||"",patch.sha256||"",info.apkSha256||patch.toSha256||"");
+        };
+      }else if(window.Android&&Android.installUpdate){
+        // Pre-delta app (before 0.3.9): this one bootstrap update is the
+        // last full-APK download; every update after it is delta only.
         $("updgo").textContent=t().installUpdate;
         $("updgo").onclick=()=>{
           $("updgo").disabled=true;
