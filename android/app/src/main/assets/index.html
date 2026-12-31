@@ -160,23 +160,24 @@ textarea.note{width:100%;background:var(--card);border:1px solid var(--border);b
   <div class="rbar">
     <button class="iconbtn" id="rback">←</button>
     <div class="rt" id="rtitle"></div>
-    <button class="iconbtn" id="rsearchbtn">⌕</button>
-    <button class="iconbtn" id="rbookmark">⚑</button>
-    <button class="iconbtn" id="rnotes">✎</button>
-    <button class="iconbtn" id="rtoc">☰</button>
-    <button class="iconbtn" id="rmenu">☰</button>
-    <button class="iconbtn" id="rtools">⚒</button>
-    <button class="iconbtn" id="rsettings">Aa</button>
+    <button class="iconbtn" id="rmenu" aria-label="Menu">☰</button>
+  </div>
+  <!-- extra reader actions live in the burger menu; kept hidden for their handlers -->
+  <div style="display:none">
+    <button id="rsearchbtn">⌕</button>
+    <button id="rbookmark">⚑</button>
+    <button id="rnotes">✎</button>
+    <button id="rtoc">☰</button>
+    <button id="rtools">⚒</button>
+    <button id="rsettings">Aa</button>
+    <button id="rzminus">−</button>
+    <span id="rzval"></span>
+    <button id="rzplus">＋</button>
   </div>
   <div id="rbody"></div>
   <div class="rfoot">
     <button class="iconbtn" id="rprev"></button>
     <button class="pos" id="rpos"></button>
-    <div id="rzoomctl">
-      <button class="iconbtn" id="rzminus">−</button>
-      <span class="zval" id="rzval"></span>
-      <button class="iconbtn" id="rzplus">＋</button>
-    </div>
     <button class="iconbtn" id="rnext"></button>
   </div>
 </div>
@@ -1460,14 +1461,20 @@ $("rtools").onclick=openReaderTools;
 
 $("rmenu").onclick=()=>{
   if(!cur)return;
+  const bmOn=bookmarksOf(cur.book.id).includes(curPos());
   openSheet("<h3>"+esc(titleOf(cur.book))+"</h3>"+
-   "<h4>"+t().file+"</h4><button class='rowbtn' data-m='tools'>⚒ "+t().readerTools+"</button><button class='rowbtn' data-m='notes'>✎ "+t().notes+"</button>"+
-   "<h4>"+t().editTools+"</h4><button class='rowbtn' data-m='tools'>"+t().editTools+" / "+t().convert+"</button>"+
-   "<h4>"+t().view+"</h4><button class='rowbtn' data-m='toc'>☰ "+t().contents+"</button><button class='rowbtn' data-m='aa'>Aa "+t().readingSettings+"</button>"+
+   "<button class='rowbtn' data-m='search'>⌕ "+t().searchInBook+"</button>"+
+   "<button class='rowbtn' data-m='bookmark'>⚑ "+t().bookmarks+(bmOn?" ✓":"")+"</button>"+
+   "<button class='rowbtn' data-m='notes'>✎ "+t().notes+"</button>"+
+   "<button class='rowbtn' data-m='toc'>☰ "+t().contents+"</button>"+
+   "<button class='rowbtn' data-m='aa'>Aa "+t().readingSettings+"</button>"+
+   "<h4>"+t().convert+" / "+t().editTools+"</h4><button class='rowbtn' data-m='tools'>⚒ "+t().readerTools+"</button>"+
    "<h4>"+t().esign+"</h4><p class='hint'>"+t().signNote+"</p>"+
    "<h4>"+t().help+"</h4><p class='hint'>"+t().phoneLimits+"</p>");
   $("sheetpanel").querySelectorAll("[data-m]").forEach(el=>el.onclick=()=>{
     if(el.dataset.m==="tools")openReaderTools();
+    else if(el.dataset.m==="search")$("rsearchbtn").click();
+    else if(el.dataset.m==="bookmark"){$("rbookmark").click();closeSheet();}
     else if(el.dataset.m==="notes")$("rnotes").click();
     else if(el.dataset.m==="toc")$("rtoc").click();
     else if(el.dataset.m==="aa")$("rsettings").click();
