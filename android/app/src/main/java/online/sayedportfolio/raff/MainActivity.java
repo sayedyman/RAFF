@@ -88,7 +88,10 @@ public class MainActivity extends Activity {
                                 return r;
                             }
                         } else if (path != null && path.startsWith("/lib/")) {
-                            InputStream in = getAssets().open("lib/" + path.substring(5));
+                            File otaLib = new File(getFilesDir(), "ota/lib/" + path.substring(5));
+                            InputStream in = otaLib.exists()
+                                    ? new FileInputStream(otaLib)
+                                    : getAssets().open("lib/" + path.substring(5));
                             WebResourceResponse r = new WebResourceResponse(
                                     "application/javascript", "utf-8", in);
                             java.util.Map<String, String> h = new java.util.HashMap<>();
@@ -104,7 +107,10 @@ public class MainActivity extends Activity {
             }
         });
         setContentView(web);
-        web.loadUrl("file:///android_asset/index.html");
+        File otaIndex = new File(getFilesDir(), "ota/index.html");
+        web.loadUrl(otaIndex.exists()
+                ? "file://" + otaIndex.getAbsolutePath()
+                : "file:///android_asset/index.html");
 
         Intent intent = getIntent();
         if (intent != null && Intent.ACTION_VIEW.equals(intent.getAction()) && intent.getData() != null) {
@@ -418,7 +424,7 @@ public class MainActivity extends Activity {
                 return getPackageManager()
                         .getPackageInfo(getPackageName(), 0).versionName;
             } catch (Exception e) {
-                return "0.3.4";
+                return "0.3.5";
             }
         }
 
@@ -501,6 +507,49 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 return "";
             }
+        }
+
+        // Delta (OTA) update: the web layer downloads only changed asset
+        // files (usually index.html, ~90 KB) instead of the whole APK.
+        @JavascriptInterface
+        public String assetHash(String name) {
+            try {
+                java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+                File ota = new File(getFilesDir(), "ota/" + name);
+                InputStream in = ota.exists() ? new FileInputStream(ota)
+                        : getAssets().open(name);
+                byte[] buf = new byte[65536]; int n;
+                while ((n = in.read(buf)) > 0) md.update(buf, 0, n);
+                in.close();
+                StringBuilder sb = new StringBuilder();
+                for (byte b : md.digest()) sb.append(String.format("%02x", b));
+                return sb.toString();
+            } catch (Exception e) { return ""; }
+        }
+
+        @JavascriptInterface
+        public boolean saveOtaBase64(String name, String base64) {
+            try {
+                if (name.contains("..")) return false;
+                File out = new File(getFilesDir(), "ota/" + name);
+                if (!out.getCanonicalPath().startsWith(
+                        new File(getFilesDir(), "ota").getCanonicalPath())) return false;
+                out.getParentFile().mkdirs();
+                try (FileOutputStream os = new FileOutputStream(out)) {
+                    os.write(Base64.decode(base64, Base64.DEFAULT));
+                }
+                return true;
+            } catch (Exception e) { return false; }
+        }
+
+        @JavascriptInterface
+        public void reloadApp() {
+            runOnUiThread(() -> {
+                File otaIndex = new File(getFilesDir(), "ota/index.html");
+                web.loadUrl(otaIndex.exists()
+                        ? "file://" + otaIndex.getAbsolutePath()
+                        : "file:///android_asset/index.html");
+            });
         }
 
         @JavascriptInterface
