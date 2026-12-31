@@ -46,6 +46,8 @@ mkdir -p "$APPDIR/usr/bin" \
     "$APPDIR/usr/share/pdfcraft/models"
 cp "$BINARY" "$APPDIR/usr/bin/raff"
 chmod +x "$APPDIR/usr/bin/raff"
+# Strip symbols: a much smaller AppImage to download (delta patches too).
+strip "$APPDIR/usr/bin/raff" 2>/dev/null || true
 cp "$MODELS/text-detection.onnx" "$MODELS/text-recognition.onnx" \
     "$MODELS/ATTRIBUTION.txt" "$APPDIR/usr/share/pdfcraft/models/"
 for licence in "$MODELS"/*.LICENCE.txt; do
