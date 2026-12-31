@@ -1,14 +1,18 @@
 package online.sayedportfolio.raff;
 
 import android.app.Activity;
+import android.content.ContentProvider;
+import android.content.ContentValues;
+import android.database.MatrixCursor;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.net.Uri;
 import android.content.ClipData;
 import android.content.ClipboardManager;
-import android.content.ContentValues;
 import android.os.Build;
+import android.os.ParcelFileDescriptor;
+import android.provider.Settings;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
@@ -18,6 +22,7 @@ import android.provider.OpenableColumns;
 import android.view.View;
 import android.view.Window;
 import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -44,6 +49,9 @@ public class MainActivity extends Activity {
     private File booksDir;
     private static final int PICK = 42;
     private static final int PICK_FOLDER = 43;
+    private static final int PICK_FILES = 44;
+    private ValueCallback<Uri[]> fileChooserCallback;
+    private File pendingApk;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -64,7 +72,38 @@ public class MainActivity extends Activity {
         s.setSupportZoom(false);
         s.setLoadWithOverviewMode(true);
         s.setUseWideViewPort(true);
-        web.setWebChromeClient(new WebChromeClient());
+        web.setWebChromeClient(new WebChromeClient() {
+            // <input type=file> (create-PDF / images-to-PDF image picker)
+            @Override
+            public boolean onShowFileChooser(WebView view,
+                    ValueCallback<Uri[]> callback,
+                    FileChooserParams params) {
+                if (fileChooserCallback != null) {
+                    fileChooserCallback.onReceiveValue(null);
+                }
+                fileChooserCallback = callback;
+                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                String[] types = params.getAcceptTypes();
+                if (types != null && types.length > 0 && types[0] != null
+                        && !types[0].isEmpty()) {
+                    i.setType(types[0]);
+                    if (types.length > 1) i.putExtra(Intent.EXTRA_MIME_TYPES, types);
+                } else {
+                    i.setType("*/*");
+                }
+                if (params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) {
+                    i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                }
+                try {
+                    startActivityForResult(i, PICK_FILES);
+                    return true;
+                } catch (Exception e) {
+                    fileChooserCallback = null;
+                    return false;
+                }
+            }
+        });
         web.addJavascriptInterface(new Bridge(), "Android");
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -284,6 +323,25 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == PICK_FILES) {
+            Uri[] result = null;
+            if (resultCode == RESULT_OK && data != null) {
+                if (data.getClipData() != null) {
+                    int n = data.getClipData().getItemCount();
+                    result = new Uri[n];
+                    for (int i = 0; i < n; i++) {
+                        result[i] = data.getClipData().getItemAt(i).getUri();
+                    }
+                } else if (data.getData() != null) {
+                    result = new Uri[]{data.getData()};
+                }
+            }
+            if (fileChooserCallback != null) {
+                fileChooserCallback.onReceiveValue(result);
+                fileChooserCallback = null;
+            }
+            return;
+        }
         if (requestCode == PICK_FOLDER) {
             if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
             Uri treeUri = data.getData();
@@ -321,6 +379,94 @@ public class MainActivity extends Activity {
         web.evaluateJavascript("window.onAndroidBack ? window.onAndroidBack() : false", value -> {
             if (!"true".equals(value)) finish();
         });
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // Returning from the "install unknown apps" settings screen:
+        // continue the in-app update install automatically.
+        if (pendingApk != null && pendingApk.exists() && canInstallPackages()) {
+            File f = pendingApk; pendingApk = null;
+            launchInstaller(f);
+        }
+    }
+
+    private boolean canInstallPackages() {
+        return Build.VERSION.SDK_INT < 26
+                || getPackageManager().canRequestPackageInstalls();
+    }
+
+    private void launchInstaller(File apk) {
+        if (!canInstallPackages()) {
+            pendingApk = apk;
+            web.evaluateJavascript(
+                    "window.onInstallPermissionNeeded && window.onInstallPermissionNeeded()", null);
+            try {
+                Intent i = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + getPackageName()));
+                startActivity(i);
+            } catch (Exception e) {
+                Toast.makeText(this, "Allow Raff to install apps, then try again",
+                        Toast.LENGTH_LONG).show();
+            }
+            return;
+        }
+        Uri uri = new Uri.Builder().scheme("content")
+                .authority(getPackageName() + ".apkprovider")
+                .appendPath(apk.getName()).build();
+        Intent i = new Intent(Intent.ACTION_VIEW);
+        i.setDataAndType(uri, "application/vnd.android.package-archive");
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                | Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            startActivity(i);
+        } catch (Exception e) {
+            Toast.makeText(this, "Install failed: " + e.getMessage(),
+                    Toast.LENGTH_LONG).show();
+        }
+    }
+
+    // Serves the downloaded update APK from cache to the system installer.
+    public static class ApkProvider extends ContentProvider {
+        private File updateFile(String name) throws Exception {
+            File dir = new File(getContext().getCacheDir(), "updates");
+            File f = new File(dir, name);
+            if (!f.getCanonicalPath().startsWith(dir.getCanonicalPath())) return null;
+            return f;
+        }
+        @Override public boolean onCreate() { return true; }
+        @Override public Cursor query(Uri uri, String[] p, String sel,
+                String[] args, String sort) {
+            MatrixCursor c = new MatrixCursor(
+                    new String[]{OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE});
+            try {
+                File f = updateFile(uri.getLastPathSegment());
+                if (f != null && f.exists()) c.addRow(new Object[]{f.getName(), f.length()});
+            } catch (Exception ignored) {}
+            return c;
+        }
+        @Override public String getType(Uri uri) {
+            return "application/vnd.android.package-archive";
+        }
+        @Override public Uri insert(Uri uri, ContentValues v) { return null; }
+        @Override public int delete(Uri uri, String sel, String[] args) { return 0; }
+        @Override public int update(Uri uri, ContentValues v, String sel,
+                String[] args) { return 0; }
+        @Override public ParcelFileDescriptor openFile(Uri uri, String mode)
+                throws java.io.FileNotFoundException {
+            try {
+                File f = updateFile(uri.getLastPathSegment());
+                if (f == null || !f.exists())
+                    throw new java.io.FileNotFoundException(uri.toString());
+                return ParcelFileDescriptor.open(f,
+                        ParcelFileDescriptor.MODE_READ_ONLY);
+            } catch (java.io.FileNotFoundException e) {
+                throw e;
+            } catch (Exception e) {
+                throw new java.io.FileNotFoundException(uri.toString());
+            }
+        }
     }
 
     public class Bridge {
@@ -424,7 +570,7 @@ public class MainActivity extends Activity {
                 return getPackageManager()
                         .getPackageInfo(getPackageName(), 0).versionName;
             } catch (Exception e) {
-                return "0.3.5";
+                return "0.3.7";
             }
         }
 
@@ -550,6 +696,60 @@ public class MainActivity extends Activity {
                         ? "file://" + otaIndex.getAbsolutePath()
                         : "file:///android_asset/index.html");
             });
+        }
+
+        // In-app update: download the APK inside Raff (with progress),
+        // verify SHA-256 when given, then hand it to the system installer.
+        // Android still shows its own install confirmation, and the first
+        // time it asks to allow Raff to install apps; after returning from
+        // that settings screen the install continues automatically.
+        @JavascriptInterface
+        public void installUpdate(final String url, final String sha256) {
+            new Thread(() -> {
+                try {
+                    File dir = new File(getCacheDir(), "updates");
+                    if (!dir.exists()) dir.mkdirs();
+                    File out = new File(dir, "raff-update.apk");
+                    java.net.HttpURLConnection conn =
+                            (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+                    conn.setInstanceFollowRedirects(true);
+                    conn.setConnectTimeout(30000);
+                    conn.setReadTimeout(60000);
+                    long total = conn.getContentLengthLong();
+                    java.security.MessageDigest md =
+                            java.security.MessageDigest.getInstance("SHA-256");
+                    try (InputStream in = conn.getInputStream();
+                         OutputStream os = new FileOutputStream(out)) {
+                        byte[] buf = new byte[65536]; int n; long done = 0; int lastPct = -1;
+                        while ((n = in.read(buf)) > 0) {
+                            os.write(buf, 0, n);
+                            md.update(buf, 0, n);
+                            done += n;
+                            if (total > 0) {
+                                int pct = (int) (done * 100 / total);
+                                if (pct != lastPct) {
+                                    lastPct = pct;
+                                    final int p = pct;
+                                    runOnUiThread(() -> web.evaluateJavascript(
+                                            "window.onUpdateProgress && window.onUpdateProgress(" + p + ")", null));
+                                }
+                            }
+                        }
+                    }
+                    if (sha256 != null && !sha256.isEmpty()) {
+                        StringBuilder sb = new StringBuilder();
+                        for (byte b : md.digest()) sb.append(String.format("%02x", b));
+                        if (!sb.toString().equalsIgnoreCase(sha256)) {
+                            out.delete();
+                            throw new Exception("hash mismatch");
+                        }
+                    }
+                    runOnUiThread(() -> launchInstaller(out));
+                } catch (Exception e) {
+                    runOnUiThread(() -> web.evaluateJavascript(
+                            "window.onUpdateFailed && window.onUpdateFailed()", null));
+                }
+            }).start();
         }
 
         @JavascriptInterface
