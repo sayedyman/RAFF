@@ -43,6 +43,23 @@ fn is_digit(c: char) -> bool {
     c.is_ascii_digit() || matches!(c, '\u{0660}'..='\u{0669}' | '\u{06F0}'..='\u{06F9}')
 }
 
+/// Whether `text` is one right-to-left letter with its combining marks (`مِ`, `שָׁ`): a
+/// single cluster, however many glyphs a producer drew it with. Chrome wraps such a
+/// cluster in `/ActualText` spanning the base and mark glyphs, so a glyph count cannot
+/// tell it from a ligature's; the letters can (a ligature's replacement, `لا`, is two).
+pub(crate) fn is_single_rtl_cluster(text: &str) -> bool {
+    let mut bases = 0usize;
+    for c in text.chars() {
+        if !is_rtl(c) {
+            return false;
+        }
+        if !is_mark(c) {
+            bases = bases.saturating_add(1);
+        }
+    }
+    bases == 1
+}
+
 /// Combining marks that ride on the character before them.
 fn is_mark(c: char) -> bool {
     is_hebrew_mark(c)

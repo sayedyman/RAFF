@@ -9655,6 +9655,38 @@ fn thai_headers_footers_and_watermarks_are_drawn_from_the_thai_face() {
     assert_eq!(shared[0], shared[1], "every page draws with the same fonts");
 }
 
+/// Arabic in a header, footer or text watermark is shaped with the bundled Arabic face, as
+/// Add text draws it, beside the mark's standard face; it used to be refused outright.
+#[test]
+fn arabic_headers_footers_and_watermarks_are_drawn_shaped() {
+    let blank = String::new;
+    let footer = HeaderFooter {
+        text: [blank(), "صفحة <<1>>".into(), blank(), blank(), blank(), "مسودة".into()],
+        ..HeaderFooter::default()
+    };
+    let wm = Watermark { text: "مسودة\nDRAFT".into(), ..Watermark::default() };
+    assert_eq!((footer.first_undrawable(), wm.first_undrawable()), (None, None));
+    let mut doc = fixture();
+    add_header_footer(&mut doc, &[0, 1], &footer, false, &cx()).unwrap();
+    add_watermark(&mut doc, &[0, 1], &wm, false).unwrap();
+    let doc = reopen(&doc);
+    for page in 0..2 {
+        let drawn = streams(&doc, page).concat();
+        assert!(drawn.contains("/PCTh") && drawn.contains("(DRAFT) Tj") && !drawn.contains("(?"), "{drawn}");
+    }
+    // The shaped glyphs copy as typed: مسودة is in a ToUnicode map.
+    let mut mapped = String::new();
+    for (_, o) in doc.scan_objects() {
+        if let Some(d) = o.as_dict()
+            && d.name(b"Subtype") == Some(&b"Type3"[..])
+            && let Some(tu) = d.get(b"ToUnicode")
+        {
+            mapped += &String::from_utf8_lossy(&stream_bytes(&doc, tu).unwrap_or_default());
+        }
+    }
+    assert!(mapped.contains("<0645>") || mapped.contains("0645"), "{mapped}");
+}
+
 /// #125: page-content tools refuse text the standard fonts can't draw instead of writing `?`,
 /// and leave the document untouched.
 #[test]
@@ -11084,6 +11116,25 @@ fn multi_glyph_rtl_actual_text_keeps_its_own_reading_order() {
             arabic_ligature_page(&format!("BT /F1 12 Tf 72 700 Td (B) Tj /Span <</ActualText <FEFF06440627>>> BDC {drawing} EMC (A) Tj ET"), false);
         let lines = text::text_lines(&doc, 0).unwrap();
         assert_eq!(lines.iter().map(|l| l.text.as_str()).collect::<Vec<_>>(), ["م", "لا", "س"]);
+    }
+}
+
+#[test]
+fn vocalised_letter_actual_text_stays_on_its_line() {
+    // Chrome prints Arabic with each vocalised letter in an ActualText span over its base
+    // and mark glyphs (`مِ` is two glyphs, one cluster). Keeping that span logical split
+    // the line at every haraka, and reading joined the pieces in visual order: a novel
+    // page exported to HTML with each sentence scrambled around its marks.
+    for drawing in ["(XX) Tj", "(X) Tj (X) Tj", "[(X) (X)] TJ"] {
+        let doc =
+            arabic_ligature_page(&format!("BT /F1 12 Tf 72 700 Td (B) Tj /Span <</ActualText <FEFF06450650>>> BDC {drawing} EMC (A) Tj ET"), false);
+        for doc in [&doc, &reopen(&doc)] {
+            let lines = text::text_lines(doc, 0).unwrap();
+            assert_eq!(lines.iter().map(|l| l.text.as_str()).collect::<Vec<_>>(), ["سمِم"], "{drawing}");
+            assert_eq!(text::text_blocks(doc, 0).unwrap()[0].editor_text, "سمِم", "{drawing}");
+            let reading: Vec<String> = text::reading_blocks(doc, 0).unwrap().into_iter().map(|b| b.text).collect();
+            assert_eq!(reading, ["سمِم"], "{drawing}");
+        }
     }
 }
 

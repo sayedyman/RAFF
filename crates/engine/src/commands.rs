@@ -455,6 +455,7 @@ pub const COMMANDS: &[CommandSpec] = &[
     c("edit.background", "Add background…", None, None, Modification, "palette"),
     c("edit.background.update", "Update background…", None, None, Marks(crate::MarkKind::Background), "palette"),
     c("edit.background.remove", "Remove background", None, None, Marks(crate::MarkKind::Background), "palette"),
+    c("protect.book_details", "Title, author & edit protection…", FILE, None, Security, "shield-check"),
     c("protect.password", "Protect using password…", FILE, None, Security, "lock"),
     c("protect.remove", "Remove security", FILE, None, ProtectedSecurity, "lock_open"),
     c("protect.unlock", "Enter permissions password…", None, None, Unlock, "lock_open"),

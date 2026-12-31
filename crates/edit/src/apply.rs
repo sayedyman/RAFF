@@ -1,4 +1,4 @@
-use pdfcraft_fonts::shaped_text::{is_thai, thai_refusal, thai_width};
+use pdfcraft_fonts::shaped_text::{needs_shaping, shaped_line_width, shaped_refusal};
 
 use super::marks::{
     Background, Context, HeaderFooter, HeaderFooterMark, MarkKind, MarkText, SETTINGS_KEY, Watermark, add_picture_resource, bates_start, expand,
@@ -197,7 +197,7 @@ enum Replacing<'a> {
 fn add_header_footer_in_place(doc: &mut Document, pages: &[usize], hf: &HeaderFooter, replacing: Replacing, cx: &Context) -> Result<(), EditError> {
     let all = page_list(doc);
     check(pages, all.len())?;
-    if let Some(why) = hf.text.iter().find_map(|t| thai_refusal(t)) {
+    if let Some(why) = hf.text.iter().find_map(|t| shaped_refusal(t)) {
         return Err(EditError::Invalid(why));
     }
     hf.check()?;
@@ -250,15 +250,15 @@ fn add_header_footer_in_place(doc: &mut Document, pages: &[usize], hf: &HeaderFo
         u32::try_from(u64::from(hf.start_number) + k as u64).map_err(|_| EditError::Invalid("the header page numbers are too large".into()))
     };
     let bates_of = |k: usize| bates0.checked_add(k as u64).ok_or_else(|| EditError::Invalid("the Bates numbers are too large".into()));
-    // Every Thai line drawn on any page (a Bates prefix may join a template's Thai), for its fonts.
-    let mut thai_lines = std::collections::BTreeSet::new();
-    if hf.text.iter().any(|t| t.chars().any(is_thai)) {
+    // Every shaped line drawn on any page (a Bates prefix may join a template's Thai), for its fonts.
+    let mut shaped_lines = std::collections::BTreeSet::new();
+    if hf.text.iter().any(|t| t.chars().any(needs_shaping)) {
         for k in 0..pages.len() {
             let (number, bates) = (number_of(k)?, bates_of(k)?);
-            thai_lines.extend(hf.text.iter().flat_map(|t| expand(t, number, count, bates, cx).lines().map(str::to_owned).collect::<Vec<_>>()));
+            shaped_lines.extend(hf.text.iter().flat_map(|t| expand(t, number, count, bates, cx).lines().map(str::to_owned).collect::<Vec<_>>()));
         }
     }
-    let thai = MarkText::new(doc, &all, pages, thai_lines.iter().map(String::as_str))?;
+    let shaped = MarkText::new(doc, &all, pages, shaped_lines.iter().map(String::as_str))?;
     for (k, &i) in pages.iter().enumerate() {
         let page = &all[i];
         let (number, bates) = (number_of(k)?, bates_of(k)?);
@@ -272,7 +272,7 @@ fn add_header_footer_in_place(doc: &mut Document, pages: &[usize], hf: &HeaderFo
         let base = hf.font.base_font(false, false);
         let resource = free_font_name(doc, &page_fonts(doc, page), preferred, base);
         // Bates slots get a stream of their own, so removing Bates numbers leaves the rest.
-        let draw = Slots { hf, size: page.display_size(doc), number, count, bates, cx, resource: &resource, thai: &thai };
+        let draw = Slots { hf, size: page.display_size(doc), number, count, bates, cx, resource: &resource, shaped: &shaped };
         let streams: Vec<(bool, Vec<u8>)> = [false, true]
             .into_iter()
             .filter_map(|b| draw.body(|t| bates_start(t).is_some() == b).map(|body| (b, body)))
@@ -287,7 +287,7 @@ fn add_header_footer_in_place(doc: &mut Document, pages: &[usize], hf: &HeaderFo
         if !page_fonts(doc, page).contains(resource.as_bytes()) {
             add_page_resources(doc, page, None, &[(resource.into_bytes(), base)])?;
         }
-        thai.add_to(doc, &page_list(doc)[i])?;
+        shaped.add_to(doc, &page_list(doc)[i])?;
         let page = &page_list(doc)[i];
         let slot = match replacing {
             Replacing::Only(old) => mark_slot(doc, &content_list(doc, page), old),
@@ -332,7 +332,7 @@ struct Slots<'a> {
     bates: u64,
     cx: &'a Context,
     resource: &'a str,
-    thai: &'a MarkText,
+    shaped: &'a MarkText,
 }
 
 impl Slots<'_> {
@@ -358,7 +358,7 @@ impl Slots<'_> {
             for (li, line) in lines.iter().enumerate() {
                 // Centred and right-aligned text is placed by its width in the chosen face.
                 let face = |s: &str, size: f64| hf.font.width(s, size, false, false);
-                let tw = thai_width(line, size, face);
+                let tw = shaped_line_width(line, size, face);
                 let x = match slot % 3 {
                     0 => left,
                     1 => (w - tw) / 2.0,
@@ -366,7 +366,7 @@ impl Slots<'_> {
                 };
                 // Headers hang below the top margin; footers sit on the bottom margin.
                 let y = if header { h - top - size * 0.8 - li as f64 * line_h } else { bottom + (lines.len() - 1 - li) as f64 * line_h };
-                self.thai.show(&mut body, line, x, y, size, self.resource, |s| face(s, size), &mut current);
+                self.shaped.show(&mut body, line, x, y, size, self.resource, |s| face(s, size), &mut current);
                 if hf.underline {
                     underlines.push_str(&format!("{} {} {} {} re f\n", n(x), n(y - size * 0.15), n(tw), n((size * 0.06).max(0.4))));
                 }
@@ -411,7 +411,7 @@ fn add_watermark_in_place(doc: &mut Document, pages: &[usize], wm: &Watermark, r
     if text.is_empty() && wm.source.is_none() {
         return Err(EditError::Invalid("type the watermark text first".into()));
     }
-    if let Some(why) = wm.source.is_none().then(|| thai_refusal(text)).flatten() {
+    if let Some(why) = wm.source.is_none().then(|| shaped_refusal(text)).flatten() {
         return Err(EditError::Invalid(why));
     }
     if let Some(c) = wm.first_undrawable() {
@@ -435,7 +435,7 @@ fn add_watermark_in_place(doc: &mut Document, pages: &[usize], wm: &Watermark, r
     }
     let opacity = wm.opacity.clamp(0.0, 1.0);
     let lines: Vec<&str> = text.lines().collect();
-    let thai = if wm.source.is_none() { MarkText::new(doc, &page_list(doc), pages, lines.iter().copied())? } else { MarkText::default() };
+    let shaped = if wm.source.is_none() { MarkText::new(doc, &page_list(doc), pages, lines.iter().copied())? } else { MarkText::default() };
     for &i in pages {
         let page = page_list(doc)[i].clone();
         let (w, h) = page.display_size(doc);
@@ -450,7 +450,7 @@ fn add_watermark_in_place(doc: &mut Document, pages: &[usize], wm: &Watermark, r
             place(doc, page, MarkKind::Watermark, content.into_bytes(), wm.behind)?;
             continue;
         }
-        let widest = lines.iter().map(|l| thai_width(l, 1.0, helvetica_width)).fold(0.0, f64::max).max(0.01);
+        let widest = lines.iter().map(|l| shaped_line_width(l, 1.0, helvetica_width)).fold(0.0, f64::max).max(0.01);
         let size = if wm.font_size > 0.0 { wm.font_size } else { ((w * w + h * h).sqrt() * 0.5 / widest).clamp(6.0, 300.0) };
         let (s, c) = wm.rotation.to_radians().sin_cos();
         let (cx, cy) = (w / 2.0 + wm.offset[0], h / 2.0 + wm.offset[1]);
@@ -474,8 +474,8 @@ fn add_watermark_in_place(doc: &mut Document, pages: &[usize], wm: &Watermark, r
         let total = line_h * (lines.len() as f64 - 1.0);
         let mut current = None;
         for (li, line) in lines.iter().enumerate() {
-            let tw = thai_width(line, size, helvetica_width);
-            thai.show(
+            let tw = shaped_line_width(line, size, helvetica_width);
+            shaped.show(
                 &mut content,
                 line,
                 -tw / 2.0,
@@ -489,7 +489,7 @@ fn add_watermark_in_place(doc: &mut Document, pages: &[usize], wm: &Watermark, r
         content.extend_from_slice(b"ET\n");
         content.extend_from_slice(END.as_bytes());
         add_resources(doc, &page, Some(opacity), None)?;
-        thai.add_to(doc, &page_list(doc)[i])?;
+        shaped.add_to(doc, &page_list(doc)[i])?;
         let page = &page_list(doc)[i];
         place(doc, page, MarkKind::Watermark, content, wm.behind)?;
     }

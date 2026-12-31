@@ -38,12 +38,16 @@ pub struct ProtectDraft {
     pub second: String,
     pub second_confirm: String,
     pub protection: Protection,
+    /// Book-details mode: also set the title/author stored inside the file.
+    pub book_details: bool,
+    pub title: String,
+    pub author: String,
 }
 
 impl Default for ProtectDraft {
     fn default() -> Self {
         Self {
-            viewing: true,
+            viewing: false,
             password: String::new(),
             confirm: String::new(),
             advanced: false,
@@ -51,6 +55,9 @@ impl Default for ProtectDraft {
             second: String::new(),
             second_confirm: String::new(),
             protection: Protection::default(),
+            book_details: false,
+            title: String::new(),
+            author: String::new(),
         }
     }
 }
@@ -121,7 +128,18 @@ impl ProtectDraft {
         };
         p.open_password = open;
         p.permissions_password = permissions;
-        Edit::Protect(p)
+        if self.book_details {
+            Edit::Batch {
+                label: "Set book title and author and protect from editing".into(),
+                edits: vec![
+                    Edit::SetInfo { key: "Title".into(), value: self.title.trim().into() },
+                    Edit::SetInfo { key: "Author".into(), value: self.author.trim().into() },
+                    Edit::Protect(p),
+                ],
+            }
+        } else {
+            Edit::Protect(p)
+        }
     }
 }
 
@@ -143,6 +161,18 @@ fn text(s: &str) -> String {
 
 /// The dialog's rows; returns whether Apply can be pressed.
 fn body(ui: &mut Ui, d: &mut ProtectDraft) -> bool {
+    if d.book_details {
+        let title = text("Book title");
+        Field::new(title.clone()).show(ui, |ui, _| {
+            TextField::new(title.clone(), Bind::bound(&mut d.title)).show(ui);
+        });
+        let author = text("Author");
+        Field::new(author.clone()).show(ui, |ui, _| {
+            TextField::new(author.clone(), Bind::bound(&mut d.author)).show(ui);
+        });
+        Text::new(text("The title and author are stored inside the file; the password below protects them and the book from editing."))
+            .role(TypeRole::Caption).shade(Shade::Muted).show(ui);
+    }
     let error = d.problem().filter(|_| !d.password.is_empty() || !d.confirm.is_empty()).map(|p| Label::from(text(p)));
     let requires = text("Requires user to enter a password for:");
     Field::new(requires.clone()).show(ui, |ui, _| {
@@ -271,7 +301,8 @@ impl StackDialog for ProtectDialog {
 
     fn show(&mut self, ui: &mut Ui, _: &DialogStack) -> Option<DialogResult<ProtectDraft>> {
         let problem = self.draft.problem();
-        let mut form = FormDialog::new(text("Protect Using Password"), Bind::bound(&mut self.draft)).ok_label(text("Apply"));
+        let heading = if self.draft.book_details { text("Title, Author & Edit Protection") } else { text("Protect Using Password") };
+        let mut form = FormDialog::new(heading, Bind::bound(&mut self.draft)).ok_label(text("Apply"));
         if let Some(problem) = problem {
             form = form.ok_reason(text(problem));
         }
@@ -287,8 +318,20 @@ impl StackDialog for ProtectDialog {
 impl PdfCraftApp {
     /// Opens Protect Using Password with an empty draft.
     pub(crate) fn open_protect(&mut self) {
-        // PLAN: assumed `fn open<D: StackDialog>(app: &mut PdfCraftApp, dialog: D)` (pdf-hub-w2)
         crate::dialogs::host::open(self, ProtectDialog::new());
+    }
+
+    /// Opens Title, Author & Edit Protection, prefilled with the title/author in the file.
+    pub(crate) fn open_protect_book_details(&mut self) {
+        let mut dialog = ProtectDialog::new();
+        dialog.draft.book_details = true;
+        if let Some((_, id)) = self.active_ids()
+            && let Some(doc) = self.session.get(id)
+        {
+            dialog.draft.title = doc.info_value("Title").unwrap_or_default();
+            dialog.draft.author = doc.info_value("Author").unwrap_or_default();
+        }
+        crate::dialogs::host::open(self, dialog);
     }
 
     /// Applies the draft of a Protect dialog that finished with Apply.
@@ -316,15 +359,17 @@ mod tests {
         assert_eq!(d.problem(), Some("The passwords don't match."));
         d.confirm = "abc".into();
         assert_eq!(d.problem(), None);
+        // Default is Editing: opens without a password, owner password guards changes.
+        match d.edit() {
+            Edit::Protect(p) => assert_eq!((p.open_password, p.permissions_password.as_deref()), (None, Some("abc"))),
+            other => panic!("{other:?}"),
+        }
+        d.viewing = true;
         match d.edit() {
             Edit::Protect(p) => assert_eq!((p.open_password.as_deref(), p.permissions_password), (Some("abc"), None)),
             other => panic!("{other:?}"),
         }
         d.viewing = false;
-        match d.edit() {
-            Edit::Protect(p) => assert_eq!((p.open_password, p.permissions_password.as_deref()), (None, Some("abc"))),
-            other => panic!("{other:?}"),
-        }
         // Advanced Options can set the other password too.
         d.both = true;
         assert_eq!(d.problem(), Some("Type a document open password."));

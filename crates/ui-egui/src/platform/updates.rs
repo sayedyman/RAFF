@@ -6,7 +6,7 @@
 
 use crate::PdfCraftApp;
 
-const RELEASES_API: &str = "https://api.github.com/repos/sayedyman/RAFF/releases/latest";
+const RELEASES_API: &str = "https://api.github.com/repos/sayedyman/RAFF/releases?per_page=30";
 
 #[derive(Clone)]
 pub enum UpdatePopup {
@@ -220,18 +220,44 @@ fn check_latest(current: &str, force: bool) -> Option<(String, String, String, S
         return None;
     }
     let json: serde_json::Value = serde_json::from_slice(&out.stdout).ok()?;
-    let tag = json.get("tag_name")?.as_str()?.trim().trim_start_matches('v').to_string();
-    let url = json
-        .get("html_url")
-        .and_then(|u| u.as_str())
-        .unwrap_or("https://github.com/sayedyman/RAFF/releases")
-        .to_string();
-    let notes = json.get("body").and_then(|b| b.as_str()).unwrap_or("").to_string();
-    let asset = json.get("assets").and_then(|a| a.as_array()).and_then(|a| {
+    pick_update(&json, current)
+}
+
+/// From the releases list (newest first), the update to offer: the newest
+/// release when it is newer than `current`, with notes combining EVERY
+/// release newer than `current` — so someone who skipped versions sees what
+/// each skipped release brought, not only the latest one's notes. Drafts and
+/// prereleases never count.
+fn pick_update(json: &serde_json::Value, current: &str) -> Option<(String, String, String, String)> {
+    let releases: Vec<&serde_json::Value> = json.as_array()?.iter()
+        .filter(|r| r.get("draft").and_then(|d| d.as_bool()) != Some(true)
+            && r.get("prerelease").and_then(|d| d.as_bool()) != Some(true))
+        .collect();
+    let tag_of = |r: &serde_json::Value| r.get("tag_name").and_then(|t| t.as_str())
+        .map(|t| t.trim().trim_start_matches('v').to_string());
+    let latest = releases.first()?;
+    let tag = tag_of(latest)?;
+    if !newer(&tag, current) {
+        return None;
+    }
+    let url = latest.get("html_url").and_then(|u| u.as_str())
+        .unwrap_or("https://github.com/sayedyman/RAFF/releases").to_string();
+    let asset = latest.get("assets").and_then(|a| a.as_array()).and_then(|a| {
         a.iter().find(|x| x.get("name").and_then(|n| n.as_str()) == Some("Raff-x86_64.AppImage"))
             .and_then(|x| x.get("browser_download_url")).and_then(|u| u.as_str()).map(str::to_string)
     }).unwrap_or_default();
-    newer(&tag, current).then_some((tag, url, notes, asset))
+    let mut notes = String::new();
+    for r in &releases {
+        let Some(t) = tag_of(r) else { continue };
+        if !newer(&t, current) {
+            break;
+        }
+        if !notes.is_empty() {
+            notes.push_str("\n\n");
+        }
+        notes.push_str(&format!("## Raff {t}\n\n{}", r.get("body").and_then(|b| b.as_str()).unwrap_or("").trim()));
+    }
+    Some((tag, url, notes, asset))
 }
 
 /// Numeric dotted-version comparison ("0.24.0" > "0.23.1"); unparsable parts count as 0.
@@ -255,7 +281,24 @@ fn newer(candidate: &str, current: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::newer;
+    use super::{newer, pick_update};
+
+    #[test]
+    fn popup_notes_cover_skipped_releases() {
+        let json = serde_json::json!([
+            {"tag_name": "v0.26.3", "html_url": "u3", "body": "newest notes",
+             "assets": [{"name": "Raff-x86_64.AppImage", "browser_download_url": "a3"}]},
+            {"tag_name": "v0.26.2", "html_url": "u2", "body": "skipped notes", "assets": []},
+            {"tag_name": "v0.26.1", "html_url": "u1", "body": "already have this", "assets": []},
+        ]);
+        let (tag, _, notes, asset) = pick_update(&json, "0.26.1").expect("update offered");
+        assert_eq!(tag, "0.26.3");
+        assert_eq!(asset, "a3");
+        assert!(notes.contains("Raff 0.26.3") && notes.contains("newest notes"), "{notes}");
+        assert!(notes.contains("Raff 0.26.2") && notes.contains("skipped notes"), "{notes}");
+        assert!(!notes.contains("already have this"), "{notes}");
+        assert!(pick_update(&json, "0.26.3").is_none(), "up to date offers nothing");
+    }
 
     #[test]
     fn version_comparison() {

@@ -157,7 +157,7 @@ fn text_keeps_leading_spaces_and_tabs() {
 fn text_helvetica_cannot_draw_is_refused_or_escaped() {
     let err = from_text("notes", "Café —\tok\r\n\u{c}第二页 notes", LETTER, 11.0).unwrap_err();
     let CreateError::Invalid(msg) = &err else { panic!("{err:?}") };
-    assert!(msg.contains("(line 2)") && msg.contains("\"第\" (U+7B2C)") && msg.contains("Cyrillic letters"), "{msg}");
+    assert!(msg.contains("(line 2)") && msg.contains("\"第\" (U+7B2C)") && msg.contains("Cyrillic, Arabic, Hebrew and Thai letters"), "{msg}");
     // Western European text, tabs, CRLF and form feeds included, still converts.
     from_text("notes", "Café —\tok\r\n\u{c}Seite zwei: Grüße", LETTER, 11.0).unwrap();
     let (doc, escaped) = from_text_escaped("Summary of Comments on 报告.pdf", "Comment: 签名 ok\nPage 2", LETTER, 11.0).unwrap();
@@ -241,6 +241,34 @@ fn text_with_cyrillic_is_set_in_the_bundled_face() {
     let per_page =
         |text: &str| page_contents(&from_text("t", text, LETTER, 11.0).unwrap()).iter().map(|c| c.matches("Tj T*").count()).collect::<Vec<_>>();
     assert_eq!(per_page(&cyrillic), per_page(&latin));
+}
+
+/// Arabic text was refused. It is shaped with the bundled Arabic face, right-aligned,
+/// beside Helvetica for the Latin lines; a character no face draws is still refused.
+#[test]
+fn text_with_arabic_is_set_shaped() {
+    let text = "مرحبا بالعالم، هذا سطر عربي فيه أرقام ١٢٣.\nEnglish line here.\nسطر أخير";
+    let doc = reopen(&from_text("ملاحظات", text, LETTER, 11.0).unwrap());
+    assert_eq!(pages(&doc).len(), 1);
+    let contents = page_contents(&doc).join("\n");
+    assert!(contents.contains("/PCSh") && contents.contains("(English line here.) Tj") && !contents.contains("(?"), "{contents}");
+    // The Arabic copies as typed through the Type 3 fonts' ToUnicode maps.
+    let mut mapped = String::new();
+    for (_, o) in doc.scan_objects() {
+        if let Some(d) = o.as_dict()
+            && d.name(b"Subtype") == Some(&b"Type3"[..])
+            && let Some(tu) = d.get(b"ToUnicode")
+            && let Object::Stream(stream) = &*doc.resolve(tu)
+        {
+            mapped += &String::from_utf8_lossy(&stream.decoded().unwrap_or_default());
+        }
+    }
+    assert!(mapped.contains("0645"), "{mapped}");
+    let (doc, escaped) = from_text_escaped("r", "تعليق: مرحبا", LETTER, 11.0).unwrap();
+    assert_eq!(escaped, 0);
+    assert!(!page_contents(&reopen(&doc)).join("\n").contains("[U+"));
+    let err = from_text("t", "مرحبا 签名", LETTER, 11.0).unwrap_err();
+    assert!(err.to_string().contains("U+7B7E"), "{err}");
 }
 
 /// Text the bundled face can't draw all of keeps the Helvetica way: refused, naming the first

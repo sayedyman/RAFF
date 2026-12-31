@@ -507,14 +507,7 @@ fn text_lines_in(
     }
     let mut last: Option<(usize, Pen)> = None; // the stream piece and where its last run ended
     for mut s in shown {
-        // A single RTL glyph's ActualText (e.g. lam-alef) is an inline ligature, not a
-        // separate logical line. Put its letters into visual order before joining the
-        // surrounding glyphs; the completed line is recovered to typing order below.
-        // Multi-glyph and mixed-direction replacements keep their authoritative order.
-        if s.logical_order && s.glyph_count == 1 && s.text.chars().all(crate::bidi::is_rtl) {
-            s.text = crate::bidi::to_visual(&s.text);
-            s.logical_order = false;
-        }
+        inline_rtl_actual_text(&mut s);
         // A line belongs to one stream piece. Within it, PDF producers often put every word
         // in its own BT/ET: geometry and text state, not object boundaries, define a line.
         let si = ops.get(s.op).map_or(0, |op| pieces.pieces_of(op).0);
@@ -627,6 +620,22 @@ fn text_lines_in(
     Ok(lines)
 }
 
+/// A single RTL glyph's ActualText (e.g. lam-alef) is an inline ligature, not a separate
+/// logical line. Put its letters into visual order before joining the surrounding glyphs;
+/// the completed line is recovered to typing order afterwards. Chrome wraps every Arabic
+/// glyph that way, and keeping the flag split the line into logical and visual pieces that
+/// no later conversion could put back together. A vocalised letter (`مِ`) is one cluster
+/// drawn with a glyph per mark, so it counts by its letters, not its glyphs: left logical,
+/// every haraka in a Chrome-printed Arabic page broke its line into pieces that reading
+/// then joined in visual order, scrambling the sentence around each mark. A replacement of
+/// several letters, or of mixed direction, keeps its authoritative order.
+fn inline_rtl_actual_text(s: &mut Shown) {
+    if s.logical_order && (s.glyph_count == 1 || crate::bidi::is_single_rtl_cluster(&s.text)) && s.text.chars().all(crate::bidi::is_rtl) {
+        s.text = crate::bidi::to_visual(&s.text);
+        s.logical_order = false;
+    }
+}
+
 /// Joining independent text objects is safe only when they use the same text and graphics
 /// transforms and spacing. In particular, a nearby rotated label isn't part of this line.
 fn compatible_word(line: &TextLine, shown: &Shown) -> bool {
@@ -649,14 +658,7 @@ fn compatible_word(line: &TextLine, shown: &Shown) -> bool {
 /// The line `s` continues, or a new one: `last` is the previous run of the same stream
 /// (`bt`, baseline, end x, size).
 fn add_shown(lines: &mut Vec<TextLine>, last: &mut Option<Pen>, mut s: Shown, stream: usize) {
-    // A single RTL glyph's ActualText (e.g. lam-alef) is an inline ligature, not a
-    // separate logical line, as in `text_lines_in`: Chrome wraps every Arabic glyph
-    // that way, and keeping the flag split the line into logical and visual pieces
-    // that no later conversion could put back together.
-    if s.logical_order && s.glyph_count == 1 && s.text.chars().all(crate::bidi::is_rtl) {
-        s.text = crate::bidi::to_visual(&s.text);
-        s.logical_order = false;
-    }
+    inline_rtl_actual_text(&mut s);
     let joins = last.is_some_and(|pen| {
         let bt = pen.bt;
         lines.last().is_some_and(|l| l.scope == s.scope && l.paint == s.paint && l.containers == s.containers && l.logical_order == s.logical_order)

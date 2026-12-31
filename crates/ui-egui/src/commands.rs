@@ -546,11 +546,12 @@ impl PdfCraftApp {
             "file.word_count" => self.open_word_count(),
             "protect.properties" => self.open_properties(ctx, PropsTab::Security),
             // A restricted document's security changes once its permissions password is entered.
-            "protect.password" | "protect.remove" if self.active_ids().and_then(|(_, id)| self.session.get(id)).is_some_and(|d| d.can_unlock()) => {
-                let then = if id == "protect.password" { "protect.password" } else { "protect.remove" };
+            "protect.book_details" | "protect.password" | "protect.remove" if self.active_ids().and_then(|(_, id)| self.session.get(id)).is_some_and(|d| d.can_unlock()) => {
+                let then = if id == "protect.remove" { "protect.remove" } else if id == "protect.book_details" { "protect.book_details" } else { "protect.password" };
                 self.request_unlock(Some(then));
             }
             "protect.unlock" => self.request_unlock(None),
+            "protect.book_details" => self.open_protect_book_details(),
             "protect.password" => self.open_protect(),
             "prepress.convert_colors" => self.open_convert_colours(ctx),
             "prepress.hairlines" => self.open_fix_hairlines(ctx),

@@ -1,8 +1,10 @@
-use pdfcraft_fonts::shaped_text::{Piece, ShapedFonts, clusters, first_undrawable_in_line, is_thai, thai_message, thai_pieces};
+use pdfcraft_fonts::shaped_text::{
+    Piece, ShapedFonts, bidi_pieces, clusters, first_undrawable_shaped_line, line_is_rtl, needs_shaping, shaped_message,
+};
 
 use super::{Dict, Document, EditError, Object, Rgb, added};
 
-/// The Thai of a header, footer or text watermark, drawn from the Thai face as Add text draws it:
+/// The Arabic, Hebrew or Thai of a header, footer or text watermark, shaped as Add text draws it:
 /// Type 3 fonts added to the document once and to each page the mark goes on, beside the page
 /// font that draws the rest.
 #[derive(Default)]
@@ -13,17 +15,19 @@ pub(crate) struct MarkText {
 }
 
 impl MarkText {
-    /// The fonts for the Thai in `lines` (every line the mark draws, on any page), named so that
-    /// none of `pages` (of `all`) has the name already. Thai this build can't draw (it has no Thai
-    /// face, or the face lacks a character) is refused, saying what to do.
+    /// The fonts for the shaped text in `lines` (every line the mark draws, on any page), named
+    /// so that none of `pages` (of `all`) has the name already. Text this build can't draw (it
+    /// has no face for its script, or the face lacks a character) is refused, saying what to do.
     pub(crate) fn new<'a>(
         doc: &mut Document,
         all: &[pdfcraft_model::Page],
         pages: &[usize],
         lines: impl IntoIterator<Item = &'a str>,
     ) -> Result<Self, EditError> {
-        let thai = |line: &str| thai_pieces(line).map_err(|e| EditError::Invalid(thai_message(e, line)));
-        let pieces = lines.into_iter().filter(|l| l.chars().any(is_thai)).map(thai).collect::<Result<Vec<_>, _>>()?;
+        let shape = |line: &str| {
+            bidi_pieces(line, line_is_rtl(line)).map_err(|(script, e, run)| EditError::Invalid(shaped_message(script, e, &run)))
+        };
+        let pieces = lines.into_iter().filter(|l| l.chars().any(needs_shaping)).map(shape).collect::<Result<Vec<_>, _>>()?;
         if pieces.is_empty() {
             return Ok(Self::default());
         }
@@ -38,11 +42,11 @@ impl MarkText {
             ShapedFonts::new(clusters(pieces.iter().map(Vec::as_slice)), pdfcraft_fonts::shaped_glyph, &taken, &mut fonts, "PCTh", &mut |o| {
                 Object::Ref(doc.add(o))
             })
-            .map_err(|(e, c)| EditError::Invalid(thai_message(e, &c.text)))?;
+            .map_err(|(e, c)| EditError::Invalid(shaped_message(c.script, e, &c.text)))?;
         Ok(Self { shaped, fonts })
     }
 
-    /// Show `line` inside `BT … ET` from `x` on baseline `y` at `size`: its Thai from the fonts,
+    /// Show `line` inside `BT … ET` from `x` on baseline `y` at `size`: its shaped text from the fonts,
     /// the rest in the page font `latin` (selected when `current` is `None`), `width` wide.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn show(
@@ -58,7 +62,11 @@ impl MarkText {
     ) {
         let plain = || vec![Piece::Latin(line.into())];
         // `new` shaped every line drawn, so this shapes.
-        let pieces = if self.fonts.is_empty() || !line.chars().any(is_thai) { plain() } else { thai_pieces(line).unwrap_or_else(|_| plain()) };
+        let pieces = if self.fonts.is_empty() || !line.chars().any(needs_shaping) {
+            plain()
+        } else {
+            bidi_pieces(line, line_is_rtl(line)).unwrap_or_else(|_| plain())
+        };
         self.shaped.show_line(out, &pieces, x, y, size, latin, pdfcraft_fonts::win_ansi, width, current);
     }
 
@@ -141,7 +149,7 @@ impl HeaderFooter {
     /// `expand`'s output is, covers every page (and a `\r` that would be drawn is refused too).
     /// The dialog asks this too, so its preview never offers text that applying refuses (#2013).
     pub fn first_undrawable(&self) -> Option<char> {
-        self.text.iter().flat_map(|t| t.lines()).find_map(first_undrawable_in_line)
+        self.text.iter().flat_map(|t| t.lines()).find_map(first_undrawable_shaped_line)
     }
 
     /// The room the header and the footer take at the top and the bottom of a page, in points:
@@ -375,7 +383,7 @@ impl Watermark {
     pub fn first_undrawable(&self) -> Option<char> {
         match self.source {
             Some(_) => None,
-            None => self.text.trim().lines().find_map(first_undrawable_in_line),
+            None => self.text.trim().lines().find_map(first_undrawable_shaped_line),
         }
     }
 }

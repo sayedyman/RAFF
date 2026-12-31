@@ -44,7 +44,7 @@ pub(crate) fn first_missing(text: &str) -> Option<(usize, char)> {
 /// The refusal for text with `c` on `line`, which neither Helvetica nor the bundled face can draw.
 pub(crate) fn undrawable_message(line: usize, c: char) -> String {
     format!(
-        "neither Helvetica nor the bundled Inter face can draw \"{}\" (U+{:04X}) in the text (line {line}); only Latin, Greek and Cyrillic letters can be written there for now",
+        "neither Helvetica nor the bundled Inter face can draw \"{}\" (U+{:04X}) in the text (line {line}); only Latin, Greek, Cyrillic, Arabic, Hebrew and Thai letters can be written there for now",
         c.escape_debug(),
         u32::from(c)
     )

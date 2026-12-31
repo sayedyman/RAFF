@@ -277,6 +277,7 @@ pub static TOOL_GROUPS: &[ToolGroup] = &[
             ToolSection {
                 title: "Protect",
                 items: &[
+                    item("Title, author & edit protection", "shield-check", "protect.book_details", Ready),
                     item("Protect with password", "lock", "protect.password", Ready),
                     item("Remove hidden information", "eye_off", "protect.remove_hidden", Ready),
                 ],

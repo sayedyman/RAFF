@@ -9,7 +9,10 @@ use std::collections::{HashMap, HashSet};
 
 use pdfcraft_cos::{Dict, Document, Object, PdfString, Stream};
 
-use crate::{GlyphError, GlyphOutline, ShapedCluster, ShapedScript, latin_has, literal, shape_latin, shape_thai, shaped_glyph};
+use crate::{
+    GlyphError, GlyphOutline, ShapedCluster, ShapedScript, arabic_has, hebrew_has, latin_has, literal, shape_arabic, shape_hebrew, shape_latin,
+    shape_thai, shaped_glyph,
+};
 
 /// Most glyphs in one Type 3 font: its codes are single bytes, 1–240. Text gets one such font per
 /// 240 distinct clusters it needs.
@@ -220,6 +223,156 @@ fn thai_advances(run: &str) -> Option<std::rc::Rc<[f64]>> {
 #[cfg(test)]
 thread_local! {
     static SHAPED_FOR_WIDTH: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// Arabic letters, marks, digits and punctuation, shaped with the Arabic face.
+pub fn is_arabic(c: char) -> bool {
+    matches!(u32::from(c), 0x0600..=0x06FF | 0x0750..=0x077F | 0x0870..=0x08FF | 0xFB50..=0xFDFF | 0xFE70..=0xFEFC)
+}
+
+/// Hebrew letters, points, cantillation marks and punctuation (and the presentation forms).
+pub fn is_hebrew(c: char) -> bool {
+    matches!(u32::from(c), 0x0591..=0x05F4 | 0xFB1D..=0xFB4F)
+}
+
+/// Whether `c` is drawn by a shaped face (Arabic, Hebrew or Thai) rather than the standard font.
+pub fn needs_shaping(c: char) -> bool {
+    is_arabic(c) || is_hebrew(c) || is_thai(c)
+}
+
+/// Why shaped text can't be drawn, for a message an agent or user can act on.
+pub fn shaped_message(script: ShapedScript, e: GlyphError, text: &str) -> String {
+    match script {
+        ShapedScript::Thai => thai_message(e, text),
+        ShapedScript::Latin => latin_message(e, text),
+        ShapedScript::Arabic => match e {
+            GlyphError::NoFont => "Arabic text needs PdfCraft's Arabic font, which this build doesn't include \
+                                   (to build it in, set CRAFT_FONTS_DIR to a craft-fonts checkout that has an Arab face)"
+                .into(),
+            GlyphError::Missing => format!("the Arabic font can't show \"{text}\""),
+            GlyphError::TooComplex => format!("the Arabic font's glyphs for \"{text}\" are too complex"),
+        },
+        ShapedScript::Hebrew => match e {
+            GlyphError::NoFont => "Hebrew text needs PdfCraft's Hebrew font, which this build doesn't include \
+                                   (to build it in, set CRAFT_FONTS_DIR to a craft-fonts checkout that has a Hebr face)"
+                .into(),
+            GlyphError::Missing => format!("the Hebrew font can't show \"{text}\""),
+            GlyphError::TooComplex => format!("the Hebrew font's glyphs for \"{text}\" are too complex"),
+        },
+    }
+}
+
+/// Direction marks, embeddings, overrides and isolates: they steer the order and are not drawn.
+fn is_bidi_control(c: char) -> bool {
+    matches!(c, '\u{061C}' | '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}')
+}
+
+fn mirrored(c: char) -> char {
+    match c {
+        '(' => ')',
+        ')' => '(',
+        '[' => ']',
+        ']' => '[',
+        '{' => '}',
+        '}' => '{',
+        '<' => '>',
+        '>' => '<',
+        '«' => '»',
+        '»' => '«',
+        other => other,
+    }
+}
+
+/// Whether `line`'s paragraph runs right to left (its first strong character does).
+pub fn line_is_rtl(line: &str) -> bool {
+    unicode_bidi::get_base_direction(line) == unicode_bidi::Direction::Rtl
+}
+
+/// One line in drawing order (the Unicode bidirectional algorithm, UAX #9): its Arabic,
+/// Hebrew and Thai runs shaped with their faces, the rest left to the standard font.
+/// `rtl` is the paragraph's direction ([`line_is_rtl`] for a line of its own). The error
+/// names the script, why, and the run that can't be shaped.
+pub fn bidi_pieces(line: &str, rtl: bool) -> Result<Vec<Piece>, (ShapedScript, GlyphError, String)> {
+    if line.is_empty() {
+        return Ok(Vec::new());
+    }
+    let base = if rtl { unicode_bidi::Level::rtl() } else { unicode_bidi::Level::ltr() };
+    let info = unicode_bidi::ParagraphBidiInfo::new(line, Some(base));
+    let (levels, runs) = info.visual_runs(0..line.len());
+    let mut pieces = Vec::new();
+    for run in runs {
+        let run_rtl = levels.get(run.start).is_some_and(unicode_bidi::Level::is_rtl);
+        // Runs lie on character boundaries; a missing slice is skipped, never a panic.
+        let Some(text) = line.get(run) else { continue };
+        // Arabic and Hebrew letters take their face; so do spaces and punctuation between
+        // them (Hebrew's when they follow Hebrew), which the shaper then mirrors. Latin
+        // text (and what the faces lack) keeps the standard font.
+        let mut segments: Vec<(Option<ShapedScript>, String)> = Vec::new();
+        for c in text.chars().filter(|c| !is_bidi_control(*c)) {
+            let after_hebrew = segments.last().is_some_and(|(kind, _)| *kind == Some(ShapedScript::Hebrew));
+            let script = if is_thai(c) {
+                Some(ShapedScript::Thai)
+            } else if is_hebrew(c) || (run_rtl && after_hebrew && !c.is_alphanumeric() && hebrew_has(c)) {
+                Some(ShapedScript::Hebrew)
+            } else if is_arabic(c) || (run_rtl && !c.is_alphanumeric() && arabic_has(c)) {
+                Some(ShapedScript::Arabic)
+            } else {
+                None
+            };
+            match segments.last_mut() {
+                Some((kind, s)) if *kind == script => s.push(c),
+                _ => segments.push((script, c.to_string())),
+            }
+        }
+        if run_rtl {
+            segments.reverse();
+        }
+        for (script, s) in segments {
+            pieces.push(match script {
+                Some(script) => {
+                    let shaped = match script {
+                        ShapedScript::Arabic => shape_arabic(&s, run_rtl),
+                        ShapedScript::Hebrew => shape_hebrew(&s, run_rtl),
+                        ShapedScript::Thai => shape_thai(&s),
+                        ShapedScript::Latin => shape_latin(&s),
+                    }
+                    .map_err(|e| (script, e, s.clone()))?;
+                    Piece::Shaped(shaped)
+                }
+                None if run_rtl => Piece::Latin(s.chars().rev().map(mirrored).collect()),
+                None => Piece::Latin(s),
+            });
+        }
+    }
+    Ok(pieces)
+}
+
+/// The width of `text` at `size` as [`bidi_pieces`] draws it, the standard font's pieces
+/// measured by `latin`. Text with nothing to shape, or that can't be shaped, is measured
+/// by `latin` as a whole (drawing then reports why).
+pub fn shaped_line_width(text: &str, size: f64, latin: impl Fn(&str, f64) -> f64) -> f64 {
+    if !text.chars().any(needs_shaping) {
+        return latin(text, size);
+    }
+    match bidi_pieces(text, line_is_rtl(text)) {
+        Ok(pieces) => pieces_width(&pieces, size, 0.0, latin),
+        Err(_) => latin(text, size),
+    }
+}
+
+/// The first character of `line` a mark drawn with [`bidi_pieces`] would refuse: one the
+/// standard fonts can't draw and no shaped face takes, or shaped text its face can't draw.
+pub fn first_undrawable_shaped_line(line: &str) -> Option<char> {
+    let shaped_fails = line.chars().any(needs_shaping) && bidi_pieces(line, line_is_rtl(line)).is_err();
+    line.chars().find(|c| if needs_shaping(*c) { shaped_fails } else { !crate::win_ansi_encodable(*c) })
+}
+
+/// Why the shaped text in `text` can't be drawn ([`shaped_message`]); `None` when it all
+/// draws, or there is none. For tools that refuse such text rather than write `?`.
+pub fn shaped_refusal(text: &str) -> Option<String> {
+    text.split(['\n', '\r'])
+        .filter(|l| l.chars().any(needs_shaping))
+        .find_map(|l| bidi_pieces(l, line_is_rtl(l)).err().map(|(script, e, run)| shaped_message(script, e, &run)))
 }
 
 /// The width of `pieces` at `size`, with `spacing` after each shaped cluster (as `Tc` moves the

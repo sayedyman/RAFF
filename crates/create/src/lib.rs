@@ -17,7 +17,10 @@ mod office;
 #[cfg(not(target_arch = "wasm32"))]
 pub use office::libreoffice;
 pub use office::{OFFICE_EXTENSIONS, is_office, office_to_pdf};
-use pdfcraft_fonts::wrap_with;
+use pdfcraft_fonts::shaped_text::{
+    Piece, ShapedFonts, bidi_pieces, clusters, line_is_rtl, needs_shaping, shaped_line_width, shaped_message,
+};
+use pdfcraft_fonts::{helvetica_width, win_ansi, win_ansi_encodable, wrap_with};
 use text_font::TextFont;
 
 #[derive(Debug, thiserror::Error, PartialEq)]
@@ -847,12 +850,17 @@ fn turkish_code_page(bytes: &[u8]) -> bool {
         && !bytes.iter().any(|b| matches!(b, 0xC1 | 0xCD | 0xD3 | 0xDA | 0xE1 | 0xED | 0xF3 | 0xFA))
 }
 
-/// Plain text set in Helvetica on pages of `page` size with 1-inch margins. Text Helvetica can't
-/// draw (outside Western European) is set in the bundled Inter face instead, whole, when Inter
-/// draws all of it (Latin, Greek and Cyrillic letters); anything else is refused with
-/// [`CreateError::Invalid`] naming the line and the first character neither face draws. Text
-/// PdfCraft generates goes through [`from_text_escaped`] instead.
+/// Plain text set in Helvetica on pages of `page` size with 1-inch margins. Arabic, Hebrew
+/// and Thai text is shaped with its face (right-to-left paragraphs right-aligned), the rest
+/// in Helvetica. Other text Helvetica can't draw (outside Western European) is set in the
+/// bundled Inter face instead, whole, when Inter draws all of it (Latin, Greek and Cyrillic
+/// letters); anything else is refused with [`CreateError::Invalid`] naming the line and the
+/// first character no face draws. Text PdfCraft generates goes through
+/// [`from_text_escaped`] instead.
 pub fn from_text(title: &str, text: &str, page: (f64, f64), font_size: f64) -> Result<Document, CreateError> {
+    if text.chars().any(needs_shaping) {
+        return set_text_shaped(title, text, page, font_size);
+    }
     // Helvetica in WinAnsiEncoding draws it: set as it always was.
     if first_undrawable_line(text).is_none() {
         return set_text(title, text, page, font_size, false);
@@ -881,6 +889,12 @@ pub const ESCAPED_NOTE: &str = "Characters Helvetica can't draw are written as [
 /// line says so ([`ESCAPED_NOTE`]). Returns the document and how many characters were written
 /// that way.
 pub fn from_text_escaped(title: &str, text: &str, page: (f64, f64), font_size: f64) -> Result<(Document, usize), CreateError> {
+    // Shaped text (Arabic, Hebrew, Thai) is drawn as it is when its face draws it all.
+    if text.chars().any(needs_shaping)
+        && let Ok(doc) = from_text(title, text, page, font_size)
+    {
+        return Ok((doc, 0));
+    }
     if first_undrawable_line(text).is_some() && text_font::first_missing(text).is_none() {
         return Ok((set_text(title, &text.chars().map(text_font::drawn_as).collect::<String>(), page, font_size, true)?, 0));
     }
@@ -899,6 +913,111 @@ pub fn from_text_escaped(title: &str, text: &str, page: (f64, f64), font_size: f
     }
     // The title is a text string in /Info, which holds any character.
     Ok((set_text(title, &out, page, font_size, false)?, escaped))
+}
+
+/// `text` with Arabic, Hebrew or Thai in it, set on pages of `page` size: shaped runs in
+/// their face's Type 3 fonts, the rest in Helvetica, right-to-left paragraphs right-aligned.
+/// A character neither Helvetica nor a shaped face draws is refused, naming its line.
+fn set_text_shaped(title: &str, text: &str, page: (f64, f64), font_size: f64) -> Result<Document, CreateError> {
+    let size = if font_size.is_finite() && font_size > 0.0 { font_size.clamp(4.0, 72.0) } else { 11.0 };
+    let (w, h) = page;
+    let margin = 72.0;
+    let line_h = size * 1.25;
+    let width = (w - 2.0 * margin).max(36.0);
+    // Wrap each paragraph by words, measuring shaped words as they will draw; a word wider
+    // than the measure stands on its own line (breaking it would break its joining).
+    let mut lines: Vec<Option<(String, bool)>> = Vec::new(); // None: a form feed's page break
+    for (index, chunk) in text.replace("\r\n", "\n").replace('\t', "    ").split('\u{c}').enumerate() {
+        if index > 0 {
+            lines.push(None);
+        }
+        for para in chunk.split('\n') {
+            let rtl = line_is_rtl(para);
+            let measure = |s: &str| shaped_line_width(s, size, helvetica_width);
+            let space = measure(" ");
+            let (mut line, mut line_w) = (String::new(), 0.0);
+            for word in para.split(' ') {
+                let word_w = measure(word);
+                let candidate = if line.is_empty() { word_w } else { line_w + space + word_w };
+                if !line.is_empty() && candidate > width {
+                    lines.push(Some((std::mem::take(&mut line), rtl)));
+                    line.push_str(word);
+                    line_w = word_w;
+                } else {
+                    if !line.is_empty() {
+                        line.push(' ');
+                    }
+                    line.push_str(word);
+                    line_w = candidate;
+                }
+            }
+            lines.push(Some((line, rtl)));
+        }
+    }
+    // Shape every line before building anything, so a refusal leaves no half-made document.
+    let mut drawn: Vec<Option<(Vec<Piece>, bool, f64)>> = Vec::with_capacity(lines.len());
+    for (index, line) in lines.iter().enumerate() {
+        let Some((line, rtl)) = line else {
+            drawn.push(None);
+            continue;
+        };
+        let pieces = bidi_pieces(line, *rtl)
+            .map_err(|(script, e, run)| CreateError::Invalid(format!("{} (line {})", shaped_message(script, e, &run), index + 1)))?;
+        for piece in &pieces {
+            if let Piece::Latin(s) = piece
+                && let Some(c) = s.chars().find(|c| !win_ansi_encodable(*c))
+            {
+                return Err(CreateError::Invalid(text_font::undrawable_message(index + 1, c)));
+            }
+        }
+        let line_w = pdfcraft_fonts::shaped_text::pieces_width(&pieces, size, 0.0, helvetica_width);
+        drawn.push(Some((pieces, *rtl, line_w)));
+    }
+    let per_page = (((h - 2.0 * margin) / line_h).floor() as usize).max(1);
+    let mut pages: Vec<Vec<&(Vec<Piece>, bool, f64)>> = vec![Vec::new()];
+    for line in &drawn {
+        match line {
+            None => pages.push(Vec::new()),
+            Some(line) => {
+                if pages.last().is_some_and(|p| p.len() >= per_page) {
+                    pages.push(Vec::new());
+                }
+                if let Some(p) = pages.last_mut() {
+                    p.push(line);
+                }
+            }
+        }
+    }
+    let mut doc = Document::new_empty();
+    let font = TextFont::helvetica(&mut doc);
+    let mut fonts = Dict::new();
+    fonts.set(b"F1".to_vec(), Object::Ref(font.font()));
+    let shaped = ShapedFonts::new(
+        clusters(drawn.iter().flatten().map(|(pieces, ..)| pieces.as_slice())),
+        pdfcraft_fonts::shaped_glyph,
+        &Dict::new(),
+        &mut fonts,
+        "PCSh",
+        &mut |o| Object::Ref(doc.add(o)),
+    )
+    .map_err(|(e, c)| CreateError::Invalid(shaped_message(c.script, e, &c.text)))?;
+    let mut tree = Pages::of(&doc)?;
+    for lines in pages {
+        let mut content = format!("BT /F1 {size} Tf\n").into_bytes();
+        let mut current = None;
+        for (i, (pieces, rtl, line_w)) in lines.iter().enumerate() {
+            let x = if *rtl { margin + (width - line_w).max(0.0) } else { margin };
+            let y = h - margin - size - i as f64 * line_h;
+            shaped.show_line(&mut content, pieces, x, y, size, "F1", win_ansi, |s| helvetica_width(s, size), &mut current);
+        }
+        content.extend_from_slice(b"ET\n");
+        let mut res = Dict::new();
+        res.set(b"Font".to_vec(), Object::Dict(fonts.clone()));
+        tree.add(&mut doc, w, h, res, Some(content));
+    }
+    tree.finish(&mut doc)?;
+    set_title(&mut doc, title);
+    Ok(doc)
 }
 
 /// `text` set on pages of `page` size, in Helvetica or, with `inter`, the bundled Inter face.
