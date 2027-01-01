@@ -42,7 +42,7 @@
       "notesEn": "Delta updates: future updates download only the changed part (usually ~90 KB), not the whole APK."
     }
   ],
-  "apkUrl": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/raff-android.apk",
+  "apkUrl": "https://github.com/sayedyman/RAFF/releases/download/android-v0.3.11/raff-android.apk",
   "assets": {
     "index.html": {
       "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/assets/index.html",
