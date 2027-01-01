@@ -1,11 +1,16 @@
 {
-  "version": "0.3.10",
-  "versionCode": 13,
-  "nativeVersion": "0.3.10",
-  "notes": "• إصلاح أداة التوقيع الرقمي بشهادة: كانت بتفشل برسالة PDFDocument is not defined، دلوقتي بتوقّع الكتاب وتضيف النسخة الموقعة لمكتبتك | • Fixed the certificate digital-signature tool: it failed with 'PDFDocument is not defined'; it now signs the book and adds the signed copy to your library",
-  "notesAr": "• إصلاح أداة التوقيع الرقمي بشهادة: كانت بتفشل برسالة PDFDocument is not defined، دلوقتي بتوقّع الكتاب وتضيف النسخة الموقعة لمكتبتك",
-  "notesEn": "• Fixed the certificate digital-signature tool: it failed with 'PDFDocument is not defined'; it now signs the book and adds the signed copy to your library",
+  "version": "0.3.11",
+  "versionCode": 14,
+  "nativeVersion": "0.3.11",
+  "notes": "• التوقيع الرقمي بشهادة بقى جوه أداة حماية ملف PDF مع كلمة المرور، ومش أداة لوحده بره | • The certificate digital signature now lives inside Protect a PDF with the password tools, not as a separate tool",
+  "notesAr": "• التوقيع الرقمي بشهادة بقى جوه أداة حماية ملف PDF مع كلمة المرور، ومش أداة لوحده بره",
+  "notesEn": "• The certificate digital signature now lives inside Protect a PDF with the password tools, not as a separate tool",
   "history": [
+    {
+      "version": "0.3.11",
+      "notesAr": "• التوقيع الرقمي بشهادة بقى جوه أداة حماية ملف PDF مع كلمة المرور، ومش أداة لوحده بره",
+      "notesEn": "• The certificate digital signature now lives inside Protect a PDF with the password tools, not as a separate tool"
+    },
     {
       "version": "0.3.10",
       "notesAr": "• إصلاح أداة التوقيع الرقمي بشهادة: كانت بتفشل برسالة PDFDocument is not defined، دلوقتي بتوقّع الكتاب وتضيف النسخة الموقعة لمكتبتك",
@@ -41,8 +46,8 @@
   "assets": {
     "index.html": {
       "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/assets/index.html",
-      "sha256": "557da8868ba0f00dcede00e29e4c10135e0534a53bdaded573ffe97c6224c3c5",
-      "size": 120747
+      "sha256": "cd2648e36b48ca496058c0c49eee1b2e365f738330ec1e44cc129b2e7163f047",
+      "size": 121104
     },
     "lib/pdf.min.js": {
       "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/assets/lib/pdf.min.js",
@@ -72,24 +77,33 @@
   },
   "patches": [
     {
+      "fromVersion": "0.3.10",
+      "toVersion": "0.3.11",
+      "fromSha256": "969661db63eec619eb4c443cf2cf98306a8de9bc9058aa8b809bf03b271da454",
+      "toSha256": "9891e09cc2098a0ba2db169c58edefee0358227310245c8f75dff21fab57968e",
+      "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/patches/raff-0.3.10-to-0.3.11.patch",
+      "sha256": "66e16d0380dad6394431be8e19f9ce2bd22f447d65c0b7ee01bda5f905b0f6b0",
+      "size": 37738
+    },
+    {
       "fromVersion": "0.3.8",
-      "toVersion": "0.3.10",
+      "toVersion": "0.3.11",
       "fromSha256": "2624f4db48c7aa86ef2e0b63b6e06facad04e4c498e6f030c801a881286e9f23",
-      "toSha256": "969661db63eec619eb4c443cf2cf98306a8de9bc9058aa8b809bf03b271da454",
-      "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/patches/raff-0.3.8-to-0.3.10.patch",
-      "sha256": "16da63d5d00a394f532f9daf90d17cca79cf748564ece9235128df6591f6dfa7",
-      "size": 59481
+      "toSha256": "9891e09cc2098a0ba2db169c58edefee0358227310245c8f75dff21fab57968e",
+      "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/patches/raff-0.3.8-to-0.3.11.patch",
+      "sha256": "9f97ff621f1f0979da3b5015e1e42a418b878c219a6247fef4aa9e362cf7ec4b",
+      "size": 59476
     },
     {
       "fromVersion": "0.3.9",
-      "toVersion": "0.3.10",
+      "toVersion": "0.3.11",
       "fromSha256": "d151c3f63e03f9f3aa2c54cdba752eafe810943b64f4ef0511417be52eb0619c",
-      "toSha256": "969661db63eec619eb4c443cf2cf98306a8de9bc9058aa8b809bf03b271da454",
-      "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/patches/raff-0.3.9-to-0.3.10.patch",
-      "sha256": "25d86e29d163025c9e07d009714b0f156b11d909ba628674e8f72a321bff42ec",
-      "size": 11834
+      "toSha256": "9891e09cc2098a0ba2db169c58edefee0358227310245c8f75dff21fab57968e",
+      "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/patches/raff-0.3.9-to-0.3.11.patch",
+      "sha256": "68ceac9fad2a015d35e5a1fe52c58b594ee9c84e829cbf2ca3a77b72044b1eaa",
+      "size": 37380
     }
   ],
-  "apkSha256": "969661db63eec619eb4c443cf2cf98306a8de9bc9058aa8b809bf03b271da454",
+  "apkSha256": "9891e09cc2098a0ba2db169c58edefee0358227310245c8f75dff21fab57968e",
   "apkSize": 742582
 }
