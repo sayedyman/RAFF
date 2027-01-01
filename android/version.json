@@ -1,0 +1,95 @@
+{
+  "version": "0.3.10",
+  "versionCode": 13,
+  "nativeVersion": "0.3.10",
+  "notes": "• إصلاح أداة التوقيع الرقمي بشهادة: كانت بتفشل برسالة PDFDocument is not defined، دلوقتي بتوقّع الكتاب وتضيف النسخة الموقعة لمكتبتك | • Fixed the certificate digital-signature tool: it failed with 'PDFDocument is not defined'; it now signs the book and adds the signed copy to your library",
+  "notesAr": "• إصلاح أداة التوقيع الرقمي بشهادة: كانت بتفشل برسالة PDFDocument is not defined، دلوقتي بتوقّع الكتاب وتضيف النسخة الموقعة لمكتبتك",
+  "notesEn": "• Fixed the certificate digital-signature tool: it failed with 'PDFDocument is not defined'; it now signs the book and adds the signed copy to your library",
+  "history": [
+    {
+      "version": "0.3.10",
+      "notesAr": "• إصلاح أداة التوقيع الرقمي بشهادة: كانت بتفشل برسالة PDFDocument is not defined، دلوقتي بتوقّع الكتاب وتضيف النسخة الموقعة لمكتبتك",
+      "notesEn": "• Fixed the certificate digital-signature tool: it failed with 'PDFDocument is not defined'; it now signs the book and adds the signed copy to your library"
+    },
+    {
+      "version": "0.3.9",
+      "notesAr": "• من النسخة دي التحديثات دلتا بالكامل: حتى تحديثات التطبيق نفسه هتنزّل الجزء المتغيّر بس (حوالي 60 KB بدل 742 KB) وتتثبّت من جوه التطبيق، مش الـAPK كله أبدًا",
+      "notesEn": "• From this version updates are fully delta: even app updates will download only the changed part (~60 KB instead of 742 KB) and install in-app, never the whole APK"
+    },
+    {
+      "version": "0.3.8",
+      "notesAr": "• توقيع رقمي بشهادة باسمك من أدوات الكتاب: أي تعديل بعد التوقيع يبان، والمفتاح ما بيطلعش من فونك",
+      "notesEn": "• Certificate digital signature from the book tools: later edits show, and the key never leaves your phone"
+    },
+    {
+      "version": "0.3.7",
+      "notesAr": "• التاجات بقت جوه كارت الكتاب في «قرأتها مؤخرًا» و«كل الكتب» ومش بتطلع بره\n• فلتر التاجات بقى قائمة «كل التاجات» زي الكمبيوتر بدل شرايح مليانة الشاشة\n• فلتر الحالة ظاهر: الكل / بقرأه / خلصته / اللي جاي\n• التحديث بقى يتنزّل ويتثبّت من جوه التطبيق من غير ما تخرج منه (أندرويد هيطلب إذن التثبيت أول مرة)",
+      "notesEn": "• Tags now stay inside the book card in Recently Read and All Books\n• Tag filter is now an All tags dropdown like desktop, not chips filling the screen\n• Status filter is visible: All / Reading / Finished / Up next\n• Updates now download and install from inside the app without leaving it (Android asks for install permission the first time)"
+    },
+    {
+      "version": "0.3.6",
+      "notesAr": "• إصلاح العربي المشوّه في تحويل PDF إلى HTML ونص وEPUB، وفي البحث جوه الكتاب\n• إصلاح إضافة نص عربي على الصفحة\n• أداتين جداد: «اعمل PDF جديد» و«صور إلى PDF»\n• حماية PDF: العنوان والمؤلف جوه الملف، وحماية من التعديل بكلمة مرور المالك\n• نافذة التحديث بتعرض محتوى النسخة الجديدة والنسخ اللي فاتتك",
+      "notesEn": "• Fixed garbled Arabic in PDF to HTML/text/EPUB conversion and in-book search\n• Fixed adding Arabic text to a page\n• Two new tools: Create a new PDF, and Images to PDF\n• Protect a PDF: title and author inside the file, edit protection with an owner password\n• The update popup now shows what is in the new version and any versions you skipped"
+    },
+    {
+      "version": "0.3.5",
+      "notesAr": "تحديثات صغيرة (Delta): التحديثات الجاية تنزّل الجزء المتغير بس (حوالي 90 KB غالبًا) بدل الـAPK كله.",
+      "notesEn": "Delta updates: future updates download only the changed part (usually ~90 KB), not the whole APK."
+    }
+  ],
+  "apkUrl": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/raff-android.apk",
+  "assets": {
+    "index.html": {
+      "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/assets/index.html",
+      "sha256": "557da8868ba0f00dcede00e29e4c10135e0534a53bdaded573ffe97c6224c3c5",
+      "size": 120747
+    },
+    "lib/pdf.min.js": {
+      "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/assets/lib/pdf.min.js",
+      "sha256": "5b5799e6f8c680663207ac5b42ee14eed2a406fa7af48f50c154f0c0b1566946",
+      "size": 320004
+    },
+    "lib/pdf.worker.min.js": {
+      "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/assets/lib/pdf.worker.min.js",
+      "sha256": "feabdf309770ed24bba31a5467836cdc8cf639c705af27d52b585b041bb8527b",
+      "size": 1087212
+    },
+    "lib/jszip.min.js": {
+      "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/assets/lib/jszip.min.js",
+      "sha256": "acc7e41455a80765b5fd9c7ee1b8078a6d160bbbca455aeae854de65c947d59e",
+      "size": 97630
+    },
+    "lib/pdf-lib.min.js": {
+      "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/assets/lib/pdf-lib.min.js",
+      "sha256": "2294a0bb8742d8948ae2d49a60cb6a3600c0b5deae6de198e57fb368d1b79ba9",
+      "size": 616746
+    },
+    "logo.png": {
+      "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/assets/logo.png",
+      "sha256": "44a6a9506771892e84c426579a207869fd31432205e997cee680620058b5aadf",
+      "size": 5896
+    }
+  },
+  "patches": [
+    {
+      "fromVersion": "0.3.8",
+      "toVersion": "0.3.10",
+      "fromSha256": "2624f4db48c7aa86ef2e0b63b6e06facad04e4c498e6f030c801a881286e9f23",
+      "toSha256": "969661db63eec619eb4c443cf2cf98306a8de9bc9058aa8b809bf03b271da454",
+      "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/patches/raff-0.3.8-to-0.3.10.patch",
+      "sha256": "16da63d5d00a394f532f9daf90d17cca79cf748564ece9235128df6591f6dfa7",
+      "size": 59481
+    },
+    {
+      "fromVersion": "0.3.9",
+      "toVersion": "0.3.10",
+      "fromSha256": "d151c3f63e03f9f3aa2c54cdba752eafe810943b64f4ef0511417be52eb0619c",
+      "toSha256": "969661db63eec619eb4c443cf2cf98306a8de9bc9058aa8b809bf03b271da454",
+      "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/patches/raff-0.3.9-to-0.3.10.patch",
+      "sha256": "25d86e29d163025c9e07d009714b0f156b11d909ba628674e8f72a321bff42ec",
+      "size": 11834
+    }
+  ],
+  "apkSha256": "969661db63eec619eb4c443cf2cf98306a8de9bc9058aa8b809bf03b271da454",
+  "apkSize": 742582
+}
