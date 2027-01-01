@@ -182,7 +182,9 @@ Options:
   --control-token-file <FILE> the control channel's token, from FILE (or --control-token <TOKEN>)
   --page N, --zoom 150, --layout continuous, --theme dark, …
                               view settings applied once the files are open
-  --update [--yes]            check for a newer release; ask before downloading it (--yes confirms)
+  --update [--yes] [--full]   check for a newer release; ask before downloading it (--yes confirms).
+                              The download is only the changed part (delta); --full explicitly
+                              downloads the whole AppImage instead
   -h, --help                  print this and exit
   --version                   print the version and exit
 
@@ -430,7 +432,8 @@ fn main() -> eframe::Result {
         // nothing, a newer release is only downloaded after asking (or with
         // `--yes`) — then the installer replaces the AppImage in place.
         let assume_yes = raw_args.iter().any(|a| a == "--yes" || a == "-y");
-        std::process::exit(update_cli::run(assume_yes));
+        let full = raw_args.iter().any(|a| a == "--full");
+        std::process::exit(update_cli::run(assume_yes, full));
     }
     let mut startup = startup::Arguments::parse_for_profile(raw_args.into_iter().map(text_arg), is_nightly());
     if startup.version {

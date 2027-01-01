@@ -7,12 +7,16 @@
 //! does the download (`--yes` is passed on so the person is not asked twice).
 //! With no terminal to ask on, nothing is downloaded and the message says how
 //! to confirm (`raff --update --yes`). The install script applies the same
-//! gate on its own, so `curl … | sh` behaves the same way.
+//! gate on its own, so `curl … | sh` behaves the same way. The download is
+//! the small delta patch of the program file; the installer never falls
+//! back to the whole AppImage unless `--full` was given explicitly
+//! (`raff --update --yes --full`).
 
 use std::io::{BufRead, IsTerminal, Write};
 
 const RELEASES_API: &str = "https://api.github.com/repos/sayedyman/RAFF/releases/latest";
 const INSTALLER: &str = "curl -fsSL https://raw.githubusercontent.com/sayedyman/RAFF/main/install.sh | sh -s -- --yes";
+const INSTALLER_FULL: &str = "curl -fsSL https://raw.githubusercontent.com/sayedyman/RAFF/main/install.sh | sh -s -- --yes --full";
 
 /// What `--update` should do once both versions are known.
 #[derive(Debug, PartialEq, Eq)]
@@ -113,7 +117,7 @@ fn say_line(text: &str) {
 }
 
 /// Run `raff --update`; returns the process exit code.
-pub(crate) fn run(assume_yes: bool) -> i32 {
+pub(crate) fn run(assume_yes: bool, full: bool) -> i32 {
     let installed = pdfcraft_engine::build_info::version();
     let Some(latest) = latest_release() else {
         let _ = writeln!(
@@ -129,7 +133,7 @@ pub(crate) fn run(assume_yes: bool) -> i32 {
         }
         Some(Decision::Ask) => {
             match confirm(&format!("Raff {latest} is available (installed: {installed}). Download and install it?")) {
-                Some(true) => download(),
+                Some(true) => download(full),
                 Some(false) => {
                     say_line("Not downloaded. Run `raff --update` again when you want the update.");
                     0
@@ -143,7 +147,7 @@ pub(crate) fn run(assume_yes: bool) -> i32 {
                 }
             }
         }
-        Some(Decision::Download) => download(),
+        Some(Decision::Download) => download(full),
         None => {
             let _ = writeln!(
                 std::io::stderr().lock(),
@@ -156,8 +160,9 @@ pub(crate) fn run(assume_yes: bool) -> i32 {
 
 /// Hand over to the installer (already confirmed, hence `--yes`); it
 /// re-checks the installed version before downloading.
-fn download() -> i32 {
-    match std::process::Command::new("sh").arg("-c").arg(INSTALLER).status() {
+fn download(full: bool) -> i32 {
+    let installer = if full { INSTALLER_FULL } else { INSTALLER };
+    match std::process::Command::new("sh").arg("-c").arg(installer).status() {
         Ok(status) => status.code().unwrap_or(1),
         Err(_) => 1,
     }

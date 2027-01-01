@@ -57,7 +57,15 @@ impl PdfCraftApp {
         if let Some(rx) = &self.update_install_rx {
             match rx.try_recv() {
                 Ok(true) => {
-                    if let Ok(exe) = std::env::var("APPIMAGE") {
+                    // Relaunch the updated Raff: the AppImage path when running
+                    // from one, otherwise the installed `raff` command (the
+                    // extracted AppDir layout has no APPIMAGE variable).
+                    let exe = std::env::var("APPIMAGE").ok().filter(|p| !p.is_empty())
+                        .or_else(|| std::env::var_os("HOME")
+                            .map(|h| std::path::PathBuf::from(h).join(".local/bin/raff"))
+                            .filter(|p| p.exists())
+                            .map(|p| p.display().to_string()));
+                    if let Some(exe) = exe {
                         let _ = std::process::Command::new(&exe).spawn();
                     }
                     std::process::exit(0);
@@ -120,7 +128,7 @@ impl PdfCraftApp {
                     UpdatePopup::Failed => {
                         ui.label(egui::RichText::new(crate::i18n::t("Update failed")).size(20.0).strong());
                         ui.add_space(8.0);
-                        ui.label(crate::i18n::t("The update could not be downloaded or installed. Try again later."));
+                        ui.label(crate::i18n::t("The update could not be downloaded or installed, and nothing was downloaded in full. Try again later, or run raff --update in a terminal."));
                         ui.add_space(18.0);
                         if ui.add(egui::Button::new(egui::RichText::new(crate::i18n::t("Got it")).size(15.0).strong()).fill(egui::Color32::from_rgb(0x87,0x96,0x6A)).corner_radius(10.0).min_size(egui::vec2(140.0, 46.0))).clicked() {
                             close = true;
@@ -310,11 +318,13 @@ mod tests {
 }
 
 /// Install the update through install.sh (already confirmed in the popup,
-/// hence --yes): it downloads only the delta patch for the installed
-/// version when the release carries one, verifies the patched AppImage's
-/// SHA-256, and falls back to the full download otherwise. The same path
-/// `raff --update` uses, so every update route is a delta update.
-/// Returns true on success; the caller relaunches and exits.
+/// hence --yes): it downloads only the delta patch of the program file for
+/// the installed version and verifies the patched program's SHA-256. It
+/// never falls back to the full download on its own: with no delta for the
+/// installed version it stops and reports failure instead of downloading
+/// the whole AppImage (only an explicit `raff --update --full` does that).
+/// The same path `raff --update` uses, so every update route is a delta
+/// update. Returns true on success; the caller relaunches and exits.
 fn install_update(asset_url: &str) -> bool {
     if asset_url.is_empty() {
         return false;
