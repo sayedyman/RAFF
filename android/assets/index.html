@@ -1328,7 +1328,7 @@ function saveDownload(name,mime,bytes){
 /* Add an invisible signature field with /ByteRange and /Contents placeholders;
    the Android side fills them with a real CMS signature (Signer.java). */
 async function prepareSignPlaceholder(bytes,signer){
-  const doc=await PDFDocument.load(bytes);
+  const doc=await PDFLib.PDFDocument.load(bytes);
   const ctx=doc.context;
   const sig=ctx.obj({Type:"Sig",Filter:"Adobe.PPKLite",SubFilter:"adbe.pkcs7.detached",
     ByteRange:[1000000000,1000000000,1000000000,1000000000],

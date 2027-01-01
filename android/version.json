@@ -1,11 +1,16 @@
 {
-  "version": "0.3.9",
-  "versionCode": 12,
-  "nativeVersion": "0.3.9",
-  "notes": "• من النسخة دي التحديثات دلتا بالكامل: حتى تحديثات التطبيق نفسه هتنزّل الجزء المتغيّر بس (حوالي 60 KB بدل 742 KB) وتتثبّت من جوه التطبيق، مش الـAPK كله أبدًا | • From this version updates are fully delta: even app updates will download only the changed part (~60 KB instead of 742 KB) and install in-app, never the whole APK",
-  "notesAr": "• من النسخة دي التحديثات دلتا بالكامل: حتى تحديثات التطبيق نفسه هتنزّل الجزء المتغيّر بس (حوالي 60 KB بدل 742 KB) وتتثبّت من جوه التطبيق، مش الـAPK كله أبدًا",
-  "notesEn": "• From this version updates are fully delta: even app updates will download only the changed part (~60 KB instead of 742 KB) and install in-app, never the whole APK",
+  "version": "0.3.10",
+  "versionCode": 13,
+  "nativeVersion": "0.3.10",
+  "notes": "• إصلاح أداة التوقيع الرقمي بشهادة: كانت بتفشل برسالة PDFDocument is not defined، دلوقتي بتوقّع الكتاب وتضيف النسخة الموقعة لمكتبتك | • Fixed the certificate digital-signature tool: it failed with 'PDFDocument is not defined'; it now signs the book and adds the signed copy to your library",
+  "notesAr": "• إصلاح أداة التوقيع الرقمي بشهادة: كانت بتفشل برسالة PDFDocument is not defined، دلوقتي بتوقّع الكتاب وتضيف النسخة الموقعة لمكتبتك",
+  "notesEn": "• Fixed the certificate digital-signature tool: it failed with 'PDFDocument is not defined'; it now signs the book and adds the signed copy to your library",
   "history": [
+    {
+      "version": "0.3.10",
+      "notesAr": "• إصلاح أداة التوقيع الرقمي بشهادة: كانت بتفشل برسالة PDFDocument is not defined، دلوقتي بتوقّع الكتاب وتضيف النسخة الموقعة لمكتبتك",
+      "notesEn": "• Fixed the certificate digital-signature tool: it failed with 'PDFDocument is not defined'; it now signs the book and adds the signed copy to your library"
+    },
     {
       "version": "0.3.9",
       "notesAr": "• من النسخة دي التحديثات دلتا بالكامل: حتى تحديثات التطبيق نفسه هتنزّل الجزء المتغيّر بس (حوالي 60 KB بدل 742 KB) وتتثبّت من جوه التطبيق، مش الـAPK كله أبدًا",
@@ -36,8 +41,8 @@
   "assets": {
     "index.html": {
       "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/assets/index.html",
-      "sha256": "3d1958c50cea05e15b2c1d4b15a3f5ed2d764b29b7a0d01baee3a17275db5bb2",
-      "size": 120740
+      "sha256": "557da8868ba0f00dcede00e29e4c10135e0534a53bdaded573ffe97c6224c3c5",
+      "size": 120747
     },
     "lib/pdf.min.js": {
       "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/assets/lib/pdf.min.js",
@@ -68,14 +73,23 @@
   "patches": [
     {
       "fromVersion": "0.3.8",
-      "toVersion": "0.3.9",
+      "toVersion": "0.3.10",
       "fromSha256": "2624f4db48c7aa86ef2e0b63b6e06facad04e4c498e6f030c801a881286e9f23",
-      "toSha256": "d151c3f63e03f9f3aa2c54cdba752eafe810943b64f4ef0511417be52eb0619c",
-      "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/patches/raff-0.3.8-to-0.3.9.patch",
-      "sha256": "f55f83cd2699e4da80f5d72248a0ef183e08da425e108ef6c0395f431290290f",
-      "size": 59388
+      "toSha256": "969661db63eec619eb4c443cf2cf98306a8de9bc9058aa8b809bf03b271da454",
+      "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/patches/raff-0.3.8-to-0.3.10.patch",
+      "sha256": "16da63d5d00a394f532f9daf90d17cca79cf748564ece9235128df6591f6dfa7",
+      "size": 59481
+    },
+    {
+      "fromVersion": "0.3.9",
+      "toVersion": "0.3.10",
+      "fromSha256": "d151c3f63e03f9f3aa2c54cdba752eafe810943b64f4ef0511417be52eb0619c",
+      "toSha256": "969661db63eec619eb4c443cf2cf98306a8de9bc9058aa8b809bf03b271da454",
+      "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/patches/raff-0.3.9-to-0.3.10.patch",
+      "sha256": "25d86e29d163025c9e07d009714b0f156b11d909ba628674e8f72a321bff42ec",
+      "size": 11834
     }
   ],
-  "apkSha256": "d151c3f63e03f9f3aa2c54cdba752eafe810943b64f4ef0511417be52eb0619c",
+  "apkSha256": "969661db63eec619eb4c443cf2cf98306a8de9bc9058aa8b809bf03b271da454",
   "apkSize": 742582
 }
