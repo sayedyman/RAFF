@@ -103,8 +103,7 @@ chmod +x Raff-x86_64.AppImage
 Download the phone version (APK) from the
 [latest Android release](https://github.com/sayedyman/RAFF/releases?q=android&expanded=true),
 install `raff-android.apk`, and updates after that arrive inside the app
-as small delta downloads. نسخة رَفّ للتليفون (أندرويد): نزّل ملف APK
-وثبّته، والتحديثات بعد كده بتوصل جوه التطبيق.
+as small delta downloads.
 
 ## Roadmap
 
