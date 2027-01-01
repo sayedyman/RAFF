@@ -11,7 +11,9 @@ use craft::host::queue::Priority;
 use craft::host::{PickRequest, WriteIntent};
 use craft::pages::PageRange;
 use craft::pages::ui::range::{PageRangeChoices, PageRangeOptions};
-use craft::ui::contract::Bind;
+use craft::theme::variant::Tone;
+use craft::ui::contract::{Bind, Show as _};
+use craft::ui::display::Text;
 use craft::ui::dialog::{DialogResult, dialog_id};
 use craft::ui::patterns::form_dialogs::{DialogFields, FieldValue, HostedParamDialog, Param, ParamDialog, ParamKind};
 use craft::ui::runtime::env::Label;
@@ -28,18 +30,22 @@ pub(crate) type ExportJobs = craft::host::queue::JobQueue<crate::DocId, String>;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ExportKind {
     Image,
+    /// Extract pages as images: like Image, but the pages are picked as in Extract pages
+    /// (the selection, or a typed range such as "1, 3, 5-7", with an odd/even subset).
+    PagesAsImages,
     Text,
     /// Export all images: the images pages use, as files.
     AllImages,
 }
 
 impl ExportKind {
-    const ALL: [ExportKind; 3] = [ExportKind::Image, ExportKind::Text, ExportKind::AllImages];
+    const ALL: [ExportKind; 4] = [ExportKind::Image, ExportKind::PagesAsImages, ExportKind::Text, ExportKind::AllImages];
 
     /// The dialog's key: the command that opens it. Each kind has its own so a result says which it answers.
     fn key(self) -> &'static str {
         match self {
             ExportKind::Image => "export.image",
+            ExportKind::PagesAsImages => "export.pages_as_images",
             ExportKind::Text => "export.text",
             ExportKind::AllImages => "export.all_images",
         }
@@ -53,11 +59,13 @@ pub struct ExportDraft {
     pub format: ImageFormat,
     /// Export all images ▸ skip images with fewer pixels than this on their shorter side.
     pub min_side: u32,
+    /// Extract pages as images: the pages its dialog last chose (0-based).
+    pub extract_pages: Vec<usize>,
 }
 
 impl Default for ExportDraft {
     fn default() -> Self {
-        Self { dpi: 150.0, range: PageRange::default(), format: ImageFormat::Png, min_side: 0 }
+        Self { dpi: 150.0, range: PageRange::default(), format: ImageFormat::Png, min_side: 0, extract_pages: Vec::new() }
     }
 }
 
@@ -77,11 +85,54 @@ fn format_id(format: ImageFormat) -> &'static str {
     }
 }
 
+/// The odd/even filter Extract pages as images shares with Extract pages.
+fn subset_of(fields: &DialogFields) -> pdfcraft_engine::print::Subset {
+    use pdfcraft_engine::print::Subset;
+    match fields.text("subset") {
+        Some("odd") => Subset::Odd,
+        Some("even") => Subset::Even,
+        _ => Subset::All,
+    }
+}
+
+/// The pages Extract pages as images takes: the typed range, or the selection when it is empty.
+fn chosen_pages(fields: &DialogFields, selected: &[usize], count: usize) -> Result<Vec<usize>, String> {
+    super::files::pages_to_extract(fields.text("extract_pages").unwrap_or_default(), selected, count, subset_of(fields))
+}
+
 /// The dialog's rows for `kind` over a document of `count` pages.
-fn params(kind: ExportKind, count: usize, current: usize) -> Vec<Param> {
+fn params(kind: ExportKind, count: usize, current: usize, selected: &[usize], fields: &DialogFields) -> Vec<Param> {
     let mut rows = Vec::new();
+    if kind == ExportKind::PagesAsImages {
+        // As in Extract pages: the hint is the selection as a range, which an empty field takes.
+        let hint = match super::combine_ui::range_of(selected, count) {
+            all if all.is_empty() && count > 1 => format!("1-{count}"),
+            all if all.is_empty() => "1".to_string(),
+            some => some,
+        };
+        let chosen = chosen_pages(fields, selected, count);
+        let message = match &chosen {
+            Ok(pages) if pages.len() == 1 => tl!("1 page selected.").to_string(),
+            Ok(pages) => crate::i18n::fmt(tl!("{n} pages selected."), &[("n", &pages.len().to_string())]),
+            Err(e) => e.clone(),
+        };
+        let bad = chosen.is_err();
+        rows.push(Param::new("extract_pages", tl!("Pages"), ParamKind::text("")).hint(hint));
+        let subsets = [("all", tl!("All Pages")), ("odd", tl!("Odd Pages Only")), ("even", tl!("Even Pages Only"))]
+            .iter()
+            .map(|(id, label)| (id.to_string(), Label::from(label.to_string())))
+            .collect();
+        rows.push(Param::new("subset", tl!("Subset"), ParamKind::choice(subsets, Some("all".into()))));
+        rows.push(
+            Param::custom("pages-message", "", move |ui, _, _| {
+                let text = Text::new(message.clone());
+                if bad { text.tone(Tone::Bad).show(ui) } else { text.show(ui) }
+            })
+            .full_width(),
+        );
+    }
     match kind {
-        ExportKind::Image => {
+        ExportKind::Image | ExportKind::PagesAsImages => {
             let dpis =
                 DPIS.iter().map(|n| (n.to_string(), Label::from(crate::i18n::fmt(tl!("{dpi} pixels/inch"), &[("dpi", &n.to_string())])))).collect();
             rows.push(Param::new("dpi", tl!("Resolution"), ParamKind::choice(dpis, Some("150".into()))));
@@ -109,7 +160,9 @@ fn params(kind: ExportKind, count: usize, current: usize) -> Vec<Param> {
         }
         ExportKind::Text => {}
     }
-    rows.push(PageRangeOptions::param("pages", tl!("Pages"), count, current, PageRangeChoices::Acrobat));
+    if kind != ExportKind::PagesAsImages {
+        rows.push(PageRangeOptions::param("pages", tl!("Pages"), count, current, PageRangeChoices::Acrobat));
+    }
     rows
 }
 
@@ -123,26 +176,46 @@ fn fields_of(d: &ExportDraft) -> DialogFields {
     }
     fields.set("min", FieldValue::Text(d.min_side.to_string()));
     fields.set("pages", PageRangeOptions::field_value(&d.range));
+    fields.set("extract_pages", FieldValue::Text(String::new()));
+    fields.set("subset", FieldValue::Text("all".into()));
     fields
 }
 
 /// Opens the Export dialog for `kind` over the active document.
 pub(crate) fn open(app: &mut PdfCraftApp, ctx: &egui::Context, kind: ExportKind) {
-    let (count, current) = match app.active_ids() {
-        Some((i, id)) => (app.session.get(id).map_or(0, |d| d.info.pages.len()), app.views[i].current()),
-        None => (0, 0),
+    let (count, current, selected) = match app.active_ids() {
+        Some((i, id)) => (
+            app.session.get(id).map_or(0, |d| d.info.pages.len()),
+            app.views[i].current(),
+            app.views[i].target_pages(),
+        ),
+        None => (0, 0, Vec::new()),
     };
     let fields = fields_of(&app.export_draft);
     let dialog = HostedParamDialog::new(ctx, kind.key(), fields, move |fields| {
-        let usable = PageRangeOptions::value(fields, "pages").is_some_and(|r| !r.pages(count, current, &[]).is_empty());
+        let usable = if kind == ExportKind::PagesAsImages {
+            chosen_pages(fields, &selected, count).is_ok_and(|pages| !pages.is_empty())
+        } else {
+            PageRangeOptions::value(fields, "pages").is_some_and(|r| !r.pages(count, current, &[]).is_empty())
+        };
         let (title, note) = match kind {
-            ExportKind::Image => {
+            ExportKind::Image | ExportKind::PagesAsImages => {
                 let f = match fields.text("format") {
                     Some("jpeg") => ImageFormat::Jpeg { quality: DEFAULT_QUALITY },
                     Some("tiff") => ImageFormat::Tiff,
                     _ => ImageFormat::Png,
                 };
-                (tl!("Export to Image"), crate::i18n::fmt(tl!("One {f} file per page, named after the document."), &[("f", f.label())]))
+                if kind == ExportKind::PagesAsImages {
+                    (
+                        tl!("Extract pages as images"),
+                        crate::i18n::fmt(
+                            tl!("One {f} file per extracted page, named after the document and page."),
+                            &[("f", f.label())],
+                        ),
+                    )
+                } else {
+                    (tl!("Export to Image"), crate::i18n::fmt(tl!("One {f} file per page, named after the document."), &[("f", f.label())]))
+                }
             }
             ExportKind::Text => (tl!("Export to Text"), tl!("Plain text in reading order; pages are separated by form feeds.").to_string()),
             ExportKind::AllImages => (
@@ -150,10 +223,10 @@ pub(crate) fn open(app: &mut PdfCraftApp, ctx: &egui::Context, kind: ExportKind)
                 tl!("Each image once, named after the document and page. JPEG images are saved unchanged; others as PNG.").to_string(),
             ),
         };
-        ParamDialog::new(kind.key(), title, params(kind, count, current))
+        ParamDialog::new(kind.key(), title, params(kind, count, current, &selected, fields))
             .shaped(|dialog| dialog.roomy(true))
             .values(Bind::bound(fields))
-            .ok_label(tl!("Export").into())
+            .ok_label(if kind == ExportKind::PagesAsImages { tl!("Extract").into() } else { tl!("Export").into() })
             .ok_enabled(usable)
             .footer_note(note)
     });
@@ -171,6 +244,16 @@ pub(crate) fn pass(ctx: &egui::Context, app: &mut PdfCraftApp) {
     for kind in ExportKind::ALL {
         let Some(DialogResult::Ok(result)) = app.dialogs.take_by_id::<HostedParamDialog>(dialog_id(kind.key())) else { continue };
         let f = &result.fields;
+        if kind == ExportKind::PagesAsImages {
+            let (selected, count) = match app.active_ids() {
+                Some((i, _)) => (app.views[i].target_pages(), app.views[i].page_count()),
+                None => (Vec::new(), 0),
+            };
+            match chosen_pages(f, &selected, count) {
+                Ok(pages) if !pages.is_empty() => app.export_draft.extract_pages = pages,
+                _ => continue,
+            }
+        }
         let d = &mut app.export_draft;
         if let Some(range) = PageRangeOptions::value(f, "pages") {
             d.range = range;
@@ -244,7 +327,7 @@ fn run(task: ExportTask<'_>, mut sink: impl FnMut(&str, Vec<u8>) -> Result<(), S
     match kind {
         // Handled above.
         ExportKind::AllImages => String::new(),
-        ExportKind::Image => {
+        ExportKind::Image | ExportKind::PagesAsImages => {
             set(0);
             // Pages are drawn several at once and handed over in order: the progress counts the
             // pages written so far.
@@ -365,7 +448,11 @@ impl PdfCraftApp {
         #[cfg(not(target_arch = "wasm32"))]
         let doc_path = doc.path.as_deref().map(PathBuf::from);
         let current = self.views[view].current();
-        let pages = self.export_draft.range.pages(src.pages, current, &[]);
+        let pages = if kind == ExportKind::PagesAsImages {
+            self.export_draft.extract_pages.clone()
+        } else {
+            self.export_draft.range.pages(src.pages, current, &[])
+        };
         let dpi = self.export_draft.dpi;
         let format = self.export_draft.format;
         let min_side = self.export_draft.min_side;

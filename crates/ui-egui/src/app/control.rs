@@ -583,6 +583,7 @@ impl PdfCraftApp {
             "background" => self.open_marks(ctx, MarkKind::Background, false),
             "printer-marks" => self.open_printer_marks(ctx),
             "export-image" => export_ui::open(self, ctx, export_ui::ExportKind::Image),
+            "extract-pages-images" => export_ui::open(self, ctx, export_ui::ExportKind::PagesAsImages),
             "word-count" => self.open_word_count(),
             "export-text" => export_ui::open(self, ctx, export_ui::ExportKind::Text),
             "export-all-images" => export_ui::open(self, ctx, export_ui::ExportKind::AllImages),

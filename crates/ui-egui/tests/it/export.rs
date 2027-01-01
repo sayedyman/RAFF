@@ -219,3 +219,38 @@ fn export_to_image_proposes_the_documents_folder_and_remembers_per_document_in_s
     h.run_steps(4);
     assert_eq!(files.requests()[4].directory, Some(doc_b_dir));
 }
+
+#[test]
+fn extract_pages_as_images_takes_the_selection() {
+    // The Arabic name is Raff's own translation, not the English fallback.
+    if let Some(ar) = pdfcraft_ui_egui::i18n::Lang::from_code("ar") {
+        assert_eq!(pdfcraft_ui_egui::i18n::tr(ar, "Extract pages as images"), "استخراج الصفحات كصور");
+    }
+
+    let files = Arc::new(ScriptedFiles::answering((0..2).map(|_| Picked::Paths(vec!["/out".into()]))));
+    let jobs = Arc::new(ManualJobs::new());
+    let host = crate::support::host_with(jobs.clone(), files.clone());
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
+        crate::support::install_runtime(&cc.egui_ctx);
+        {
+            let mut app = crate::support::test_app(host);
+            app.set_option(&egui::Context::default(), "language", "en").unwrap();
+            app.open_bytes(&egui::Context::default(), "doc.pdf", None, FIXTURE.to_vec()).unwrap();
+            app
+        }
+    });
+    h.run_steps(4);
+    // Only page 2 is selected, so only it is extracted, with no range typed.
+    h.state_mut().views[0].select_pages(&[1]);
+    assert!(h.execute("export.pages_as_images"));
+    h.run_steps(2);
+    h.get_by_role_and_label(egui::accesskit::Role::Dialog, "Extract pages as images");
+    h.get_by_label_contains("1 page selected.");
+    h.get_by_label("Extract").click();
+    h.run_steps(4);
+    jobs.run_all();
+    h.run_steps(4);
+    assert!(files.file(Path::new("/out/doc_page_2.png")).is_some(), "the selected page is written");
+    assert!(files.file(Path::new("/out/doc_page_1.png")).is_none(), "the unselected page is not");
+    h.get_by_label_contains("Exported 1 image");
+}

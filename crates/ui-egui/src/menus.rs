@@ -125,7 +125,7 @@ const CREATE: &[&str] =
     &["create.file", "create.images", "create.clipboard", SEP, "page.combine", "create.multiple", "create.multiple_separate", SEP, "create.blank"];
 /// File ▸ Export in Acrobat's order: Word, spreadsheet, PowerPoint, image and HTML; the other formats; the
 /// document's images.
-const EXPORT: &[&str] = &["export.docx", "export.xlsx", "export.pptx", "export.image", "export.html", SEP, "export.rtf", "export.text", "export.epub", SEP, "export.all_images"];
+const EXPORT: &[&str] = &["export.docx", "export.xlsx", "export.pptx", "export.image", "export.pages_as_images", "export.html", SEP, "export.rtf", "export.text", "export.epub", SEP, "export.all_images"];
 const PROTECT: &[&str] = &[
     "protect.password",
     "protect.remove",
@@ -732,7 +732,7 @@ mod tests {
         );
         assert_eq!(
             sections(submenu(file, "Export")),
-            [vec!["export.docx", "export.xlsx", "export.pptx", "export.image", "export.html"], vec!["export.rtf", "export.text", "export.epub"], vec!["export.all_images"]]
+            [vec!["export.docx", "export.xlsx", "export.pptx", "export.image", "export.pages_as_images", "export.html"], vec!["export.rtf", "export.text", "export.epub"], vec!["export.all_images"]]
         );
         assert_eq!(
             sections(&bar.menu(MenuRole::Edit).unwrap().children),

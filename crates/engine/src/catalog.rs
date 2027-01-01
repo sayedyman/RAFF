@@ -82,6 +82,7 @@ pub static TOOL_GROUPS: &[ToolGroup] = &[
                 item("Spreadsheet (.xlsx)", "grid", "export.xlsx", Ready),
                 item("Presentation (.pptx)", "presentation", "export.pptx", Ready),
                 item("Image (PNG)", "image", "export.image", Ready),
+                item("Extract pages as images", "image", "export.pages_as_images", Ready),
                 item("Export all images", "image", "export.all_images", Ready),
                 item("HTML web page", "file-symlink", "export.html", Ready),
                 item("Rich Text Format (.rtf)", "file-text", "export.rtf", Ready),
