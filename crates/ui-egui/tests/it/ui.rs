@@ -603,7 +603,7 @@ fn short_tools_dock_wheel_reaches_view_more_and_the_last_tool() {
     wheel_down_tools(&mut h, over, dock.height() * 2.0);
     let more = h.get_by_label("View more").rect();
     assert!(more.height() > 1.0 && dock.contains_rect(more), "the wheel reaches View more in the short dock {more:?}");
-    let collapsed_row = tool_row(&h, "Use a certificate").rect();
+    let collapsed_row = tool_row(&h, "Protect a PDF").rect();
     let collapsed_bar = tools_scrollbar(&h, dock).expect("a scrollbar for the collapsed list's overflow");
     assert!(collapsed_row.right() <= collapsed_bar.left(), "the collapsed row clears the scrollbar");
 

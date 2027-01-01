@@ -126,7 +126,18 @@ const CREATE: &[&str] =
 /// File ▸ Export in Acrobat's order: Word, spreadsheet, PowerPoint, image and HTML; the other formats; the
 /// document's images.
 const EXPORT: &[&str] = &["export.docx", "export.xlsx", "export.pptx", "export.image", "export.html", SEP, "export.rtf", "export.text", "export.epub", SEP, "export.all_images"];
-const PROTECT: &[&str] = &["protect.password", "protect.remove", "protect.unlock", SEP, "protect.properties"];
+const PROTECT: &[&str] = &[
+    "protect.password",
+    "protect.remove",
+    "protect.unlock",
+    SEP,
+    "sign.digital",
+    "sign.certify",
+    "sign.certify_invisible",
+    "sign.validate",
+    SEP,
+    "protect.properties",
+];
 /// The Edit menu in Acrobat's sections: undo; Cut, Copy, Paste, Delete and Select all (then
 /// Pages); column select and snapshot, where Acrobat has Take a Snapshot; changing content; search;
 /// preferences.
@@ -218,12 +229,8 @@ const SIGN: &[&str] = &[
     "sign.fill.signature.remove",
     "sign.fill.initials.remove",
     SEP,
-    "sign.digital",
-    "sign.certify",
-    "sign.certify_invisible",
     "form.add.signature",
     SEP,
-    "sign.validate",
     "sign.panel",
 ];
 const WINDOW: &[&str] = &["view.next_tab", "view.previous_tab"];

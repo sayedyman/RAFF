@@ -65,7 +65,6 @@ const PURPLE: [u8; 3] = [0x8E, 0x4E, 0xE6];
 const BLUE: [u8; 3] = [0x3A, 0x6F, 0xE8];
 const GREEN: [u8; 3] = [0x2D, 0x9D, 0x5B];
 const ORANGE: [u8; 3] = [0xE8, 0x8A, 0x1A];
-const TEAL: [u8; 3] = [0x14, 0x9C, 0xA8];
 const PINK: [u8; 3] = [0xD6, 0x3B, 0x8F];
 
 pub static TOOL_GROUPS: &[ToolGroup] = &[
@@ -111,7 +110,6 @@ pub static TOOL_GROUPS: &[ToolGroup] = &[
                 item("Initials", "signature", "sign.fill.initials", Ready),
                 item("Change signature", "signature", "sign.fill.signature.change", Ready),
                 item("Change initials", "signature", "sign.fill.initials.change", Ready),
-                item("Digital signature (certificate)", "badge-check", "sign.digital", Ready),
             ],
         }],
     },
@@ -280,8 +278,16 @@ pub static TOOL_GROUPS: &[ToolGroup] = &[
                 items: &[
                     item("Title, author & edit protection", "shield-check", "protect.book_details", Ready),
                     item("Protect with password", "lock", "protect.password", Ready),
-                    item("Digital signature (certificate)", "badge-check", "sign.digital", Ready),
                     item("Remove hidden information", "eye_off", "protect.remove_hidden", Ready),
+                ],
+            },
+            ToolSection {
+                title: "Digital signature",
+                items: &[
+                    item("Digital signature (certificate)", "badge-check", "sign.digital", Ready),
+                    item("Validate all signatures", "badge-check", "sign.validate", Ready),
+                    item("Certify (visible signature)", "badge-check", "sign.certify", Ready),
+                    item("Certify (invisible signature)", "badge-check", "sign.certify_invisible", Ready),
                 ],
             },
             ToolSection {
@@ -375,23 +381,6 @@ pub static TOOL_GROUPS: &[ToolGroup] = &[
         badge: None,
         availability: Ready,
         sections: &[ToolSection { title: "Stamps", items: &[item("Stamp palette", "stamp", "comment.stamp", Ready)] }],
-    },
-    ToolGroup {
-        id: "certificate",
-        label: "Use a certificate",
-        icon: "badge-check",
-        hue: TEAL,
-        badge: None,
-        availability: Ready,
-        sections: &[ToolSection {
-            title: "Certificates",
-            items: &[
-                item("Digital signature (certificate)", "badge-check", "sign.digital", Ready),
-                item("Validate all signatures", "badge-check", "sign.validate", Ready),
-                item("Certify (visible signature)", "badge-check", "sign.certify", Ready),
-                item("Certify (invisible signature)", "badge-check", "sign.certify_invisible", Ready),
-            ],
-        }],
     },
     ToolGroup {
         id: "print_production",
@@ -524,7 +513,7 @@ pub struct ToolCategory {
 pub static TOOL_CATEGORIES: &[ToolCategory] = &[
     ToolCategory { label: "Create & Edit", groups: &["create", "edit", "export", "combine", "organize", "scan", "compress"] },
     ToolCategory { label: "Review & Compare", groups: &["comment", "stamp", "compare", "measure"] },
-    ToolCategory { label: "Forms & Signatures", groups: &["fill_sign", "form", "certificate"] },
+    ToolCategory { label: "Forms & Signatures", groups: &["fill_sign", "form"] },
     ToolCategory { label: "Protect & Standardize", groups: &["protect", "redact", "accessibility", "standards", "print_production"] },
     ToolCategory { label: "Customize & Automate", groups: &["actions", "javascript"] },
 ];
@@ -568,16 +557,24 @@ mod tests {
         }
     }
 
-    /// Certificate signing must be findable where people look for it (Protect a PDF and
-    /// Fill & Sign), not only under Use a certificate: Sayed could not see it on desktop
-    /// while the phone shows it beside Protect (1 Jan 2027).
+    /// Certificate signing lives in one place only: Protect a PDF, beside the
+    /// password tools. Sayed asked for it out of E-Sign / Fill & Sign (and the old
+    /// Use a certificate group) so it is not split across two places (1 Jan 2027).
     #[test]
-    fn certificate_signing_is_listed_in_protect_and_fill_sign() {
-        for id in ["protect", "fill_sign", "certificate"] {
-            let g = group(id).expect("tool group");
+    fn certificate_signing_is_only_in_protect() {
+        let protect = group("protect").expect("protect tool group");
+        for command in ["sign.digital", "sign.validate", "sign.certify", "sign.certify_invisible"] {
             assert!(
-                g.sections.iter().flat_map(|s| s.items.iter()).any(|i| i.command == "sign.digital" && i.label == "Digital signature (certificate)"),
-                "{id} does not list Digital signature (certificate)"
+                protect.sections.iter().flat_map(|s| s.items.iter()).any(|i| i.command == command),
+                "protect does not list {command}"
+            );
+        }
+        assert!(group("certificate").is_none(), "the Use a certificate group is gone");
+        for g in TOOL_GROUPS.iter().filter(|g| g.id != "protect") {
+            assert!(
+                g.sections.iter().flat_map(|s| s.items.iter()).all(|i| !i.command.starts_with("sign.digital") && !i.command.starts_with("sign.certify") && i.command != "sign.validate"),
+                "{} still lists certificate signing",
+                g.id
             );
         }
     }

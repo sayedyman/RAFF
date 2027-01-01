@@ -145,11 +145,12 @@ fn paint_figma_tabs(ui: &egui::Ui, entries: &[StripEntry], selected: Option<&Str
             painter.line_segment([egui::pos2(icon.left() + 2.5, y), egui::pos2(icon.right() - 2.5, y)], egui::Stroke::new(1.0, t.accent));
         }
         let label = if entry.modified { format!("{} \u{2022}", entry.label) } else { entry.label.clone() };
+        let label = painted_tab_label(&label);
         let clip = egui::Rect::from_min_max(egui::pos2(pill.left() + 30.0, pill.top()), egui::pos2(pill.right() - 26.0, pill.bottom()));
         painter.with_clip_rect(clip).text(
             egui::pos2(clip.left(), pill.center().y),
             egui::Align2::LEFT_CENTER,
-            label,
+            label.into_owned(),
             egui::FontId::proportional(13.5),
             if active { text_color } else { t.text_muted },
         );
@@ -163,6 +164,45 @@ fn paint_figma_tabs(ui: &egui::Ui, entries: &[StripEntry], selected: Option<&Str
             );
         }
     }
+}
+
+/// The label as painted in the tab pill. egui's shaping decomposes أ/إ/آ after ل
+/// into a zero-advance hamza glyph drawn over the plain alef at the ligature's
+/// right edge, so «الأشياء» showed a broken hamza (Sayed, 1 Jan 2027). Painting
+/// the lam-alef presentation form instead gives one correct ligature glyph.
+/// Display only: the entry's label (accessibility, menus) keeps the real text.
+fn painted_tab_label(label: &str) -> Cow<'_, str> {
+    if !label.contains("لأ") && !label.contains("لإ") && !label.contains("لآ") {
+        return Cow::Borrowed(label);
+    }
+    // Letters that do not join to the letter after them, so ل after one of
+    // them (or after a space) takes the isolated ligature form, else final.
+    const NON_JOINING: &str = "اأإآدذرزوؤةىء";
+    let mut out = String::with_capacity(label.len());
+    let mut chars = label.chars().peekable();
+    let mut prev: Option<char> = None;
+    while let Some(c) = chars.next() {
+        let ligature = if c == 'ل' {
+            match chars.peek() {
+                Some('أ') => Some(('\u{fef7}', '\u{fef8}')),
+                Some('إ') => Some(('\u{fef9}', '\u{fefa}')),
+                Some('آ') => Some(('\u{fef5}', '\u{fef6}')),
+                _ => None,
+            }
+        } else {
+            None
+        };
+        if let Some((isolated, final_form)) = ligature {
+            chars.next();
+            let joins = prev.is_some_and(|p| ('\u{0621}'..='\u{064a}').contains(&p) && !NON_JOINING.contains(p));
+            out.push(if joins { final_form } else { isolated });
+            prev = Some('ا');
+        } else {
+            out.push(c);
+            prev = Some(c);
+        }
+    }
+    Cow::Owned(out)
 }
 
 fn build_strip_entries(app: &mut PdfCraftApp, ui: &egui::Ui, place: Place) -> (Vec<StripEntry>, HashSet<TabGroupId>, bool) {
@@ -643,7 +683,7 @@ fn show_tab_context_menu(app: &mut PdfCraftApp, ui: &mut egui::Ui, place: Place,
 
 #[cfg(test)]
 mod tests {
-    use super::open_button_label;
+    use super::{open_button_label, painted_tab_label};
     use crate::i18n;
 
     #[test]
@@ -654,6 +694,19 @@ mod tests {
         assert_eq!(open_button_label(), "Öffnen");
         i18n::set_current(i18n::Lang::EN);
         assert_eq!(open_button_label(), "Open");
+    }
+
+    #[test]
+    fn tab_label_paints_lam_alef_hamza_as_one_ligature() {
+        // الأشياء: ل after the non-joining ا takes the isolated form ﻷ.
+        assert_eq!(painted_tab_label("حين تكذب الأشياء"), "حين تكذب ا\u{fef7}شياء");
+        // After a joining letter the final form ﻸ is used.
+        assert_eq!(painted_tab_label("بلأ"), "ب\u{fef8}");
+        assert_eq!(painted_tab_label("لإسلام"), "\u{fef9}سلام");
+        assert_eq!(painted_tab_label("لآخر"), "\u{fef5}خر");
+        // Plain لا and non-Arabic labels are untouched.
+        assert_eq!(painted_tab_label("باب لا يفتح"), "باب لا يفتح");
+        assert_eq!(painted_tab_label("Chapter 1.pdf"), "Chapter 1.pdf");
     }
 
     #[test]
