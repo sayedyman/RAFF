@@ -83,12 +83,33 @@ pub(crate) fn editor_fill(text: Color32) -> Color32 {
 /// interface family's.
 pub(crate) fn source_faces(cx: &impl FacesCx, doc: &pdfcraft_engine::Document, page: usize) -> BTreeMap<String, FontRef> {
     let programs: Vec<_> = doc.text_editor_fonts(page).into_iter().filter(|font| !font.choice_only).collect();
-    let keys = source_face_keys(programs.iter().map(|p| (p.face.as_str(), p.resource.as_str(), p.bytes.as_slice())));
+    // A subset program that covers Arabic letters but cannot join them (Chrome subsets carry
+    // no GSUB at all) must not be the face the editor shapes with: it draws every letter in
+    // its isolated form, disconnected, however the save itself shapes (Sayed's novel,
+    // 1 Jan 2027). The complete face of the same family that `text_editor_fonts` approved
+    // for the page takes its place in the editor, as it does in the rewrite; without one,
+    // the bundled Arabic face does, which is also what the rewrite falls back to.
+    let effective: Vec<std::borrow::Cow<'_, [u8]>> = programs
+        .iter()
+        .map(|program| {
+            let approved = programs
+                .iter()
+                .find(|other| {
+                    other.resource.starts_with("PCApproved")
+                        && pdfcraft_fonts::embedding::face_key(&other.face) == pdfcraft_fonts::embedding::face_key(&program.face)
+                })
+                .map(|other| other.bytes.as_slice());
+            complete_face_for(&program.face, &program.bytes, approved)
+        })
+        .collect();
+    let keys = source_face_keys(
+        programs.iter().zip(&effective).map(|(p, bytes)| (p.face.as_str(), p.resource.as_str(), bytes.as_ref())),
+    );
     let mut faces = BTreeMap::new();
-    for (program, SourceFaceKey { key, chain }) in programs.iter().zip(keys) {
+    for ((program, bytes), SourceFaceKey { key, chain }) in programs.iter().zip(&effective).zip(keys) {
         // The load runs as a job: it takes the face already made, so the program's bytes are copied once, here.
         let state = cx.document_face(&key, || {
-            let face = FaceBytes::new(Arc::from(program.bytes.as_slice()), 0).chain(chain);
+            let face = FaceBytes::new(Arc::from(bytes.as_ref()), 0).chain(chain);
             move || Some(face)
         });
         if let FaceState::Ready(face) = state {
@@ -96,6 +117,29 @@ pub(crate) fn source_faces(cx: &impl FacesCx, doc: &pdfcraft_engine::Document, p
         }
     }
     faces
+}
+
+/// The program the editor shapes `face`'s runs with: its own, unless it covers Arabic
+/// letters it cannot join, in which case the approved complete face of its family, or the
+/// bundled Arabic face of its weight. Judged by shaping, the same refusal the rewrite
+/// makes ([`pdfcraft_fonts::source_shaping::shape`]), so a subset whose joining features
+/// were stripped is caught as well as one with no GSUB table at all.
+fn complete_face_for<'a>(face: &str, bytes: &'a [u8], approved: Option<&'a [u8]>) -> std::borrow::Cow<'a, [u8]> {
+    const SAMPLE: &str = "محمد يكتب";
+    let joining_broken =
+        pdfcraft_fonts::embedding::covers(bytes, SAMPLE) && pdfcraft_fonts::source_shaping::shape(bytes, SAMPLE).is_err();
+    if !joining_broken {
+        return std::borrow::Cow::Borrowed(bytes);
+    }
+    if let Some(approved) = approved.filter(|approved| pdfcraft_fonts::source_shaping::shape(approved, SAMPLE).is_ok()) {
+        return std::borrow::Cow::Borrowed(approved);
+    }
+    let bold = face.to_ascii_lowercase().contains("bold");
+    let bundled = pdfcraft_fonts::bundled_arabic_faces().into_iter().find(|f| (f.style == "Bold") == bold);
+    match bundled {
+        Some(face) => std::borrow::Cow::Borrowed(face.bytes),
+        None => std::borrow::Cow::Borrowed(bytes),
+    }
 }
 
 /// A source font program's document-face key, and the keys of the page's other subsets of its face,
@@ -214,9 +258,19 @@ pub(super) fn editor_job(
             if let Some(face) = source_face {
                 font.family = face.family();
             }
-            let native_width = ctx.fonts_mut(|f| f.layout_no_wrap(line.text.clone(), font.clone(), Color32::BLACK).size().x);
-            let target_width = ((line.rect[2] - line.rect[0]) * look.size / base.max(0.01)) as f32 * scale;
-            let spacing = if original_face { (target_width - native_width) / line.text.chars().count().saturating_sub(1).max(1) as f32 } else { 0.0 };
+            // Stretching a run to its source width letter by letter is only measured in the
+            // source face itself: in the interface family the run may have no glyphs at all
+            // (Arabic before its face loads), and a joining script's letters must stay
+            // joined, so Arabic takes no stretch either; its row is placed by its right
+            // edge instead (`editor_galley`).
+            let joining = line.text.chars().any(|c| matches!(u32::from(c), 0x0600..=0x08FF | 0xFB50..=0xFDFF | 0xFE70..=0xFEFF));
+            let spacing = if original_face && embedded && !joining {
+                let native_width = ctx.fonts_mut(|f| f.layout_no_wrap(line.text.clone(), font.clone(), Color32::BLACK).size().x);
+                let target_width = ((line.rect[2] - line.rect[0]) * look.size / base.max(0.01)) as f32 * scale;
+                (target_width - native_width) / line.text.chars().count().saturating_sub(1).max(1) as f32
+            } else {
+                0.0
+            };
             job.append(
                 text.get(range).unwrap_or_default(),
                 0.0,
@@ -305,11 +359,17 @@ pub(super) fn editor_galley(
         let row = Arc::make_mut(&mut placed.row);
         placed.pos.y = base_y - ascent;
         let free = (width - row.size.x).max(0.0);
+        // A right-to-left row keeps its right edge where the page has it: it is not
+        // stretched to the source width (that would disconnect its letters), so the
+        // slack of a justified source row falls on its left, as the rewrite leaves it.
+        let rtl = row.glyphs.iter().find(|g| !g.chr.is_whitespace()).is_some_and(|g| g.bidi_level % 2 == 1);
         placed.pos.x = match own {
             Some(pdfcraft_engine::TextAlign::Center) => free / 2.0,
             Some(pdfcraft_engine::TextAlign::Right) => free,
             Some(pdfcraft_engine::TextAlign::Left | pdfcraft_engine::TextAlign::Justify) => 0.0,
             None if centered => (width - row.size.x) / 2.0,
+            None if rtl => ((source_rect[2] - block.rect[0]) as f32 * scale - row.size.x)
+                .max((source_rect[0] - block.rect[0]) as f32 * scale),
             None => (source_rect[0] - block.rect[0]) as f32 * scale,
         };
         for glyph in &mut row.glyphs {
@@ -354,6 +414,13 @@ pub(super) fn editor_galley(
 /// words. A row with a character this can't place, or with boxes out of reading order, is left as
 /// laid out.
 fn place_on_source_words(g: &mut egui::Galley, block: &pdfcraft_engine::TextBlock, lines: &[pdfcraft_engine::TextLine], text: &str, scale: f32) {
+    // The placing below walks words and letters left to right in typing order. A
+    // right-to-left row's glyphs already stand in visual order from the layout, and
+    // walking them that way would move every letter to its mirror place; leave such a
+    // paragraph as laid out, caret and selection included.
+    if text.chars().any(|c| matches!(u32::from(c), 0x0590..=0x08FF | 0xFB1D..=0xFDFF | 0xFE70..=0xFEFC)) {
+        return;
+    }
     let starts: Vec<usize> = text.char_indices().map(|(at, _)| at).collect();
     let chars: Vec<char> = text.chars().collect();
     let x = |user: f64| ((user - block.rect[0]) * f64::from(scale)) as f32;
@@ -461,5 +528,70 @@ fn place_on_source_words(g: &mut egui::Galley, block: &pdfcraft_engine::TextBloc
             }
         }
         row.size.x = row.glyphs.iter().map(|g| g.pos.x + g.advance_width).fold(row.size.x.min(0.0), f32::max);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The bundled Arabic face with its GSUB table renamed away: a Chrome-style subset
+    /// program that covers every letter and joins none of them.
+    fn joining_stripped() -> Vec<u8> {
+        let mut bytes = pdfcraft_fonts::bundled_arabic_faces()[0].bytes.to_vec();
+        let count = u16::from_be_bytes([bytes[4], bytes[5]]) as usize;
+        for i in 0..count {
+            let record = 12 + i * 16;
+            if &bytes[record..record + 4] == b"GSUB" {
+                bytes[record..record + 4].copy_from_slice(b"zzzz");
+            }
+        }
+        bytes
+    }
+
+    /// Regression (Sayed's novel, 1 Jan 2027): the editor shaped Arabic with the PDF's
+    /// subset program, so typing showed disconnected isolated letters even though the
+    /// save shaped them joined. The editor must shape with a complete face instead.
+    #[test]
+    fn a_subset_that_cannot_join_arabic_is_not_the_editor_face() {
+        let subset = joining_stripped();
+        assert!(pdfcraft_fonts::source_shaping::shape(&subset, "محمد يكتب").is_err(), "the fixture cannot join");
+        let full = pdfcraft_fonts::bundled_arabic_faces()[0].bytes;
+        // With the approved complete face of its family on the page, that face is used.
+        assert_eq!(complete_face_for("NotoNaskhArabic-Regular", &subset, Some(full)).as_ref(), full);
+        // Without one, the bundled Arabic face of its weight is.
+        assert_eq!(complete_face_for("SomeKufi-Regular", &subset, None).as_ref(), full);
+        let bold = pdfcraft_fonts::bundled_arabic_faces()[1].bytes;
+        assert_eq!(complete_face_for("SomeKufi-Bold", &subset, None).as_ref(), bold);
+        // A complete program, and one with no Arabic, stay their own face.
+        assert_eq!(complete_face_for("NotoNaskhArabic-Regular", full, None).as_ref(), full);
+        assert_eq!(complete_face_for("Inter-Regular", pdfcraft_fonts::INTER_REGULAR, None).as_ref(), pdfcraft_fonts::INTER_REGULAR);
+    }
+
+    /// The face the editor ends up with lays Arabic out joined and right to left: the
+    /// first letter stands rightmost, and the joined advances are narrower than the
+    /// isolated forms the subset would have drawn.
+    #[test]
+    fn the_editor_face_lays_arabic_out_joined_and_right_to_left() {
+        use egui::epaint::text::{FontData, FontDefinitions, Fonts, TextOptions};
+        let layout = |bytes: &[u8]| {
+            let mut defs = FontDefinitions::empty();
+            defs.font_data.insert("probe".to_owned(), Arc::new(FontData::from_owned(bytes.to_vec())));
+            defs.families.insert(egui::FontFamily::Proportional, vec!["probe".to_owned()]);
+            let mut fonts = Fonts::new(TextOptions::default(), defs);
+            fonts.with_pixels_per_point(1.0).layout_no_wrap(
+                "نظر محمد بتوتر".to_owned(),
+                egui::FontId::new(20.0, egui::FontFamily::Proportional),
+                Color32::BLACK,
+            )
+        };
+        let subset = joining_stripped();
+        let effective = complete_face_for("NotoNaskhArabic-Regular", &subset, None);
+        let joined = layout(&effective);
+        let isolated = layout(&subset);
+        let glyphs = &joined.rows[0].glyphs;
+        assert_eq!(glyphs[0].chr, 'ن');
+        assert!(glyphs[0].pos.x > glyphs[glyphs.len() - 1].pos.x, "the first letter stands rightmost");
+        assert!(joined.size().x < isolated.size().x, "joined {} against isolated {}", joined.size().x, isolated.size().x);
     }
 }

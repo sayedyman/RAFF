@@ -623,7 +623,7 @@ fn raff_ar(s: &str) -> Option<&'static str> {
         "Sync with system" => "مزامنة مع النظام", "Full" => "كاملة", "Reduced" => "مخفّضة",
         "Library folder" => "مجلد المكتبة", "General & Interface" => "عام والواجهة",
         "Documents and view" => "المستندات والعرض", "Comment" => "التعليقات",
-        "Fill & Sign" => "التعبئة والتوقيع", "Reset Section" => "إعادة تعيين القسم",
+        "Fill & Sign" => "التعبئة والتوقيع", "Digital signature (certificate)" => "توقيع رقمي بشهادة", "Reset Section" => "إعادة تعيين القسم",
         "Auto" => "تلقائي", "Auto ({percent}%)" => "تلقائي ({percent}%)",
         "Interface language" => "لغة الواجهة", "Interface size" => "حجم الواجهة",
         "Auto follows the system's text size. Pages always render at the display's full resolution." => "يتبع التلقائي حجم نص النظام. تُعرض الصفحات دائماً بدقة الشاشة الكاملة.",

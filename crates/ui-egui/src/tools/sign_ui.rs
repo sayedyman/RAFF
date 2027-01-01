@@ -91,7 +91,9 @@ impl Default for NewIdDraft {
     fn default() -> Self {
         Self {
             create: true,
-            name: String::new(),
+            // Raff is Sayed's app: a new self-signed certificate starts in his name,
+            // like the phone's, and stays editable before it is created.
+            name: "Sayed Ayman Elghannam".into(),
             unit: String::new(),
             organization: String::new(),
             email: String::new(),

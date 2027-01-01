@@ -67,6 +67,20 @@ pub fn ui_fonts(lang: Lang) -> UiFonts<'static> {
         .app_face("Inter", own_face(platform, "Inter", pdfcraft_fonts::INTER_REGULAR), &[proportional.clone(), monospace.clone()])
         .app_face("Inter-Medium", own_face(platform, "Inter-Medium", INTER_MEDIUM), std::slice::from_ref(&medium))
         .app_face("Inter-SemiBold", own_face(platform, "Inter-SemiBold", INTER_SEMIBOLD), std::slice::from_ref(&semibold))
+        // Arabic always has a complete face in the stack: without craft-fonts it otherwise
+        // waits on a system font, and text being edited (or a document title) draws with
+        // no glyphs, or with a subset that cannot join its letters, until one arrives.
+        // The bundled faces are already in the binary for writing Arabic into PDFs.
+        .app_face(
+            "NotoNaskhArabic",
+            own_face(platform, "NotoNaskhArabic", pdfcraft_fonts::bundled_arabic_faces()[0].bytes),
+            &[proportional.clone(), monospace.clone(), medium.clone()],
+        )
+        .app_face(
+            "NotoNaskhArabic-Bold",
+            own_face(platform, "NotoNaskhArabic-Bold", pdfcraft_fonts::bundled_arabic_faces()[1].bytes),
+            std::slice::from_ref(&semibold),
+        )
         .family(Family::named(MEDIUM).weight(500))
         .family(Family::named(SEMIBOLD).weight(600))
         // As production's default fonts, with no system face: Hack draws the triangles and arrows (▸, ⇧) that

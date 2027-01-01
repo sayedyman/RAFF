@@ -111,6 +111,7 @@ pub static TOOL_GROUPS: &[ToolGroup] = &[
                 item("Initials", "signature", "sign.fill.initials", Ready),
                 item("Change signature", "signature", "sign.fill.signature.change", Ready),
                 item("Change initials", "signature", "sign.fill.initials.change", Ready),
+                item("Digital signature (certificate)", "badge-check", "sign.digital", Ready),
             ],
         }],
     },
@@ -279,6 +280,7 @@ pub static TOOL_GROUPS: &[ToolGroup] = &[
                 items: &[
                     item("Title, author & edit protection", "shield-check", "protect.book_details", Ready),
                     item("Protect with password", "lock", "protect.password", Ready),
+                    item("Digital signature (certificate)", "badge-check", "sign.digital", Ready),
                     item("Remove hidden information", "eye_off", "protect.remove_hidden", Ready),
                 ],
             },
@@ -384,7 +386,7 @@ pub static TOOL_GROUPS: &[ToolGroup] = &[
         sections: &[ToolSection {
             title: "Certificates",
             items: &[
-                item("Digitally sign", "signature", "sign.digital", Ready),
+                item("Digital signature (certificate)", "badge-check", "sign.digital", Ready),
                 item("Validate all signatures", "badge-check", "sign.validate", Ready),
                 item("Certify (visible signature)", "badge-check", "sign.certify", Ready),
                 item("Certify (invisible signature)", "badge-check", "sign.certify_invisible", Ready),
@@ -563,6 +565,20 @@ mod tests {
         }
         for id in ["edit", "protect", "print_production"] {
             assert_eq!(group(id).map(|g| g.availability), Some(Ready), "{id}");
+        }
+    }
+
+    /// Certificate signing must be findable where people look for it (Protect a PDF and
+    /// Fill & Sign), not only under Use a certificate: Sayed could not see it on desktop
+    /// while the phone shows it beside Protect (1 Jan 2027).
+    #[test]
+    fn certificate_signing_is_listed_in_protect_and_fill_sign() {
+        for id in ["protect", "fill_sign", "certificate"] {
+            let g = group(id).expect("tool group");
+            assert!(
+                g.sections.iter().flat_map(|s| s.items.iter()).any(|i| i.command == "sign.digital" && i.label == "Digital signature (certificate)"),
+                "{id} does not list Digital signature (certificate)"
+            );
         }
     }
 
