@@ -87,14 +87,24 @@ icons. Your books, library and settings are kept.
 
 ## Download
 
+### Desktop (Linux / Fedora)
+
 Grab `Raff-x86_64.AppImage` from the
-[latest release](https://github.com/sayedyman/RAFF/releases/latest), make it
+[latest desktop release](https://github.com/sayedyman/RAFF/releases/latest), make it
 executable, and run it:
 
 ```sh
 chmod +x Raff-x86_64.AppImage
 ./Raff-x86_64.AppImage
 ```
+
+### Android (phone)
+
+Download the phone version (APK) from the
+[latest Android release](https://github.com/sayedyman/RAFF/releases?q=android&expanded=true),
+install `raff-android.apk`, and updates after that arrive inside the app
+as small delta downloads. نسخة رَفّ للتليفون (أندرويد): نزّل ملف APK
+وثبّته، والتحديثات بعد كده بتوصل جوه التطبيق.
 
 ## Roadmap
 
