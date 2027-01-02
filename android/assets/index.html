@@ -40,7 +40,7 @@ body.light .continuebtn{color:#fff}
 .book img.cover{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:6px;display:block}
 .book .nocover{width:100%;aspect-ratio:2/3;border-radius:6px}
 .nocover{background:linear-gradient(160deg,var(--elev),var(--hover));color:var(--olive);display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:800}
-.fav{position:absolute;top:6px;inset-inline-end:6px;background:rgba(13,13,13,.72);color:#F0EEE8;border:0;border-radius:8px;width:32px;height:32px;font-size:16px}
+.fav{position:absolute;top:6px;inset-inline-end:6px;background:rgba(13,13,13,.72);color:#F0EEE8;border:0;border-radius:7px;width:28px;height:28px;font-size:14px}
 .fav.on{color:var(--terra)}
 .book .t{font-weight:600;font-size:13px;line-height:1.4;margin-top:8px;height:36px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .book .a{color:var(--sec);font-size:11px;height:15px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;margin-top:2px}
@@ -55,7 +55,7 @@ body.light .continuebtn{color:#fff}
 .fab{position:fixed;bottom:22px;inset-inline-end:18px;z-index:30;background:var(--olive);color:#0D0D0D;border:0;border-radius:28px;padding:15px 22px;font-size:16px;font-weight:800;box-shadow:0 6px 20px rgba(0,0,0,.4)}
 body.light .fab{color:#fff}
 .chips{display:flex;gap:8px;margin-top:14px;overflow-x:auto;padding-bottom:2px}
-.chip{background:var(--card);border:1px solid var(--border);color:var(--sec);border-radius:16px;padding:7px 14px;font-size:13px;white-space:nowrap}
+.chip{background:var(--card);border:1px solid var(--border);color:var(--sec);border-radius:16px;padding:7px 10px;font-size:12.5px;white-space:nowrap}
 .chip.on{border-color:var(--olive);color:var(--text)}
 /* reader */
 #reader{position:fixed;inset:0;background:var(--bg);z-index:50;display:none;flex-direction:column}
@@ -123,11 +123,27 @@ main{padding-bottom:170px}
 .tagchip{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:var(--hover);color:var(--sec);border-radius:10px;padding:2px 8px;font-size:11px}
 .filterrow{display:flex;gap:8px;margin-top:10px}
 .filterrow select{flex:1;min-width:0;background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:10px 8px;font-size:14px}
-.toolgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.toolcard{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;text-align:start;color:var(--text)}
-.toolcard .ic{font-size:26px}
-.toolcard .tt{font-weight:700;font-size:15px;margin-top:8px}
-.toolcard .td{color:var(--sec);font-size:12px;line-height:1.6;margin-top:4px}
+.toolgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.toolcard{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px;text-align:start;color:var(--text);height:132px;display:flex;flex-direction:column;overflow:hidden}
+.toolcard:active{background:var(--hover)}
+.toolcard .ic{font-size:20px;line-height:1.2;height:24px;color:var(--text)}
+.toolcard .tt{font-weight:700;font-size:14px;line-height:1.35;margin-top:6px;height:38px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.toolcard .td{color:var(--sec);font-size:12px;line-height:1.5;margin-top:4px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.toolsearch{margin:4px 0 14px}
+.toolsearch input{width:100%;background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:13px 14px;font-size:16px;outline:none}
+.toolsearch input:focus{border-color:var(--olive)}
+.optbtn b{display:block;font-size:15px}
+.optbtn span{display:block;color:var(--sec);font-size:12px;line-height:1.6;margin-top:3px}
+.pbar{height:8px;background:var(--hover);border-radius:4px;overflow:hidden;margin-top:14px}
+.pbar i{display:block;height:100%;background:var(--olive);border-radius:4px;transition:width .25s}
+.pbar.indet i{width:40%!important;animation:pind 1.1s ease-in-out infinite alternate}
+@keyframes pind{from{margin-inline-start:0}to{margin-inline-start:60%}}
+.resultbox{text-align:center;padding:6px 2px 2px}
+.resultbox .ok{font-size:40px;color:var(--olive);line-height:1.1}
+.resultbox .fname{font-weight:700;font-size:15px;line-height:1.6;overflow-wrap:anywhere;margin-top:8px}
+.resultbox .where{color:var(--sec);font-size:13px;line-height:1.7;overflow-wrap:anywhere}
+.bookmenu{position:absolute;top:6px;inset-inline-start:6px;background:rgba(13,13,13,.72);color:#F0EEE8;border:0;border-radius:7px;width:28px;height:28px;font-size:15px;line-height:1}
+.book .meta{min-height:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 textarea.note{width:100%;background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:12px;font-size:15px;min-height:90px;outline:none;font-family:inherit}
 .notecard{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:12px;margin-top:10px}
 .notecard .np{color:var(--olive);font-size:12px;font-weight:700}
@@ -138,6 +154,26 @@ textarea.note{width:100%;background:var(--card);border:1px solid var(--border);b
 .updatebanner{background:var(--card);border:1px solid var(--olive);border-radius:12px;padding:14px;margin-bottom:16px}
 .setsec{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;margin-top:14px}
 .setsec h3{margin:0 0 6px;font-size:16px}
+#allsearchbtn{flex:none;background:var(--card);border:1px solid var(--olive);color:var(--text);border-radius:8px;padding:0 12px;font-size:13px;font-weight:700}
+#reflowtext{max-width:720px;margin:0 auto;padding:24px 20px 80px;font-size:19px;line-height:1.95}
+#reflowtext p{margin:0 0 1em}
+.reflowpage{color:var(--sec);font-size:12px;text-align:center;margin-bottom:18px}
+#epubtext p{margin:0 0 1em}
+.dictbox{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;margin-top:14px;text-align:center}
+.dictword{font-size:26px;font-weight:800}
+.dictbase{color:var(--sec);font-size:15px;font-weight:600}
+.dicttrans{font-size:22px;color:var(--olive);font-weight:700;margin-top:8px;line-height:1.6}
+.statgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.statcard{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px;text-align:center}
+.statval{font-size:21px;font-weight:800;color:var(--olive);line-height:1.4}
+.statlabel{color:var(--sec);font-size:12px;margin-top:4px;line-height:1.5}
+.statbars{display:flex;gap:8px;align-items:flex-end;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 10px}
+.statbar{flex:1;text-align:center;min-width:0}
+.statbarwrap{height:90px;display:flex;align-items:flex-end;justify-content:center}
+.statbarwrap i{display:block;width:70%;background:var(--olive);border-radius:4px 4px 0 0;min-height:3px}
+.statbarlabel{color:var(--sec);font-size:10px;line-height:1.5;margin-top:6px;overflow:hidden}
+.statbook{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.statbookmeta{color:var(--sec);font-size:12px;flex:none}
 </style>
 </head>
 <body>
@@ -150,7 +186,7 @@ textarea.note{width:100%;background:var(--card);border:1px solid var(--border);b
       <button class="iconbtn" id="langbtn"></button>
       <button class="iconbtn" id="themebtn"></button>
     </div>
-    <div class="search" id="searchrow"><input id="q" type="search"></div>
+    <div class="search" id="searchrow"><input id="q" type="search"><button id="allsearchbtn"></button></div>
     <div class="chips" id="chips"></div>
     <div class="filterrow" id="filterrow"><select id="tagfilter" aria-label="Tags"></select><select id="statusfilter" aria-label="Status"></select></div>
   </header>
@@ -160,6 +196,7 @@ textarea.note{width:100%;background:var(--card);border:1px solid var(--border);b
     <button data-screen="library"><span class="ic">❡</span><span class="lb"></span></button>
     <button data-screen="favorites"><span class="ic">♥</span><span class="lb"></span></button>
     <button data-screen="tools"><span class="ic">⚒</span><span class="lb"></span></button>
+    <button data-screen="stats"><span class="ic">▥</span><span class="lb"></span></button>
     <button data-screen="settings"><span class="ic">⚙</span><span class="lb"></span></button>
   </nav>
 </div>
@@ -203,16 +240,16 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = "https://raff.local/lib/pdf.worker.min.
 
 const I18N = {
   ar:{tagline:"كتبك. مساحتك.",search:"ابحث في مكتبتك…",import:"＋ استيراد كتب",continue:"أكمل القراءة",recent:"قرأتها مؤخرًا",all:"كل الكتب",favorites:"المفضلة",pdf:"PDF",epub:"EPUB",
-      empty:"مكتبتك فاضية لسه.\nاستورد كتب PDF أو EPUB وابدأ القراءة، من غير إعلانات.",noResults:"مفيش كتب مطابقة لبحثك.",
+      empty:"مكتبتك فاضية لسه.\nاستورد كتب PDF أو EPUB أو CBZ أو MOBI أو TXT وابدأ القراءة، من غير إعلانات.",noResults:"مفيش كتب مطابقة لبحثك.",
       page:"صفحة",of:"من",chapter:"فصل",prev:"السابق",next:"التالي",contents:"المحتويات",fontSize:"حجم الخط",zoom:"التكبير",
       theme:"المظهر",dark:"غامق",light:"فاتح",sepia:"ورقي",delete:"حذف الكتاب",deleteQ:"تحذف الكتاب ده من رَفّ؟",cancel:"إلغاء",
       loading:"بنفتح الكتاب…",imported:"اتضافت الكتب لمكتبتك",open:"افتح",unknownAuthor:"",readingSettings:"إعدادات القراءة",
       settings:"الإعدادات",language:"اللغة",libraryFolder:"فولدر الكتب",chooseFolder:"اختر فولدر الكتب",changeFolder:"غيّر الفولدر",
       rescanFolder:"حدّث من الفولدر",removeFolder:"شيل الفولدر",noFolder:"لسه ما اخترتش فولدر",
-      folderHint:"اختر الفولدر اللي فيه كتبك على الفون، ورَفّ هيجيب منه كل PDF وEPUB. لما تزود كتب في الفولدر اضغط «حدّث من الفولدر». الكتب اللي اتضافت بتفضل في مكتبتك حتى لو شلت الفولدر.",
+      folderHint:"اختر الفولدر اللي فيه كتبك على الفون، ورَفّ هيجيب منه كل PDF وEPUB وCBZ وMOBI وTXT. لما تزود كتب في الفولدر اضغط «حدّث من الفولدر». الكتب اللي اتضافت بتفضل في مكتبتك حتى لو شلت الفولدر.",
       folderAdded:"اتضاف {n} كتاب من الفولدر (من أصل {total})",folderNone:"مفيش كتب جديدة في الفولدر",
       importBooks:"استيراد كتب منفردة",about:"عن رَفّ",version:"الإصدار",
-      aboutText:"مكتبة كتب وقارئ PDF وEPUB، من غير إعلانات ومن غير إنترنت. كتبك. مساحتك.",
+      aboutText:"مكتبة كتب وقارئ PDF وEPUB وCBZ وMOBI وTXT، من غير إعلانات ومن غير إنترنت. كتبك. مساحتك.",
       searchInBook:"ابحث في الكتاب",searchHint:"اكتب كلمة…",search:"ابحث",searching:"بندور…",noSearchResults:"مفيش نتائج",
       goToPage:"روح لصفحة",go:"روح",bookmarks:"العلامات",noBookmarks:"مفيش علامات لسه. اضغط ⚑ وانت بتقرأ عشان تحفظ مكانك.",
       bookmarkAdded:"اتحفظت العلامة",bookmarkRemoved:"اتشالت العلامة",
@@ -232,18 +269,18 @@ const I18N = {
       chooseBook:"اختر كتاب",chooseBooks:"اختر الكتب",runTool:"نفّذ",pagesRange:"الصفحات (مثال: \u20661-3,5\u2069)",degrees:"الدرجات",
       toolDone:"خلصت، الكتاب الجديد في مكتبتك",toolFailed:"الأداة فشلت: ",needTwoBooks:"اختر كتابين على الأقل",
       toolsHint:"أدوات PDF وEPUB اللي تنفع على الفون، زي نسخة الكمبيوتر. النتيجة بتتضاف لمكتبتك أو بتتحفظ في التنزيلات.",
-      convert:"تحويل",file:"ملف",view:"عرض",esign:"توقيع",help:"مساعدة",allTools:"كل الأدوات",desktopOnly:"نسخة الكمبيوتر بس",signNote:"النماذج وتعديل النص الأصلي أدوات كمبيوتر، مش موجودة على الفون بصراحة.",editTools:"تعديل",readerTools:"أدوات الكتاب",toolPdfEpub:"PDF إلى EPUB",toolPdfEpubD:"حوّل نص الكتاب إلى EPUB يفتح في رَفّ",toolPdfHtml:"PDF إلى HTML",toolPdfHtmlD:"صفحة HTML بنص الكتاب",toolAllImages:"كل الصفحات صور",toolAllImagesD:"ZIP فيه صورة لكل صفحة",toolPagesImages:"صفحات معينة كصور",toolPagesImagesD:"ZIP فيه صورة لكل صفحة مختارة (مثال: \u20661-3,5\u2069)",toolPageNumbers:"أرقام الصفحات",toolPageNumbersD:"ضيف رقم تحت كل صفحة",toolMetadata:"بيانات الكتاب",toolMetadataD:"غيّر العنوان والمؤلف جوه الملف",toolStamp:"ضيف نص على الصفحة",toolStampD:"نص عربي أو إنجليزي على الصفحة الحالية",stampHint:"النص…",metaTitle:"العنوان",metaAuthor:"المؤلف",toolSign:"توقيع رقمي بشهادة",toolSignD:"وقّع الكتاب بشهادة باسمك، وأي تعديل بعده يبان",signerName:"اسم الموقّع (في الشهادة)",signNote:"شهادة موقعة ذاتيًا بتتعمل على فونك ومفتاحها ما بيطلعش منه. التوقيع يثبت إن النسخة دي منك وإنها ما اتعدلتش بعد توقيعك، والبرامج هتقول إن الشهادة مش من جهة معتمدة لأنها منك انت.",toolProtect:"حماية ملف PDF",toolProtectD:"العنوان والمؤلف وحماية التعديل بكلمة مرور المالك، والتوقيع الرقمي بشهادة",ownerPw:"كلمة مرور المالك (للتعديل)",ownerPw2:"أعد كلمة مرور المالك",openPwOpt:"كلمة مرور للفتح (اختيارية)",protectNote:"الكتاب يفتح من غير كلمة مرور، والتعديل وتغيير البيانات محتاج كلمة مرور المالك. ملحوظة بصراحة: صلاحيات PDF تحترمها البرامج الملتزمة، وأدوات مصممة تقدر تشيلها.",pwMismatch:"كلمتا المرور مش زي بعض",pwNeed:"اكتب كلمة مرور المالك",phoneLimits:"حدود نسخة الفون بصراحة: تعديل نص PDF الأصلي والنماذج وتحويل Word/Excel/PowerPoint دي أدوات نسخة الكمبيوتر ومش موجودة هنا. اللي هنا تحويل وتعديل صفحات وبيانات ونص مضاف، والنتيجة نسخة جديدة في مكتبتك والأصل ما بيتلمسش.",general:"عام والواجهة",appearance:"المظهر",documentsView:"المستندات والعرض",readerDefaults:"إعدادات القراءة الافتراضية",toolCreatePdf:"اعمل PDF جديد",toolCreatePdfD:"اكتب نص وضيف صور ونسّق الألوان والخط",toolImagesPdf:"صور إلى PDF",toolImagesPdfD:"حوّل صور من فونك إلى PDF واحد",createTitleHint:"عنوان المستند…",createTextHint:"اكتب النص هنا…",textColor:"لون النص",bgColor:"لون الخلفية",fontFamily:"الخط",fontSans:"عادي",fontSerif:"كلاسيك",fontMono:"آلة كاتبة",bold:"عريض",align:"المحاذاة",alignStart:"من البداية",alignCenter:"في النص",addImages:"ضيف صور",imagesChosen:"{n} صورة مختارة",pageFit:"على قد الصورة",pageA4:"صفحة A4",needTextOrImages:"اكتب نص أو ضيف صورة الأول",needImages:"اختار صورة واحدة على الأقل"},
+      convert:"تحويل",file:"ملف",view:"عرض",esign:"توقيع",help:"مساعدة",allTools:"كل الأدوات",desktopOnly:"نسخة الكمبيوتر بس",signNote:"النماذج وتعديل النص الأصلي أدوات كمبيوتر، مش موجودة على الفون بصراحة.",editTools:"تعديل",readerTools:"أدوات الكتاب",toolPdfEpub:"PDF إلى EPUB",toolPdfEpubD:"حوّل نص الكتاب إلى EPUB يفتح في رَفّ",toolPdfHtml:"PDF إلى HTML",toolPdfHtmlD:"صفحة HTML بنص الكتاب",toolAllImages:"كل الصفحات صور",toolAllImagesD:"ZIP فيه صورة لكل صفحة",toolPagesImages:"صفحات معينة كصور",toolPagesImagesD:"ZIP فيه صورة لكل صفحة مختارة (مثال: \u20661-3,5\u2069)",toolPageNumbers:"أرقام الصفحات",toolPageNumbersD:"ضيف رقم تحت كل صفحة",toolMetadata:"بيانات الكتاب",toolMetadataD:"غيّر العنوان والمؤلف جوه الملف",toolStamp:"ضيف نص على الصفحة",toolStampD:"نص عربي أو إنجليزي على الصفحة الحالية",stampHint:"النص…",metaTitle:"العنوان",metaAuthor:"المؤلف",toolSign:"توقيع رقمي بشهادة",toolSignD:"وقّع الكتاب بشهادة باسمك، وأي تعديل بعده يبان",signerName:"اسم الموقّع (في الشهادة)",signNote:"شهادة موقعة ذاتيًا بتتعمل على فونك ومفتاحها ما بيطلعش منه. التوقيع يثبت إن النسخة دي منك وإنها ما اتعدلتش بعد توقيعك، والبرامج هتقول إن الشهادة مش من جهة معتمدة لأنها منك انت.",toolProtect:"حماية ملف PDF",toolProtectD:"العنوان والمؤلف وحماية التعديل بكلمة مرور المالك، والتوقيع الرقمي بشهادة",ownerPw:"كلمة مرور المالك (للتعديل)",ownerPw2:"أعد كلمة مرور المالك",openPwOpt:"كلمة مرور للفتح (اختيارية)",protectNote:"الكتاب يفتح من غير كلمة مرور، والتعديل وتغيير البيانات محتاج كلمة مرور المالك. ملحوظة بصراحة: صلاحيات PDF تحترمها البرامج الملتزمة، وأدوات مصممة تقدر تشيلها.",pwMismatch:"كلمتا المرور مش زي بعض",pwNeed:"اكتب كلمة مرور المالك",phoneLimits:"حدود نسخة الفون بصراحة: تعديل نص PDF الأصلي والنماذج وتحويل Word/Excel/PowerPoint دي أدوات نسخة الكمبيوتر ومش موجودة هنا. اللي هنا تحويل وتعديل صفحات وبيانات ونص مضاف، والنتيجة نسخة جديدة في مكتبتك والأصل ما بيتلمسش.",general:"عام والواجهة",appearance:"المظهر",documentsView:"المستندات والعرض",readerDefaults:"إعدادات القراءة الافتراضية",toolCreatePdf:"اعمل PDF جديد",toolCreatePdfD:"اكتب نص وضيف صور ونسّق الألوان والخط",toolImagesPdf:"صور إلى PDF",toolImagesPdfD:"حوّل صور من فونك إلى PDF واحد",createTitleHint:"عنوان المستند…",createTextHint:"اكتب النص هنا…",textColor:"لون النص",bgColor:"لون الخلفية",fontFamily:"الخط",fontSans:"عادي",fontSerif:"كلاسيك",fontMono:"آلة كاتبة",bold:"عريض",align:"المحاذاة",alignStart:"من البداية",alignCenter:"في النص",addImages:"ضيف صور",imagesChosen:"{n} صورة مختارة",pageFit:"على قد الصورة",pageA4:"صفحة A4",needTextOrImages:"اكتب نص أو ضيف صورة الأول",needImages:"اختار صورة واحدة على الأقل",searchLibrary:"ابحث في مكتبتك…",searchTools:"ابحث في الأدوات…",noTools:"مفيش أداة مطابقة لبحثك.",toolImages:"الصفحات كصور",toolImagesD:"صفحة واحدة، صفحات معينة، أو الكتاب كله",chooseImageMode:"عايز تطلّع إيه؟",working:"شغالين على طلبك…",resultDone:"خلصت",resultInLibrary:"النتيجة في مكتبتك",resultSavedTo:"اتحفظت في",openLibrary:"افتح المكتبة",done:"تمام",bookOptions:"خيارات الكتاب",imagesCount:"{n} صورة",pagesCount:"{n} صفحة",booksCount:"{n} كتاب",zeroImages:"ما طلعتش ولا صورة، فمفيش نتيجة اتحفظت",emptyResult:"النتيجة فاضية، فمفيش حاجة اتحفظت"},
   en:{tagline:"Your Books. Your Space.",search:"Search your library…",import:"＋ Import books",continue:"Continue Reading",recent:"Recently Read",all:"All Books",favorites:"Favorites",pdf:"PDF",epub:"EPUB",
-      empty:"Your library is empty.\nImport PDF or EPUB books and start reading, with no ads.",noResults:"No books match your search.",
+      empty:"Your library is empty.\nImport PDF, EPUB, CBZ, MOBI or TXT books and start reading, with no ads.",noResults:"No books match your search.",
       page:"Page",of:"of",chapter:"Chapter",prev:"Previous",next:"Next",contents:"Contents",fontSize:"Font size",zoom:"Zoom",
       theme:"Theme",dark:"Dark",light:"Light",sepia:"Sepia",delete:"Delete book",deleteQ:"Delete this book from Raff?",cancel:"Cancel",
       loading:"Opening book…",imported:"Books added to your library",open:"Open",unknownAuthor:"",readingSettings:"Reading settings",
       settings:"Settings",language:"Language",libraryFolder:"Books folder",chooseFolder:"Choose books folder",changeFolder:"Change folder",
       rescanFolder:"Refresh from folder",removeFolder:"Remove folder",noFolder:"No folder chosen yet",
-      folderHint:"Pick the folder that holds your books on this phone and Raff will bring in every PDF and EPUB in it. When you add books to the folder, tap Refresh from folder. Books already added stay in your library even if you remove the folder.",
+      folderHint:"Pick the folder that holds your books on this phone and Raff will bring in every PDF, EPUB, CBZ, MOBI and TXT in it. When you add books to the folder, tap Refresh from folder. Books already added stay in your library even if you remove the folder.",
       folderAdded:"Added {n} books from the folder (of {total})",folderNone:"No new books in the folder",
       importBooks:"Import individual books",about:"About Raff",version:"Version",
-      aboutText:"An ebook library and PDF/EPUB reader, with no ads and no internet. Your Books. Your Space.",
+      aboutText:"An ebook library and PDF/EPUB/CBZ/MOBI/TXT reader, with no ads and no internet. Your Books. Your Space.",
       searchInBook:"Search in book",searchHint:"Type a word…",search:"Search",searching:"Searching…",noSearchResults:"No results",
       goToPage:"Go to page",go:"Go",bookmarks:"Bookmarks",noBookmarks:"No bookmarks yet. Tap ⚑ while reading to save your place.",
       bookmarkAdded:"Bookmark saved",bookmarkRemoved:"Bookmark removed",
@@ -263,7 +300,7 @@ const I18N = {
       chooseBook:"Choose a book",chooseBooks:"Choose books",runTool:"Run",pagesRange:"Pages (e.g. 1-3,5)",degrees:"Degrees",
       toolDone:"Done, the new book is in your library",toolFailed:"Tool failed: ",needTwoBooks:"Choose at least two books",
       toolsHint:"The PDF and EPUB tools that work on a phone, like the desktop app. Results go to your library or your Downloads.",
-      convert:"Convert",file:"File",view:"View",esign:"E-Sign",help:"Help",allTools:"All tools",desktopOnly:"Desktop only",signNote:"Forms and editing original text are desktop tools, honestly not on the phone.",editTools:"Edit",readerTools:"Book tools",toolPdfEpub:"PDF to EPUB",toolPdfEpubD:"Turn the book text into an EPUB Raff can open",toolPdfHtml:"PDF to HTML",toolPdfHtmlD:"An HTML page with the book text",toolAllImages:"All pages as images",toolAllImagesD:"A ZIP with an image per page",toolPagesImages:"Selected pages as images",toolPagesImagesD:"A ZIP with an image per selected page (e.g. 1-3,5)",toolPageNumbers:"Page numbers",toolPageNumbersD:"Add a number under every page",toolMetadata:"Book metadata",toolMetadataD:"Change title and author inside the file",toolStamp:"Add text to page",toolStampD:"Arabic or English text on the current page",stampHint:"Text…",metaTitle:"Title",metaAuthor:"Author",toolSign:"Digital signature (certificate)",toolSignD:"Sign the book with a certificate in your name; later edits show",signerName:"Signer name (on the certificate)",signNote:"A self-signed certificate made on your phone; its key never leaves it. The signature proves this copy is yours and unedited since signing; apps will say the certificate is not from a trusted authority because it is yours.",toolProtect:"Protect a PDF",toolProtectD:"Title, author and edit protection with an owner password, plus the certificate digital signature",ownerPw:"Owner password (for editing)",ownerPw2:"Repeat owner password",openPwOpt:"Open password (optional)",protectNote:"The book opens without a password; editing and changing its data need the owner password. Honest note: PDF permissions are respected by compliant apps; determined tools can strip them.",pwMismatch:"Passwords do not match",pwNeed:"Type an owner password",phoneLimits:"Honest phone limits: editing the original PDF text, forms and Word/Excel/PowerPoint conversion are desktop tools and are not here. Here you get conversion, page editing, metadata and added text; the result is a new copy in your library and the original is untouched.",general:"General & Interface",appearance:"Appearance",documentsView:"Documents & View",readerDefaults:"Default reading settings",toolCreatePdf:"Create a new PDF",toolCreatePdfD:"Write text, add images, style colors and font",toolImagesPdf:"Images to PDF",toolImagesPdfD:"Turn images from your phone into one PDF",createTitleHint:"Document title…",createTextHint:"Write your text here…",textColor:"Text color",bgColor:"Background color",fontFamily:"Font",fontSans:"Sans",fontSerif:"Serif",fontMono:"Mono",bold:"Bold",align:"Alignment",alignStart:"Start",alignCenter:"Center",addImages:"Add images",imagesChosen:"{n} image(s) chosen",pageFit:"Fit image",pageA4:"A4 page",needTextOrImages:"Write some text or add an image first",needImages:"Choose at least one image"}
+      convert:"Convert",file:"File",view:"View",esign:"E-Sign",help:"Help",allTools:"All tools",desktopOnly:"Desktop only",signNote:"Forms and editing original text are desktop tools, honestly not on the phone.",editTools:"Edit",readerTools:"Book tools",toolPdfEpub:"PDF to EPUB",toolPdfEpubD:"Turn the book text into an EPUB Raff can open",toolPdfHtml:"PDF to HTML",toolPdfHtmlD:"An HTML page with the book text",toolAllImages:"All pages as images",toolAllImagesD:"A ZIP with an image per page",toolPagesImages:"Selected pages as images",toolPagesImagesD:"A ZIP with an image per selected page (e.g. 1-3,5)",toolPageNumbers:"Page numbers",toolPageNumbersD:"Add a number under every page",toolMetadata:"Book metadata",toolMetadataD:"Change title and author inside the file",toolStamp:"Add text to page",toolStampD:"Arabic or English text on the current page",stampHint:"Text…",metaTitle:"Title",metaAuthor:"Author",toolSign:"Digital signature (certificate)",toolSignD:"Sign the book with a certificate in your name; later edits show",signerName:"Signer name (on the certificate)",signNote:"A self-signed certificate made on your phone; its key never leaves it. The signature proves this copy is yours and unedited since signing; apps will say the certificate is not from a trusted authority because it is yours.",toolProtect:"Protect a PDF",toolProtectD:"Title, author and edit protection with an owner password, plus the certificate digital signature",ownerPw:"Owner password (for editing)",ownerPw2:"Repeat owner password",openPwOpt:"Open password (optional)",protectNote:"The book opens without a password; editing and changing its data need the owner password. Honest note: PDF permissions are respected by compliant apps; determined tools can strip them.",pwMismatch:"Passwords do not match",pwNeed:"Type an owner password",phoneLimits:"Honest phone limits: editing the original PDF text, forms and Word/Excel/PowerPoint conversion are desktop tools and are not here. Here you get conversion, page editing, metadata and added text; the result is a new copy in your library and the original is untouched.",general:"General & Interface",appearance:"Appearance",documentsView:"Documents & View",readerDefaults:"Default reading settings",toolCreatePdf:"Create a new PDF",toolCreatePdfD:"Write text, add images, style colors and font",toolImagesPdf:"Images to PDF",toolImagesPdfD:"Turn images from your phone into one PDF",createTitleHint:"Document title…",createTextHint:"Write your text here…",textColor:"Text color",bgColor:"Background color",fontFamily:"Font",fontSans:"Sans",fontSerif:"Serif",fontMono:"Mono",bold:"Bold",align:"Alignment",alignStart:"Start",alignCenter:"Center",addImages:"Add images",imagesChosen:"{n} image(s) chosen",pageFit:"Fit image",pageA4:"A4 page",needTextOrImages:"Write some text or add an image first",needImages:"Choose at least one image",searchLibrary:"Search your library…",searchTools:"Search tools…",noTools:"No tool matches your search.",toolImages:"Pages as images",toolImagesD:"One page, selected pages, or the whole book",chooseImageMode:"What do you want to export?",working:"Working on it…",resultDone:"Done",resultInLibrary:"The result is in your library",resultSavedTo:"Saved to",openLibrary:"Open library",done:"OK",bookOptions:"Book options",imagesCount:"{n} image(s)",pagesCount:"{n} page(s)",booksCount:"{n} book(s)",zeroImages:"No images were produced, so nothing was saved",emptyResult:"The result was empty, so nothing was saved"}
 };
 let lang = localStorage.getItem("lang") || (navigator.language.startsWith("ar") ? "ar" : "en");
 let theme = localStorage.getItem("theme") || "dark";
@@ -284,14 +321,17 @@ const esc = s => String(s||"").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;"
 function saveMeta(){ try{localStorage.setItem("meta",JSON.stringify(meta));}catch(e){} }
 function saveState(){ try{localStorage.setItem("state",JSON.stringify(state));}catch(e){} }
 function st(id){ if(!state[id]) state[id]={}; return state[id]; }
-function titleOf(b){ return (meta[b.id]&&meta[b.id].title) || b.name.replace(/\.(pdf|epub)$/i,""); }
+function titleOf(b){ return (meta[b.id]&&meta[b.id].title) || b.name.replace(/\.(pdf|epub|cbz|mobi|txt)$/i,""); }
 function authorOf(b){ return (meta[b.id]&&meta[b.id].author) || ""; }
 function pct(b){ const p=st(b.id).progress; if(!p) return 0;
-  if(p.kind==="pdf"&&p.pages) return Math.round(p.page/p.pages*100);
-  if(p.kind==="epub"&&p.chapters) return Math.round((p.chapter+ (p.scroll||0))/p.chapters*100);
+  if(isPageKind(p.kind)&&p.pages) return Math.round(p.page/p.pages*100);
+  if(isTextKind(p.kind)&&p.chapters) return Math.round((p.chapter+ (p.scroll||0))/p.chapters*100);
   return 0; }
+function cardPosText(b){ const p=st(b.id).progress; if(!p) return "";
+  if(isPageKind(p.kind)) return p.page+"/"+p.pages+" · "+pct(b)+"%";
+  return (p.chapter+1)+"/"+p.chapters+" · "+pct(b)+"%"; }
 function posText(b){ const p=st(b.id).progress; if(!p) return "";
-  if(p.kind==="pdf") return t().page+" "+p.page+" "+t().of+" "+p.pages+" · "+pct(b)+"%";
+  if(isPageKind(p.kind)) return t().page+" "+p.page+" "+t().of+" "+p.pages+" · "+pct(b)+"%";
   return t().chapter+" "+(p.chapter+1)+" "+t().of+" "+p.chapters+" · "+pct(b)+"%"; }
 
 function applyChrome(){
@@ -299,7 +339,8 @@ function applyChrome(){
   document.documentElement.dir = lang==="ar" ? "rtl" : "ltr";
   document.body.classList.toggle("light", theme==="light");
   $("tagline").textContent = t().tagline;
-  $("q").placeholder = t().search;
+  const asb=$("allsearchbtn"); if(asb) asb.textContent="⌕ "+t().searchAllBooks;
+  $("q").placeholder = t().searchLibrary;
   $("importbtn").textContent = t().import;
   $("langbtn").textContent = lang==="ar" ? "EN" : "عربي";
   $("themebtn").textContent = theme==="dark" ? "☀" : "☾";
@@ -308,7 +349,7 @@ function applyChrome(){
   $("rprev").textContent = (lang==="ar"?"› ":"‹ ")+t().prev;
   $("rnext").textContent = t().next+(lang==="ar"?" ‹":" ›");
   $("rback").textContent = lang==="ar" ? "→" : "←";
-  const navLabels={library:t().myLibrary,favorites:t().favorites,tools:t().toolsNav,settings:t().settings};
+  const navLabels={library:t().myLibrary,favorites:t().favorites,tools:t().toolsNav,stats:t().stats,settings:t().settings};
   document.querySelectorAll("#bottomnav button").forEach(b=>{
     b.querySelector(".lb").textContent=navLabels[b.dataset.screen];
     b.classList.toggle("on",screen===b.dataset.screen);
@@ -318,7 +359,7 @@ function applyChrome(){
   $("chips").style.display=showSearch?"":"none";
   $("filterrow").style.display=showSearch?"flex":"none";
   $("importbtn").style.display=showSearch?"":"none";
-  const chips=[["all",t().all],["pdf",t().pdf],["epub",t().epub]];
+  const chips=[["all",t().all],["pdf",t().pdf],["epub",t().epub],["cbz",t().cbz],["mobi",t().mobi],["txt",t().txt]];
   $("chips").innerHTML = chips.map(c=>'<button class="chip'+(filter===c[0]?" on":"")+'" data-f="'+c[0]+'">'+c[1]+"</button>").join("");
   document.querySelectorAll("#chips .chip").forEach(ch=>ch.onclick=()=>{filter=ch.dataset.f;applyChrome();render();});
 }
@@ -327,16 +368,6 @@ function coverHtml(b,cls){
   const c = meta[b.id]&&meta[b.id].cover;
   if(c) return '<img class="'+cls+'" src="'+c+'" alt="">';
   return '<div class="nocover '+cls+'">'+esc(titleOf(b).trim().charAt(0)||"R")+"</div>";
-}
-function statusTagsHtml(b){
-  const s=st(b.id); let h="";
-  if(s.status) h+='<span class="statusline">'+esc({reading:t().stReading,finished:t().stFinished,upnext:t().stUpNext}[s.status]||"")+"</span>";
-  if(s.tags&&s.tags.length){
-    const shown=s.tags.slice(0,3), rest=s.tags.length-shown.length;
-    h+='<span class="tagrow">'+shown.map(x=>'<span class="tagchip" title="'+esc(x)+'">'+esc(x)+"</span>").join("")+
-      (rest>0?'<span class="tagchip" dir="ltr">+'+rest+"</span>":"")+"</span>";
-  }
-  return h;
 }
 function renderFilters(){
   const allTags=[...new Set(books.flatMap(b=>st(b.id).tags||[]))].sort();
@@ -353,19 +384,20 @@ function renderFilters(){
 function cardHtml(b){
   const fav = st(b.id).fav;
   return '<div class="book" data-id="'+b.id+'"><div class="coverwrap">'+coverHtml(b,"cover")+
+    '<button class="bookmenu" data-menu="'+b.id+'" aria-label="'+esc(t().bookOptions)+'">⋮</button>'+
     '<button class="fav'+(fav?" on":"")+'" data-fav="'+b.id+'">'+(fav?"♥":"♡")+"</button></div>"+
-    '<div class="t">'+esc(titleOf(b))+'</div><div class="a">'+esc(authorOf(b))+"</div>"+
+    '<div class="t">'+esc(titleOf(b))+"</div>"+
     '<div class="progress"><i style="width:'+pct(b)+'%"></i></div>'+
-    '<div class="meta">'+esc(posText(b)||" ")+statusTagsHtml(b)+"</div></div>";
+    '<div class="meta" dir="auto">'+esc(cardPosText(b)||" ")+"</div></div>";
 }
 function render(){
   if(screen==="tools") return renderTools();
+  if(screen==="stats") return renderStats();
   if(screen==="settings") return renderSettingsScreen();
   const q = $("q").value.trim().toLowerCase();
   let list = books.slice();
   if(screen==="favorites") list=list.filter(b=>st(b.id).fav);
-  if(filter==="pdf") list=list.filter(b=>b.id.endsWith(".pdf"));
-  if(filter==="epub") list=list.filter(b=>b.id.endsWith(".epub"));
+  if(filter!=="all") list=list.filter(b=>bookKind(b.id)===filter);
   if(filterTag) list=list.filter(b=>(st(b.id).tags||[]).includes(filterTag));
   if(filterStatus) list=list.filter(b=>st(b.id).status===filterStatus);
   if(q) list=list.filter(b=>(titleOf(b)+" "+authorOf(b)).toLowerCase().includes(q));
@@ -406,7 +438,7 @@ function render(){
   main.querySelectorAll("[data-id]").forEach(el=>{
     let timer=null;
     el.addEventListener("click",e=>{
-      if(e.target.dataset.fav) return;
+      if(e.target.closest("[data-fav],[data-menu]")) return;
       openBook(el.dataset.id);
     });
     el.addEventListener("touchstart",()=>{timer=setTimeout(()=>bookMenu(el.dataset.id),550);},{passive:true});
@@ -415,6 +447,9 @@ function render(){
   });
   const ss=$("sortsel"); if(ss) ss.onchange=()=>{sortMode=ss.value;localStorage.setItem("sort",sortMode);render();};
   const vt=$("viewtoggle"); if(vt) vt.onclick=()=>{libView=libView==="grid"?"list":"grid";localStorage.setItem("libview",libView);render();};
+  main.querySelectorAll("[data-menu]").forEach(btn=>btn.onclick=e=>{
+    e.stopPropagation(); bookMenu(btn.dataset.menu);
+  });
   main.querySelectorAll("[data-fav]").forEach(btn=>btn.onclick=e=>{
     e.stopPropagation();
     const s=st(btn.dataset.fav); s.fav=!s.fav; saveState(); render();
@@ -456,7 +491,7 @@ function bookMenu(id){
 }
 function openSheet(html){ $("sheetpanel").innerHTML=html; $("sheet").classList.add("open"); }
 function closeSheet(){ $("sheet").classList.remove("open"); }
-$("sheet").addEventListener("click",e=>{ if(e.target.id==="sheet") closeSheet(); });
+$("sheet").addEventListener("click",e=>{ if(e.target.id==="sheet"&&!toolRunning) closeSheet(); });
 
 /* ---------- metadata extraction ---------- */
 async function fetchBook(id){
@@ -497,12 +532,29 @@ async function extractMeta(b){
       await page.render({canvasContext:cx,viewport:vp,background:"rgb(255,255,255)"}).promise;
       meta[b.id].cover=await downscale(c.toDataURL("image/png"),300);
       doc.destroy();
-    }else{
+    }else if(b.id.endsWith(".epub")){
       const epub=await loadEpub(b.id);
       meta[b.id].title=epub.title||meta[b.id].title;
       meta[b.id].author=epub.author||"";
       meta[b.id].pages=epub.spine.length;
       if(epub.coverUrl) meta[b.id].cover=await downscale(epub.coverUrl,300);
+    }else if(b.id.endsWith(".cbz")){
+      const cbz=await loadCbz(b.id);
+      meta[b.id].pages=cbz.names.length;
+      if(cbz.title) meta[b.id].title=cbz.title;
+      if(cbz.author) meta[b.id].author=cbz.author;
+      if(cbz.names.length){
+        const raw=await cbz.zip.file(cbz.names[0]).async("arraybuffer");
+        const ext=(cbz.names[0].split(".").pop()||"").toLowerCase();
+        const mime={png:"image/png",jpg:"image/jpeg",jpeg:"image/jpeg",gif:"image/gif",webp:"image/webp",bmp:"image/bmp"}[ext]||"image/jpeg";
+        meta[b.id].cover=await downscale(URL.createObjectURL(new Blob([raw],{type:mime})),300);
+      }
+    }else{
+      const tb=await loadTextBook(b);
+      meta[b.id].pages=tb.chapters.length;
+      if(tb.title) meta[b.id].title=tb.title;
+      if(tb.author) meta[b.id].author=tb.author;
+      if(tb.coverUrl) meta[b.id].cover=await downscale(tb.coverUrl,300);
     }
   }catch(e){ /* keep filename */ }
   meta[b.id].done=true; meta[b.id].coverV=2; saveMeta();
@@ -665,20 +717,32 @@ async function openBook(id){
   $("rbody").innerHTML='<div class="loading"><div class="spin"></div>'+t().loading+"</div>";
   $("rpos").textContent="";
   const prefs=readerPrefs();
-  cur={book:b,kind:id.endsWith(".pdf")?"pdf":"epub",chapter:0,zoom:prefs.zoom,fontSize:prefs.fontSize,theme:prefs.theme,
+  cur={book:b,kind:bookKind(id),chapter:0,page:1,zoom:prefs.zoom,fontSize:prefs.fontSize,theme:prefs.theme,
        rotation:0,viewMode:localStorage.getItem("pdfview")||"continuous",
-       night:localStorage.getItem("pdfnight")==="1"};
+       night:localStorage.getItem("pdfnight")==="1",
+       reflow:localStorage.getItem("pdfreflow")==="1",blobUrls:[]};
+  ttsStopAll(); tts.chunks=[]; tts.idx=0;
   try{
     if(cur.kind==="pdf") await openPdf(b);
-    else await openEpub(b);
+    else if(cur.kind==="cbz") await openCbz(b);
+    else if(cur.kind==="epub") await openEpub(b);
+    else await openTextBook(b);
+    startStatsSession();
+    if(pendingOpenPos&&pendingOpenPos.id===id){
+      const pos=pendingOpenPos.pos; pendingOpenPos=null;
+      goToPos(pos);
+    }
   }catch(e){
     $("rbody").innerHTML='<div class="loading">'+esc(e.message||e)+"</div>";
   }
   render();
 }
 function closeReader(){
+  ttsStopAll();
+  stopStatsSession();
   if(cur&&cur.observer) cur.observer.disconnect();
   if(cur&&cur.doc) cur.doc.destroy();
+  if(cur&&cur.blobUrls) cur.blobUrls.forEach(u=>URL.revokeObjectURL(u));
   cur=null;
   $("reader").classList.remove("open");
   render();
@@ -696,24 +760,15 @@ async function openPdf(b){
   cur.pages=cur.doc.numPages;
   const saved=st(b.id).progress;
   cur.page=(saved&&saved.kind==="pdf")?Math.min(saved.page,cur.pages):1;
-  const wrap=document.createElement("div"); wrap.id="pdfpages";
-  if(cur.night) wrap.classList.add("night");
-  $("rbody").innerHTML=""; $("rbody").appendChild(wrap);
-  for(let i=1;i<=cur.pages;i++){
-    const d=document.createElement("div"); d.className="pg"; d.dataset.page=i;
-    wrap.appendChild(d);
-  }
-  layoutPdfPages();
-  cur.observer=new IntersectionObserver(entries=>{
-    entries.forEach(en=>{
-      if(en.isIntersecting){
-        renderPdfPage(parseInt(en.target.dataset.page),en.target);
-      }
-    });
-  },{root:$("rbody"),threshold:0.35});
-  wrap.querySelectorAll(".pg").forEach(d=>cur.observer.observe(d));
+  if(cur.reflow){ await renderReflowPage(cur.page); return; }
+  buildPdfPages();
   scrollToPdfPage(cur.page,false);
   updatePdfPos();
+}
+function buildPdfPages(){
+  buildPageShell();
+  layoutPdfPages();
+  observePages(renderPdfPage);
 }
 function pdfPageWidth(){
   return Math.min($("rbody").clientWidth-24,760)*cur.zoom;
@@ -728,12 +783,20 @@ function layoutPdfPages(){
   });
 }
 function scrollToPdfPage(page,smooth){
+  if(cur.kind==="pdf"&&cur.reflow){
+    const target=Math.max(1,Math.min(cur.pages,page));
+    if(target>cur.page) recordPagesTurned(cur.book.id,target-cur.page);
+    renderReflowPage(target);
+    return;
+  }
   const wrap=$("pdfpages"); if(!wrap) return;
+  const prevPage=cur.page;
   cur.page=Math.max(1,Math.min(cur.pages,page));
+  if(cur.page>prevPage) recordPagesTurned(cur.book.id,cur.page-prevPage);
   if(cur.viewMode==="single") layoutPdfPages();
   const el=wrap.children[cur.page-1];
   if(el){
-    renderPdfPage(cur.page,el);
+    (cur.kind==="cbz"?renderCbzPage:renderPdfPage)(cur.page,el);
     $("rbody").scrollTo({top:Math.max(0,el.offsetTop-70),behavior:smooth?"smooth":"auto"});
   }
   updatePdfPos();
@@ -748,7 +811,7 @@ function applyPdfZoom(){
   scrollToPdfPage(cur.page,false);
   // render neighbours too so scrolling does not hit blanks
   [cur.page-1,cur.page+1].forEach(n=>{
-    const el=wrap.children[n-1]; if(el&&cur.viewMode!=="single") renderPdfPage(n,el);
+    const el=wrap.children[n-1]; if(el&&cur.viewMode!=="single") (cur.kind==="cbz"?renderCbzPage:renderPdfPage)(n,el);
   });
 }
 async function renderPdfPage(num,el){
@@ -767,11 +830,11 @@ async function renderPdfPage(num,el){
   delete el.dataset.busy;
 }
 function updatePdfPos(){
-  if(!cur||cur.kind!=="pdf") return;
+  if(!cur||!isPageKind(cur.kind)) return;
   $("rpos").textContent=t().page+" "+cur.page+" "+t().of+" "+cur.pages+" · "+Math.round(cur.page/cur.pages*100)+"%";
-  $("rzval").textContent=Math.round(cur.zoom*100)+"%";
+  $("rzval").textContent=(cur.kind==="pdf"&&cur.reflow)?cur.fontSize+"px":Math.round(cur.zoom*100)+"%";
   updateBookmarkBtn();
-  st(cur.book.id).progress={kind:"pdf",page:cur.page,pages:cur.pages}; saveState();
+  st(cur.book.id).progress={kind:cur.kind,page:cur.page,pages:cur.pages}; saveState();
 }
 function pdfGo(delta){ scrollToPdfPage(cur.page+delta,true); }
 
@@ -783,8 +846,23 @@ async function openEpub(b){
   await showChapter(cur.chapter,true);
 }
 async function showChapter(idx,restore){
+  const total=chapterCount();
+  const prevChapter=cur.chapter;
+  cur.chapter=Math.max(0,Math.min(total-1,idx));
+  if(cur.chapter>prevChapter&&!restore) recordChapterDone(cur.book.id);
+  if(cur.textBook){
+    const ch=cur.textBook.chapters[cur.chapter];
+    const div=document.createElement("div"); div.id="epubtext";
+    div.dir=cur.textBook.lang==="ar"?"rtl":"ltr";
+    div.style.fontSize=cur.fontSize+"px";
+    div.innerHTML=ch.html;
+    $("rbody").innerHTML=""; $("rbody").appendChild(div);
+    applyReaderTheme();
+    $("rbody").scrollTop=restore?cur.savedScroll*($("rbody").scrollHeight-$("rbody").clientHeight):0;
+    updateEpubPos();
+    return;
+  }
   const epub=cur.epub;
-  cur.chapter=Math.max(0,Math.min(epub.spine.length-1,idx));
   const path=epub.spine[cur.chapter];
   const file=epub.zip.file(path);
   let html=file?await file.async("text"):"";
@@ -822,19 +900,24 @@ function applyReaderTheme(){
   const body=$("rbody"), div=$("epubtext");
   const themes={dark:["#0D0D0D","#F0EEE8"],light:["#F4F2EC","#252720"],sepia:["#F3E9D2","#433422"]};
   const th=themes[cur.theme]||themes.dark;
-  if(cur.kind==="epub"){ body.style.background=th[0]; if(div) div.style.color=th[1]; }
+  const reflowDiv=$("reflowtext");
+  if(isTextKind(cur.kind)||(cur.kind==="pdf"&&cur.reflow)){
+    body.style.background=th[0];
+    if(div) div.style.color=th[1];
+    if(reflowDiv) reflowDiv.style.color=th[1];
+  }
   else body.style.background="";
 }
 function updateEpubPos(){
-  if(!cur||cur.kind!=="epub") return;
-  const total=cur.epub.spine.length;
+  if(!cur||!isTextKind(cur.kind)) return;
+  const total=chapterCount();
   const max=$("rbody").scrollHeight-$("rbody").clientHeight;
   const frac=max>0?$("rbody").scrollTop/max:0;
   $("rpos").textContent=t().chapter+" "+(cur.chapter+1)+" "+t().of+" "+total+" · "+
     Math.round((cur.chapter+frac)/total*100)+"%";
   $("rzval").textContent=cur.fontSize+"px";
   updateBookmarkBtn();
-  st(cur.book.id).progress={kind:"epub",chapter:cur.chapter,chapters:total,scroll:frac};
+  st(cur.book.id).progress={kind:cur.kind,chapter:cur.chapter,chapters:total,scroll:frac};
   saveState();
 }
 let scrollTick=false;
@@ -844,18 +927,21 @@ $("rbody").addEventListener("scroll",()=>{
   setTimeout(()=>{
     scrollTick=false;
     if(!cur) return;
-    if(cur.kind==="epub") updateEpubPos();
-    else if(cur.viewMode!=="single"){
+    if(isTextKind(cur.kind)) updateEpubPos();
+    else if(cur.viewMode!=="single"&&!cur.reflow){
       const wrap=$("pdfpages"); if(!wrap) return;
       const top=$("rbody").scrollTop+80;
       let page=1;
       for(const el of wrap.children){ if(el.offsetTop<=top) page=parseInt(el.dataset.page); else break; }
-      if(page!==cur.page){ cur.page=page; updatePdfPos(); }
+      if(page!==cur.page){
+        if(page>cur.page) recordPagesTurned(cur.book.id,page-cur.page);
+        cur.page=page; updatePdfPos();
+      }
     }
   },200);
 });
 function bookmarksOf(id){ const s=st(id); if(!Array.isArray(s.bookmarks)) s.bookmarks=[]; return s.bookmarks; }
-function curPos(){ return cur.kind==="pdf"?cur.page:cur.chapter; }
+function curPos(){ return isPageKind(cur.kind)?cur.page:cur.chapter; }
 function updateBookmarkBtn(){
   if(!cur) return;
   const on=bookmarksOf(cur.book.id).includes(curPos());
@@ -871,7 +957,7 @@ $("rbookmark").onclick=()=>{
 };
 function goToPos(pos){
   closeSheet();
-  if(cur.kind==="pdf") scrollToPdfPage(pos,false);
+  if(isPageKind(cur.kind)) scrollToPdfPage(pos,false);
   else showChapter(pos);
 }
 function bookmarksHtml(){
@@ -879,7 +965,7 @@ function bookmarksHtml(){
   let html="<h4>⚑ "+t().bookmarks+"</h4>";
   if(!list.length) html+='<p class="hint">'+t().noBookmarks+"</p>";
   else html+=list.map(pos=>'<button class="tocitem" data-bm="'+pos+'">'+
-    (cur.kind==="pdf"?t().page+" "+pos:t().chapter+" "+(pos+1))+"</button>").join("");
+    posLabel(cur.kind,pos)+"</button>").join("");
   return html;
 }
 function bindBookmarks(){
@@ -888,21 +974,21 @@ function bindBookmarks(){
 // footer zoom / font controls
 function zoomStep(d){
   if(!cur) return;
-  if(cur.kind==="pdf"){
+  if(isPageKind(cur.kind)&&!cur.reflow){
     cur.zoom=Math.max(0.5,Math.min(3,Math.round((cur.zoom+d)*100)/100));
     localStorage.setItem("rzoom",cur.zoom);
     applyPdfZoom();
   }else{
     cur.fontSize=Math.max(14,Math.min(30,cur.fontSize+(d>0?1:-1)));
     localStorage.setItem("rfont",cur.fontSize);
-    const div=$("epubtext"); if(div) div.style.fontSize=cur.fontSize+"px";
-    updateEpubPos();
+    const div=$("epubtext")||$("reflowtext"); if(div) div.style.fontSize=cur.fontSize+"px";
+    if(cur.reflow) updatePdfPos(); else updateEpubPos();
   }
 }
 $("rzminus").onclick=()=>zoomStep(-0.15);
 $("rzplus").onclick=()=>zoomStep(0.15);
 $("rpos").onclick=()=>{
-  if(!cur||cur.kind!=="pdf") return;
+  if(!cur||!isPageKind(cur.kind)) return;
   openSheet("<h3>"+t().goToPage+"</h3>"+
     '<div class="gopage"><input id="gopagein" type="number" inputmode="numeric" min="1" max="'+cur.pages+'" value="'+cur.page+'">'+
     '<button id="gopagebtn">'+t().go+"</button></div>"+
@@ -916,13 +1002,13 @@ $("rpos").onclick=()=>{
 // double-tap PDF toggles zoom
 let lastTap=0;
 $("rbody").addEventListener("click",e=>{
-  if(!cur||cur.kind!=="pdf") return;
+  if(!cur||cur.kind!=="pdf"||cur.reflow) return;
   const now=Date.now();
   if(now-lastTap<320){ cur.zoom=cur.zoom>1.05?1:1.6; localStorage.setItem("rzoom",cur.zoom); applyPdfZoom(); }
   lastTap=now;
 });
-$("rprev").onclick=()=>{ if(!cur)return; cur.kind==="pdf"?pdfGo(-1):showChapter(cur.chapter-1); };
-$("rnext").onclick=()=>{ if(!cur)return; cur.kind==="pdf"?pdfGo(1):showChapter(cur.chapter+1); };
+$("rprev").onclick=()=>{ if(!cur)return; isPageKind(cur.kind)?pdfGo(-1):showChapter(cur.chapter-1); };
+$("rnext").onclick=()=>{ if(!cur)return; isPageKind(cur.kind)?pdfGo(1):showChapter(cur.chapter+1); };
 async function pdfOutlineItems(){
   try{
     const outline=await cur.doc.getOutline();
@@ -946,16 +1032,16 @@ async function pdfOutlineItems(){
 }
 $("rtoc").onclick=async ()=>{
   if(!cur) return;
-  if(cur.kind==="epub"){
+  if(isTextKind(cur.kind)){
     openSheet("<h3>"+t().contents+"</h3>"+bookmarksHtml()+
-      cur.epub.toc.map(x=>'<button class="tocitem" data-ch="'+x.chapter+'">'+esc(x.label)+"</button>").join(""));
+      curToc().map(x=>'<button class="tocitem" data-ch="'+x.chapter+'">'+esc(x.label)+"</button>").join(""));
     bindBookmarks();
     $("sheetpanel").querySelectorAll("[data-ch]").forEach(el=>el.onclick=()=>{
       closeSheet(); showChapter(parseInt(el.dataset.ch));
     });
   }else{
     openSheet("<h3>"+t().contents+'</h3><div class="loading"><div class="spin"></div></div>');
-    const outline=await pdfOutlineItems();
+    const outline=cur.kind==="pdf"?await pdfOutlineItems():null;
     if(!cur) return;
     let items="";
     if(outline){
@@ -982,7 +1068,7 @@ $("rsearchbtn").onclick=()=>{
     const results=await searchInBook(q);
     if(!results.length){ box.innerHTML='<p class="hint">'+t().noSearchResults+"</p>"; return; }
     box.innerHTML=results.map((r,i)=>'<button class="result" data-i="'+i+'"><b>'+
-      (cur.kind==="pdf"?t().page+" "+r.pos:t().chapter+" "+(r.pos+1))+"</b> — "+esc(r.snippet)+"</button>").join("");
+      posLabel(cur.kind,r.pos)+"</b> — "+esc(r.snippet)+"</button>").join("");
     box.querySelectorAll("[data-i]").forEach(el=>el.onclick=()=>goToPos(results[parseInt(el.dataset.i)].pos));
   };
   $("searchbtn").onclick=run;
@@ -991,6 +1077,7 @@ $("rsearchbtn").onclick=()=>{
 };
 async function searchInBook(q){
   const needle=q.toLowerCase(), out=[];
+  if(cur.kind==="cbz") return out;
   if(cur.kind==="pdf"){
     for(let i=1;i<=cur.pages&&out.length<50;i++){
       try{
@@ -1001,11 +1088,10 @@ async function searchInBook(q){
       }catch(e){}
     }
   }else{
-    for(let i=0;i<cur.epub.spine.length&&out.length<50;i++){
+    const parts=await bookTextParts(cur.book);
+    for(let i=0;i<parts.length&&out.length<50;i++){
       try{
-        const f=cur.epub.zip.file(cur.epub.spine[i]); if(!f) continue;
-        const doc=new DOMParser().parseFromString(await f.async("text"),"text/html");
-        const text=epubChapterText(doc).replace(/\s+/g," ");
+        const text=parts[i].text.replace(/\s+/g," ");
         const idx=text.toLowerCase().indexOf(needle);
         if(idx>=0) out.push({pos:i,snippet:text.slice(Math.max(0,idx-50),idx+q.length+70).trim()});
       }catch(e){}
@@ -1016,21 +1102,37 @@ async function searchInBook(q){
 $("rsettings").onclick=()=>{
   if(!cur) return;
   let html="<h3>"+t().readingSettings+"</h3>";
-  if(cur.kind==="epub"){
+  if(isTextKind(cur.kind)||(cur.kind==="pdf"&&cur.reflow)){
+    if(cur.kind==="pdf"){
+      html+="<h4>"+t().reflow+'</h4><p class="hint">'+t().reflowD+'</p><div class="seg">'+
+        '<button data-reflow="1" class="on">'+t().on+"</button>"+
+        '<button data-reflow="0">'+t().pageView+"</button></div>";
+    }
     html+="<h4>"+t().fontSize+' · '+cur.fontSize+'px</h4><div class="seg"><button id="fminus">A−</button><button id="fplus">A＋</button></div>';
     html+="<h4>"+t().theme+'</h4><div class="seg">'+
       ["dark","light","sepia"].map(x=>'<button data-th="'+x+'" class="'+(cur.theme===x?"on":"")+'">'+t()[x]+"</button>").join("")+"</div>";
+    html+="<h4>"+t().dictionary+'</h4><div class="seg">'+
+      '<button data-dicttap="1" class="'+(localStorage.getItem("dicttap")!=="0"?"on":"")+'">'+t().on+"</button>"+
+      '<button data-dicttap="0" class="'+(localStorage.getItem("dicttap")==="0"?"on":"")+'">'+t().off+"</button></div>"+
+      '<p class="hint">'+t().dictTap+"</p>";
   }else{
+    if(cur.kind==="pdf"){
+      html+="<h4>"+t().reflow+'</h4><p class="hint">'+t().reflowD+'</p><div class="seg">'+
+        '<button data-reflow="1">'+t().on+"</button>"+
+        '<button data-reflow="0" class="on">'+t().pageView+"</button></div>";
+    }
     html+="<h4>"+t().zoom+" · "+Math.round(cur.zoom*100)+'%</h4><div class="seg">'+
       [0.75,1,1.25,1.5,2].map(z=>'<button data-zoom="'+z+'" class="'+(Math.abs(cur.zoom-z)<0.01?"on":"")+'">'+Math.round(z*100)+"%</button>").join("")+"</div>";
     html+='<div class="seg"><button id="zminus">−</button><button id="zfit">'+t().fitWidth+'</button><button id="zplus">＋</button></div>';
     html+="<h4>"+t().viewMode+'</h4><div class="seg">'+
       '<button data-view="continuous" class="'+(cur.viewMode==="continuous"?"on":"")+'">'+t().continuous+"</button>"+
       '<button data-view="single" class="'+(cur.viewMode==="single"?"on":"")+'">'+t().singlePage+"</button></div>";
-    html+="<h4>"+t().nightMode+'</h4><div class="seg">'+
-      '<button data-night="1" class="'+(cur.night?"on":"")+'">'+t().on+"</button>"+
-      '<button data-night="0" class="'+(!cur.night?"on":"")+'">'+t().off+"</button></div>";
-    html+='<button class="rowbtn" id="zrotate">⟳ '+t().rotate+"</button>";
+    if(cur.kind==="pdf"){
+      html+="<h4>"+t().nightMode+'</h4><div class="seg">'+
+        '<button data-night="1" class="'+(cur.night?"on":"")+'">'+t().on+"</button>"+
+        '<button data-night="0" class="'+(!cur.night?"on":"")+'">'+t().off+"</button></div>";
+      html+='<button class="rowbtn" id="zrotate">⟳ '+t().rotate+"</button>";
+    }
     html+="<h4>"+t().goToPage+'</h4><div class="gopage"><input id="gopagein2" type="number" inputmode="numeric" min="1" max="'+cur.pages+'" value="'+cur.page+'">'+
       '<button id="gopagebtn2">'+t().go+"</button></div>";
   }
@@ -1038,6 +1140,13 @@ $("rsettings").onclick=()=>{
   html+='<button class="rowbtn" id="toolsearch">⌕ '+t().searchInBook+"</button>";
   html+='<button class="rowbtn" id="tooltoc">☰ '+t().contents+"</button>";
   openSheet(html);
+  $("sheetpanel").querySelectorAll("[data-reflow]").forEach(el=>el.onclick=()=>{
+    setReflow(el.dataset.reflow==="1");
+  });
+  $("sheetpanel").querySelectorAll("[data-dicttap]").forEach(el=>el.onclick=()=>{
+    localStorage.setItem("dicttap",el.dataset.dicttap);
+    $("rsettings").onclick();
+  });
   const fm=$("fminus"),fp=$("fplus");
   if(fm) fm.onclick=()=>{zoomStep(-0.15);$("rsettings").onclick();};
   if(fp) fp.onclick=()=>{zoomStep(0.15);$("rsettings").onclick();};
@@ -1275,8 +1384,8 @@ function notesMarkdown(){
   const bms=bookmarksOf(cur.book.id);
   let md="# "+titleOf(cur.book)+"\n\n";
   for(const n of list)
-    md+="## "+(cur.kind==="pdf"?t().page+" "+n.pos:t().chapter+" "+(n.pos+1))+"\n\n"+n.text+"\n\n";
-  if(bms.length) md+="## "+t().bookmarks+"\n\n"+bms.map(p=>"- "+(cur.kind==="pdf"?t().page+" "+p:t().chapter+" "+(p+1))).join("\n")+"\n";
+    md+="## "+posLabel(cur.kind,n.pos)+"\n\n"+n.text+"\n\n";
+  if(bms.length) md+="## "+t().bookmarks+"\n\n"+bms.map(p=>"- "+posLabel(cur.kind,p)).join("\n")+"\n";
   return md;
 }
 $("rnotes").onclick=()=>{
@@ -1285,9 +1394,9 @@ $("rnotes").onclick=()=>{
   let html="<h3>✎ "+t().notes+"</h3>";
   if(!list.length) html+='<p class="hint">'+t().noNotes+"</p>";
   html+=list.map((n,i)=>'<div class="notecard"><div class="np">'+
-    (cur.kind==="pdf"?t().page+" "+n.pos:t().chapter+" "+(n.pos+1))+'</div><div class="nt">'+esc(n.text)+"</div>"+
+    posLabel(cur.kind,n.pos)+'</div><div class="nt">'+esc(n.text)+"</div>"+
     '<div class="seg"><button data-notejump="'+n.pos+'">'+t().open+'</button><button data-notedel="'+i+'">'+(lang==="ar"?"حذف":"Delete")+"</button></div></div>").join("");
-  html+="<h4>"+t().addNote+" · "+(cur.kind==="pdf"?t().page+" "+cur.page:t().chapter+" "+(cur.chapter+1))+"</h4>"+
+  html+="<h4>"+t().addNote+" · "+posLabel(cur.kind,curPos())+"</h4>"+
     '<textarea class="note" id="notein" placeholder="'+t().noteHint+'"></textarea>'+
     '<button class="rowbtn" id="notesave">'+t().saveNote+"</button>";
   html+="<h4>"+t().exportMd+'</h4><div class="seg">'+
@@ -1317,10 +1426,12 @@ function bytesToBase64(bytes){
   for(let i=0;i<bytes.length;i+=chunk) bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+chunk));
   return btoa(bin);
 }
-function saveDownload(name,mime,bytes){
+let lastSave=null;
+function saveDownload(name,mime,bytes,quiet){
   if(window.Android&&Android.saveDownloadBase64){
     const where=Android.saveDownloadBase64(name,mime,bytesToBase64(bytes));
-    Android.toast(where?t().savedTo+where:t().toolFailed+name);
+    if(where) lastSave={name,where,size:bytes.length,library:false};
+    if(!quiet) Android.toast(where?t().savedTo+where:t().toolFailed+name);
     return where;
   }
   return "";
@@ -1346,13 +1457,71 @@ async function prepareSignPlaceholder(bytes,signer){
   doc.catalog.set(PDFLib.PDFName.of("AcroForm"),ctx.register(acro));
   return doc.save({useObjectStreams:false});
 }
-function saveAsBook(name,bytes){
+function saveAsBook(name,bytes,quiet){
   if(window.Android&&Android.saveBookBase64){
     const r=Android.saveBookBase64(name,bytesToBase64(bytes));
-    if(r){ refreshBooks(); Android.toast(t().toolDone); return true; }
+    if(r){
+      let id=""; try{ id=JSON.parse(r).id||""; }catch(e){}
+      lastSave={name,where:"",size:bytes.length,library:true,id};
+      refreshBooks();
+      if(!quiet) Android.toast(t().toolDone);
+      return true;
+    }
   }
-  if(window.Android) Android.toast(t().toolFailed+name);
+  if(!quiet&&window.Android) Android.toast(t().toolFailed+name);
   return false;
+}
+/* ---------- tool progress + result (clear progress, visible result place) ---------- */
+let toolRunning=false;
+function fmtSize(n){
+  if(!n&&n!==0) return "";
+  if(n<1024) return n+" B";
+  if(n<1024*1024) return Math.round(n/1024)+" KB";
+  return (n/1024/1024).toFixed(1)+" MB";
+}
+function showToolProgress(title){
+  toolRunning=true;
+  openSheet("<h3>"+esc(title)+'</h3><p class="hint" id="toolproglabel">'+esc(t().working)+
+    '</p><div class="pbar indet" id="toolprogbar"><i></i></div>');
+}
+function updateToolProgress(frac,label){
+  const bar=$("toolprogbar"),lab=$("toolproglabel");
+  if(!bar||!lab) return;
+  if(frac==null){ bar.classList.add("indet"); }
+  else{
+    bar.classList.remove("indet");
+    bar.querySelector("i").style.width=Math.max(0,Math.min(100,Math.round(frac*100)))+"%";
+  }
+  if(label) lab.textContent=label;
+}
+function showToolResult(detail){
+  toolRunning=false;
+  const r=lastSave||{};
+  let folder=r.where||"Downloads/Raff";
+  if(r.name&&folder.endsWith("/"+r.name)) folder=folder.slice(0,-(r.name.length+1));
+  const where=r.library?t().resultInLibrary:(t().resultSavedTo+" "+folder);
+  const bits=[detail,fmtSize(r.size)].filter(Boolean).join(" · ");
+  openSheet('<div class="resultbox"><div class="ok">✓</div><h3>'+esc(t().resultDone)+"</h3>"+
+    '<div class="fname" dir="auto">'+esc(r.name||"")+"</div>"+
+    '<div class="where">'+esc(where)+(bits?"<br>"+esc(bits):"")+"</div></div>"+
+    (r.library?'<button class="rowbtn" id="resultlibrary">'+esc(t().openLibrary)+"</button>":"")+
+    '<button class="rowbtn" id="resultdone">'+esc(t().done)+"</button>");
+  if($("resultlibrary")) $("resultlibrary").onclick=()=>{ closeSheet(); closeReaderToLibrary(); };
+  $("resultdone").onclick=closeSheet;
+}
+function showToolError(title,e){
+  toolRunning=false;
+  const msg=(e&&e.message)||String(e||"");
+  openSheet("<h3>"+esc(title)+'</h3><p class="hint">'+esc(t().toolFailed+msg)+"</p>"+
+    '<button class="rowbtn" id="resultdone">'+esc(t().done)+"</button>");
+  $("resultdone").onclick=closeSheet;
+  if(window.Android) Android.toast(t().toolFailed+msg);
+}
+function closeReaderToLibrary(){
+  if(cur&&$("reader").classList.contains("open")){
+    $("reader").classList.remove("open"); cur=null;
+  }
+  setScreen("library");
 }
 
 
@@ -1442,10 +1611,13 @@ async function pdfPageText(page){
   });
   return text;
 }
-async function pdfAllPagesText(id){
+async function pdfAllPagesText(id,onProg){
   const doc=await pdfjsLib.getDocument({data:await fetchBook(id)}).promise;
   const pages=[];
-  for(let i=1;i<=doc.numPages;i++) pages.push(await pdfPageText(await doc.getPage(i)));
+  for(let i=1;i<=doc.numPages;i++){
+    pages.push(await pdfPageText(await doc.getPage(i)));
+    if(onProg) onProg(i,doc.numPages);
+  }
   doc.destroy();
   return pages;
 }
@@ -1469,27 +1641,63 @@ const TOOLS=[
   ["rotate","⟳","toolRotate","toolRotateD","pdf"],
   ["deletepages","✕","toolDeletePages","toolDeletePagesD","pdf"],
   ["compress","⤓","toolCompress","toolCompressD","pdf"],
-  ["protect","🛡","toolProtect","toolProtectD","pdf"],
+  ["protect","⚿","toolProtect","toolProtectD","pdf"],
   ["pdftext","¶","toolPdfText","toolPdfTextD","pdf"],
-  ["pageimage","▣","toolPageImage","toolPageImageD","pdf"],
+  ["images","▦","toolImages","toolImagesD","pdf"],
+  ["pageimage","▣","toolPageImage","toolPageImageD","pdf","hidden"],
   ["epubtext","❡","toolEpubText","toolEpubTextD","epub"],
   ["pdfepub","❡","toolPdfEpub","toolPdfEpubD","pdf"],
-  ["pdfhtml","🌐","toolPdfHtml","toolPdfHtmlD","pdf"],
-  ["allimages","▦","toolAllImages","toolAllImagesD","pdf"],
-  ["pagesimages","▤","toolPagesImages","toolPagesImagesD","pdf"],
+  ["pdfhtml","&lt;/&gt;","toolPdfHtml","toolPdfHtmlD","pdf"],
+  ["allimages","▦","toolAllImages","toolAllImagesD","pdf","hidden"],
+  ["pagesimages","▤","toolPagesImages","toolPagesImagesD","pdf","hidden"],
   ["pagenumbers","#","toolPageNumbers","toolPageNumbersD","pdf"],
   ["metadata","✎","toolMetadata","toolMetadataD","pdf"],
   ["stamp","T","toolStamp","toolStampD","pdf"],
   ["createpdf","✚","toolCreatePdf","toolCreatePdfD",""],
   ["imagestopdf","▧","toolImagesPdf","toolImagesPdfD",""]
 ];
-function renderTools(){
-  let html="<h2 class='sec'>⚒ "+t().toolsNav+"</h2><p class='hint' style='color:var(--sec);line-height:1.7'>"+t().toolsHint+"</p>";
-  html+='<div class="toolgrid">'+TOOLS.map(x=>
+let toolQuery="";
+function normSearch(s){
+  return String(s||"").toLowerCase().replace(/[\u064B-\u0652\u0640]/g,"")
+    .replace(/[إأآ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي");
+}
+function toolMatches(x,q){
+  if(!q) return true;
+  const keys=[x[2],x[3]];
+  if(x[0]==="images") keys.push("toolPageImage","toolPageImageD","toolAllImages","toolAllImagesD","toolPagesImages","toolPagesImagesD");
+  const hay=keys.flatMap(k=>[I18N.ar[k],I18N.en[k]]).join(" ");
+  return normSearch(hay).includes(normSearch(q));
+}
+function toolGridHtml(){
+  const list=TOOLS.filter(x=>x[5]!=="hidden"&&toolMatches(x,toolQuery.trim()));
+  if(!list.length) return '<div class="empty">'+esc(t().noTools)+"</div>";
+  return '<div class="toolgrid">'+list.map(x=>
     '<button class="toolcard" data-tool="'+x[0]+'"><div class="ic">'+x[1]+'</div><div class="tt">'+t()[x[2]]+'</div><div class="td">'+t()[x[3]]+"</div></button>"
   ).join("")+"</div>";
-  $("main").innerHTML=html;
+}
+function bindToolCards(){
   $("main").querySelectorAll("[data-tool]").forEach(el=>el.onclick=()=>openTool(el.dataset.tool));
+}
+function renderTools(){
+  let html="<h2 class='sec'>⚒ "+t().toolsNav+"</h2><p class='hint' style='color:var(--sec);line-height:1.7'>"+t().toolsHint+"</p>";
+  html+='<div class="toolsearch"><input id="toolq" type="search" placeholder="'+esc(t().searchTools)+'" value="'+esc(toolQuery)+'"></div>';
+  html+='<div id="toolgridwrap">'+toolGridHtml()+"</div>";
+  $("main").innerHTML=html;
+  bindToolCards();
+  $("toolq").addEventListener("input",e=>{
+    toolQuery=e.target.value;
+    $("toolgridwrap").innerHTML=toolGridHtml();
+    bindToolCards();
+  });
+}
+/* One clear entry for the image tools: one page / selected / all. */
+function openImageOptions(onPick){
+  const opt=(kind,tt,dd)=>'<button class="rowbtn optbtn" data-imgopt="'+kind+'"><b>'+esc(tt)+"</b><span>"+esc(dd)+"</span></button>";
+  openSheet("<h3>▦ "+esc(t().toolImages)+"</h3><p class='hint'>"+esc(t().chooseImageMode)+"</p>"+
+    opt("pageimage",t().toolPageImage,t().toolPageImageD)+
+    opt("pagesimages",t().toolPagesImages,t().toolPagesImagesD)+
+    opt("allimages",t().toolAllImages,t().toolAllImagesD));
+  $("sheetpanel").querySelectorAll("[data-imgopt]").forEach(el=>el.onclick=()=>onPick(el.dataset.imgopt));
 }
 function parseRanges(str,total){
   const out=new Set();
@@ -1501,6 +1709,7 @@ function parseRanges(str,total){
   return [...out].sort((a,b)=>a-b);
 }
 function openTool(kind){
+  if(kind==="images") return openImageOptions(sub=>openTool(sub));
   if(kind==="createpdf") return openCreatePdf();
   if(kind==="imagestopdf") return openImagesPdf();
   const def=TOOLS.find(x=>x[0]===kind);
@@ -1566,17 +1775,26 @@ function toolOptions(kind,id){
 }
 async function runTool(kind,ids,opts){
   opts=opts||{};
-  openSheet('<div class="loading"><div class="spin"></div>'+t().loading+"</div>");
+  const def0=TOOLS.find(x=>x[0]===kind);
+  const title=kind==="sign"?t().toolSign:(def0?t()[def0[2]]:kind);
+  lastSave=null;
+  let detail="";
+  const pageProg=(a,b)=>updateToolProgress(b?a/b:null,
+    t().working+" "+t().page+" "+a+" "+t().of+" "+b+" · "+(b?Math.round(a/b*100):0)+"%");
+  showToolProgress(title);
   try{
     const {PDFDocument,degrees}=PDFLib;
     if(kind==="merge"){
       const out=await PDFDocument.create();
+      let mi=0;
       for(const id of ids){
         const src=await PDFDocument.load(await fetchBook(id));
         const pages=await out.copyPages(src,src.getPageIndices());
         pages.forEach(pg=>out.addPage(pg));
+        mi++; updateToolProgress(mi/ids.length,t().working+" "+mi+" "+t().of+" "+ids.length);
       }
-      closeSheet(); saveAsBook("Merged.pdf",await out.save());
+      detail=t().booksCount.replace("{n}",ids.length)+" · "+t().pagesCount.replace("{n}",out.getPageCount());
+      saveAsBook("Merged.pdf",await out.save(),true);
     }else if(kind==="split"||kind==="deletepages"){
       const b=books.find(x=>x.id===ids[0]);
       const src=await PDFDocument.load(await fetchBook(ids[0]));
@@ -1588,35 +1806,43 @@ async function runTool(kind,ids,opts){
       const out=await PDFDocument.create();
       const pages=await out.copyPages(src,keep.map(i=>i-1));
       pages.forEach(pg=>out.addPage(pg));
-      closeSheet(); saveAsBook(titleOf(b)+(kind==="split"?" (pages).pdf":" (edited).pdf"),await out.save());
+      detail=t().pagesCount.replace("{n}",keep.length);
+      saveAsBook(titleOf(b)+(kind==="split"?" (pages).pdf":" (edited).pdf"),await out.save(),true);
     }else if(kind==="rotate"){
       const b=books.find(x=>x.id===ids[0]);
       const doc=await PDFDocument.load(await fetchBook(ids[0]));
       doc.getPages().forEach(pg=>pg.setRotation(degrees((pg.getRotation().angle+opts.deg)%360)));
-      closeSheet(); saveAsBook(titleOf(b)+" (rotated).pdf",await doc.save());
+      detail=t().pagesCount.replace("{n}",doc.getPageCount());
+      saveAsBook(titleOf(b)+" (rotated).pdf",await doc.save(),true);
     }else if(kind==="compress"){
       const b=books.find(x=>x.id===ids[0]);
       const doc=await PDFDocument.load(await fetchBook(ids[0]));
-      closeSheet(); saveAsBook(titleOf(b)+" (compressed).pdf",
-        await doc.save({useObjectStreams:true}));
+      detail=t().pagesCount.replace("{n}",doc.getPageCount());
+      saveAsBook(titleOf(b)+" (compressed).pdf",
+        await doc.save({useObjectStreams:true}),true);
     }else if(kind==="pdftext"){
       const b=books.find(x=>x.id===ids[0]);
-      const pages=await pdfAllPagesText(ids[0]);
+      const pages=await pdfAllPagesText(ids[0],pageProg);
       const text=pages.map((pg,i)=>"--- "+t().page+" "+(i+1)+" ---\n"+pg).join("\n\n");
-      closeSheet();
-      saveDownload(titleOf(b)+".txt","text/plain",new TextEncoder().encode("\uFEFF"+text.trim()));
+      if(!pages.join("").trim()) throw new Error(t().emptyResult);
+      detail=t().pagesCount.replace("{n}",pages.length);
+      saveDownload(titleOf(b)+".txt","text/plain",new TextEncoder().encode("\uFEFF"+text.trim()),true);
     }else if(kind==="epubtext"){
       const b=books.find(x=>x.id===ids[0]);
       const epub=await loadEpub(ids[0]);
       const parts=[];
       for(let i=0;i<epub.spine.length;i++){
-        const f=epub.zip.file(epub.spine[i]); if(!f) continue;
-        const doc=new DOMParser().parseFromString(await f.async("text"),"text/html");
-        const ct=epubChapterText(doc);
-        if(ct) parts.push("--- "+t().chapter+" "+(i+1)+" ---\n"+ct);
+        const f=epub.zip.file(epub.spine[i]);
+        if(f){
+          const doc=new DOMParser().parseFromString(await f.async("text"),"text/html");
+          const ct=epubChapterText(doc);
+          if(ct) parts.push("--- "+t().chapter+" "+(i+1)+" ---\n"+ct);
+        }
+        pageProg(i+1,epub.spine.length);
       }
-      closeSheet();
-      saveDownload(titleOf(b)+".txt","text/plain",new TextEncoder().encode("\uFEFF"+parts.join("\n\n")));
+      if(!parts.length) throw new Error(t().emptyResult);
+      detail=t().pagesCount.replace("{n}",parts.length);
+      saveDownload(titleOf(b)+".txt","text/plain",new TextEncoder().encode("\uFEFF"+parts.join("\n\n")),true);
     }else if(kind==="pageimage"){
       const b=books.find(x=>x.id===ids[0]);
       const doc=await pdfjsLib.getDocument({data:await fetchBook(ids[0])}).promise;
@@ -1625,17 +1851,20 @@ async function runTool(kind,ids,opts){
       const vp=page.getViewport({scale:2});
       const c=document.createElement("canvas"); c.width=vp.width; c.height=vp.height;
       const cx2=srgbCtx(c); cx2.fillStyle="#ffffff"; cx2.fillRect(0,0,c.width,c.height); await page.render({canvasContext:cx2,viewport:vp,background:"rgb(255,255,255)"}).promise;
-      doc.destroy(); closeSheet();
+      doc.destroy();
       const blob=await new Promise(r=>c.toBlob(r,"image/png"));
+      if(!blob||!blob.size) throw new Error(t().zeroImages);
+      detail=t().imagesCount.replace("{n}",1)+" · "+t().page+" "+pageNum;
       saveDownload(titleOf(b)+" - "+t().page+" "+pageNum+".png","image/png",
-        new Uint8Array(await blob.arrayBuffer()));
+        new Uint8Array(await blob.arrayBuffer()),true);
     }else if(kind==="pdfepub"||kind==="pdfhtml"){
       const b=books.find(x=>x.id===ids[0]);
-      const chapters=await pdfAllPagesText(ids[0]);
+      const chapters=await pdfAllPagesText(ids[0],pageProg);
+      if(!chapters.join("").trim()) throw new Error(t().emptyResult);
+      detail=t().pagesCount.replace("{n}",chapters.length);
       const bookLang=detectTextLang(chapters.join(" "));
       const dir=bookLang==="ar"?"rtl":"ltr";
       const paras=pg=>pg.split(/\n{2,}/).map(x=>x.replace(/\n/g," ").trim()).filter(Boolean);
-      closeSheet();
       if(kind==="pdfhtml"){
         const html="\uFEFF<!doctype html><html lang=\""+bookLang+"\" dir=\""+dir+"\"><head><meta charset=\"utf-8\">"+
           "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>"+esc(titleOf(b))+"</title>"+
@@ -1643,7 +1872,7 @@ async function runTool(kind,ids,opts){
           "h2{color:#777;font-size:15px;margin-top:36px}</style></head><body><h1>"+esc(titleOf(b))+"</h1>"+
           chapters.map((c,i)=>"<h2>"+t().page+" "+(i+1)+"</h2>"+paras(c).map(x=>'<p dir="auto">'+esc(x)+"</p>").join("")).join("")+
           "</body></html>";
-        saveDownload(titleOf(b)+".html","text/html",new TextEncoder().encode(html));
+        saveDownload(titleOf(b)+".html","text/html",new TextEncoder().encode(html),true);
       }else{
         const zip=new JSZip();
         zip.file("mimetype","application/epub+zip",{compression:"STORE"});
@@ -1657,7 +1886,7 @@ async function runTool(kind,ids,opts){
         chapters.forEach((c,i)=>zip.file("OEBPS/c"+i+".xhtml",'<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml" lang="'+bookLang+'" dir="'+dir+'"><head><title>'+esc(t().page+" "+(i+1))+'</title></head><body><h2>'+esc(t().page+" "+(i+1))+"</h2>"+
           paras(c).map(x=>'<p dir="auto">'+esc(x)+"</p>").join("")+"</body></html>"));
         const blob=await zip.generateAsync({type:"blob",mimeType:"application/epub+zip"});
-        saveAsBook(titleOf(b)+".epub",new Uint8Array(await blob.arrayBuffer()));
+        saveAsBook(titleOf(b)+".epub",new Uint8Array(await blob.arrayBuffer()),true);
       }
     }else if(kind==="allimages"||kind==="pagesimages"){
       const b=books.find(x=>x.id===ids[0]);
@@ -1667,22 +1896,31 @@ async function runTool(kind,ids,opts){
         :parseRanges(opts.range,doc.numPages);
       if(!picked.length){ doc.destroy(); throw new Error(t().pagesRange); }
       const zip=new JSZip();
+      let doneImgs=0;
       for(const i of picked){
         const page=await doc.getPage(i); const vp=page.getViewport({scale:2});
         const c=document.createElement("canvas"); c.width=vp.width; c.height=vp.height;
         const cx2=srgbCtx(c); cx2.fillStyle="#ffffff"; cx2.fillRect(0,0,c.width,c.height); await page.render({canvasContext:cx2,viewport:vp,background:"rgb(255,255,255)"}).promise;
         const blob=await new Promise(r=>c.toBlob(r,"image/jpeg",0.92));
+        if(!blob||!blob.size){ doc.destroy(); throw new Error(t().zeroImages); }
         zip.file("page-"+String(i).padStart(3,"0")+".jpg",blob);
+        doneImgs++; pageProg(doneImgs,picked.length);
       }
-      doc.destroy(); closeSheet();
+      doc.destroy();
+      if(!doneImgs) throw new Error(t().zeroImages);
+      detail=t().imagesCount.replace("{n}",doneImgs);
       const blob=await zip.generateAsync({type:"blob"});
-      saveDownload(titleOf(b)+(kind==="allimages"?" - images.zip":" - pages images.zip"),"application/zip",new Uint8Array(await blob.arrayBuffer()));
+      saveDownload(titleOf(b)+(kind==="allimages"?" - images.zip":" - pages images.zip"),"application/zip",new Uint8Array(await blob.arrayBuffer()),true);
     }else if(kind==="sign"){
       const b=books.find(x=>x.id===ids[0]);
       const prepared=await prepareSignPlaceholder(await fetchBook(ids[0]),opts.signer||"Raff");
-      closeSheet();
-      const r=window.Android&&Android.signBookBase64?Android.signBookBase64(titleOf(b)+" (signed).pdf",bytesToBase64(prepared),opts.signer||"Raff"):"";
-      if(r){ refreshBooks(); Android.toast(t().toolDone); } else throw new Error(t().toolSign);
+      const signedName=titleOf(b)+" (signed).pdf";
+      const r=window.Android&&Android.signBookBase64?Android.signBookBase64(signedName,bytesToBase64(prepared),opts.signer||"Raff"):"";
+      if(r){
+        let sid=""; try{ sid=JSON.parse(r).id||""; }catch(e){}
+        lastSave={name:signedName,where:"",size:prepared.length,library:true,id:sid};
+        refreshBooks();
+      } else throw new Error(t().toolSign);
     }else if(kind==="pagenumbers"||kind==="metadata"||kind==="protect"||kind==="stamp"){
       const b=books.find(x=>x.id===ids[0]);
       const doc=await PDFDocument.load(await fetchBook(ids[0]));
@@ -1719,11 +1957,13 @@ async function runTool(kind,ids,opts){
         const x=detectTextLang(opts.stamp)==="ar"?Math.max(24,pg.getWidth()-48-w):48;
         pg.drawImage(img,{x,y:pg.getHeight()-40-h,width:w,height:h});
       }
-      closeSheet(); saveAsBook(titleOf(b)+(kind==="protect"?" (protected).pdf":" (edited).pdf"),await doc.save());
+      detail=t().pagesCount.replace("{n}",doc.getPageCount());
+      saveAsBook(titleOf(b)+(kind==="protect"?" (protected).pdf":" (edited).pdf"),await doc.save(),true);
     }
+    if(!lastSave) throw new Error(t().emptyResult);
+    showToolResult(detail);
   }catch(e){
-    closeSheet();
-    if(window.Android) Android.toast(t().toolFailed+(e.message||e));
+    showToolError(title,e);
   }
 }
 
@@ -1764,7 +2004,7 @@ async function loadImageFile(file){
 }
 function imagePickerHtml(){
   return '<input type="file" id="crfiles" accept="image/*" multiple style="display:none">'+
-    '<button class="rowbtn" id="cradd">🖼 '+t().addImages+"</button>"+
+    '<button class="rowbtn" id="cradd">▧ '+t().addImages+"</button>"+
     '<p class="hint" id="crcount"></p><div id="crthumbs" style="display:flex;gap:8px;flex-wrap:wrap"></div>';
 }
 function bindImagePicker(files){
@@ -1809,12 +2049,13 @@ function openCreatePdf(){
   $("toolrun").onclick=async ()=>{
     const title=$("crtitle").value.trim(),text=$("crtext").value;
     if(!text.trim()&&!files.length){ if(window.Android) Android.toast(t().needTextOrImages); return; }
-    openSheet('<div class="loading"><div class="spin"></div>'+t().loading+"</div>");
+    lastSave=null; showToolProgress(t().toolCreatePdf);
     try{
       const bytes=await buildCreatedPdf(title,text,files,opt);
-      closeSheet();
-      saveAsBook((title||t().toolCreatePdf).replace(/[\\/:*?"<>|]/g,"-")+".pdf",bytes);
-    }catch(e){ closeSheet(); if(window.Android) Android.toast(t().toolFailed+(e.message||e)); }
+      if(!saveAsBook((title||t().toolCreatePdf).replace(/[\\/:*?"<>|]/g,"-")+".pdf",bytes,true))
+        throw new Error(t().emptyResult);
+      showToolResult("");
+    }catch(e){ showToolError(t().toolCreatePdf,e); }
   };
 }
 async function buildCreatedPdf(title,text,files,opt){
@@ -1899,10 +2140,11 @@ function openImagesPdf(){
   bindImagePicker(files);
   $("toolrun").onclick=async ()=>{
     if(!files.length){ if(window.Android) Android.toast(t().needImages); return; }
-    openSheet('<div class="loading"><div class="spin"></div>'+t().loading+"</div>");
+    lastSave=null; showToolProgress(t().toolImagesPdf);
     try{
       const {PDFDocument}=PDFLib;
       const doc=await PDFDocument.create();
+      let imgDone=0;
       for(const f of files){
         const img=await loadImageFile(f);
         if(opt.mode==="fit"){
@@ -1920,19 +2162,22 @@ function openImagesPdf(){
           cx.drawImage(img,(c.width-dw)/2,(c.height-dh)/2,dw,dh);
           await embedCanvasPage(doc,c,595,842);
         }
+        imgDone++; updateToolProgress(imgDone/files.length,
+          t().working+" "+imgDone+" "+t().of+" "+files.length);
       }
-      closeSheet();
-      saveAsBook(t().toolImagesPdf+".pdf",await doc.save());
-    }catch(e){ closeSheet(); if(window.Android) Android.toast(t().toolFailed+(e.message||e)); }
+      if(!saveAsBook(t().toolImagesPdf+".pdf",await doc.save(),true))
+        throw new Error(t().emptyResult);
+      showToolResult(t().imagesCount.replace("{n}",files.length));
+    }catch(e){ showToolError(t().toolImagesPdf,e); }
   };
 }
 
 /* ---------- Reader book tools (convert/edit inside the open book) ---------- */
 function readerToolLists(){
-  const pdfTools=["pdftext","pdfepub","pdfhtml","pageimage","allimages","pagesimages","split","deletepages","rotate","compress","pagenumbers","metadata","protect","stamp"];
+  const pdfTools=["pdftext","pdfepub","pdfhtml","images","split","deletepages","rotate","compress","pagenumbers","metadata","protect","stamp"];
   const epubTools=["epubtext"];
-  const list=(cur.kind==="pdf"?pdfTools:epubTools).map(k=>TOOLS.find(x=>x[0]===k)).filter(Boolean);
-  const conv=list.filter(x=>["pdftext","pdfepub","pdfhtml","pageimage","allimages","pagesimages","epubtext"].includes(x[0]));
+  const list=(cur.kind==="pdf"?pdfTools:cur.kind==="epub"?epubTools:[]).map(k=>TOOLS.find(x=>x[0]===k)).filter(Boolean);
+  const conv=list.filter(x=>["pdftext","pdfepub","pdfhtml","images","epubtext"].includes(x[0]));
   const edit=list.filter(x=>!conv.includes(x));
   return {conv,edit};
 }
@@ -1942,8 +2187,14 @@ function readerToolBtn(x){
 function bindReaderToolButtons(){
   const id=cur.book.id;
   $("sheetpanel").querySelectorAll("[data-rtool]").forEach(el=>el.onclick=()=>{
-    optsPage=cur.kind==="pdf"?cur.page:1;
-    if(["split","deletepages","pagesimages","pageimage","rotate","stamp","metadata","protect"].includes(el.dataset.rtool))
+    optsPage=isPageKind(cur.kind)?cur.page:1;
+    if(el.dataset.rtool==="images"){
+      openImageOptions(sub=>{
+        if(sub==="allimages") runTool(sub,[id],{});
+        else toolOptions(sub,id);
+      });
+    }
+    else if(["split","deletepages","pagesimages","pageimage","rotate","stamp","metadata","protect"].includes(el.dataset.rtool))
       toolOptions(el.dataset.rtool,id);
     else runTool(el.dataset.rtool,[id],{page:optsPage});
   });
@@ -1952,8 +2203,9 @@ function openReaderTools(){
   if(!cur) return;
   const {conv,edit}=readerToolLists();
   openSheet("<h3>⚒ "+t().readerTools+"</h3><p class='hint'>"+esc(titleOf(cur.book))+"</p>"+
-    "<h4>"+t().convert+"</h4>"+conv.map(readerToolBtn).join("")+
-    (edit.length?"<h4>"+t().editTools+"</h4>"+edit.map(readerToolBtn).join(""):""));
+    (conv.length?"<h4>"+t().convert+"</h4>"+conv.map(readerToolBtn).join(""):"")+
+    (edit.length?"<h4>"+t().editTools+"</h4>"+edit.map(readerToolBtn).join(""):"")+
+    (!conv.length&&!edit.length?'<p class="hint">'+esc(t().cbzNoText)+"</p>":""));
   bindReaderToolButtons();
 }
 $("rtools").onclick=openReaderTools;
@@ -1966,16 +2218,974 @@ $("rmenu").onclick=()=>{
    "<button class='rowbtn' data-m='search'>⌕ "+t().searchInBook+"</button>"+
    "<button class='rowbtn' data-m='toc'>☰ "+t().contents+"</button>"+
    "<button class='rowbtn' data-m='aa'>Aa "+t().readingSettings+"</button>"+
-   "<h4>"+t().convert+"</h4>"+conv.map(readerToolBtn).join("")+
+   (cur.kind!=="cbz"?"<button class='rowbtn' data-m='listen'>🔊 "+t().listen+" — "+t().listenD+"</button>":"")+
+   "<button class='rowbtn' data-m='dict'>📖 "+t().dictionary+"</button>"+
+   (cur.kind==="pdf"?"<button class='rowbtn' data-m='reflow'>☰ "+(cur.reflow?t().pageView:t().reflow)+" — "+t().reflowD+"</button>":"")+
+   (conv.length?"<h4>"+t().convert+"</h4>"+conv.map(readerToolBtn).join(""):"")+
    (edit.length?"<h4>"+t().editTools+"</h4>"+edit.map(readerToolBtn).join(""):""));
   $("sheetpanel").querySelectorAll("[data-m]").forEach(el=>el.onclick=()=>{
     if(el.dataset.m==="search")$("rsearchbtn").click();
     else if(el.dataset.m==="toc")$("rtoc").click();
     else if(el.dataset.m==="aa")$("rsettings").click();
+    else if(el.dataset.m==="listen")openListen();
+    else if(el.dataset.m==="dict")openDictionary("");
+    else if(el.dataset.m==="reflow")setReflow(!cur.reflow);
   });
   bindReaderToolButtons();
 };
 
+
+
+/* ---------- Local features: formats, reflow, dictionary, TTS, stats,
+   search across all books. Everything here runs on the device: no network
+   is used by any of it (dictionary data is bundled below, TTS uses the
+   phone's own voices through the Android bridge / Web Speech). ---------- */
+Object.assign(I18N.ar,{
+  cbz:"CBZ",mobi:"MOBI",txt:"TXT",stats:"إحصائياتي",
+  searchAllBooks:"في كل الكتب",searchAllTitle:"بحث في نصوص كل الكتب",
+  searchAllHint:"اكتب كلمة وهندور في نص كل كتاب في مكتبتك…",
+  searchAllNote:"البحث بيتم على فونك بس. كتب CBZ صور، فمفيهاش نص يتبحث فيه.",
+  searchingBook:"بندور في كتاب {i} من {n}",matchesIn:"{n} نتيجة في {b} كتاب",
+  reflow:"وضع إعادة التدفق",reflowD:"نص الصفحة بخط كبير على قد الشاشة، من غير تكبير وتصغير",
+  pageView:"عرض الصفحة الأصلي",reflowEmpty:"الصفحة دي مفيهاش نص قابل للاستخراج (غالبًا صورة ممسوحة). ارجع لعرض الصفحة الأصلي عشان تشوفها.",
+  listen:"استمع",listenD:"قراءة صوتية بأصوات فونك، من غير نت",
+  listenPlay:"تشغيل",listenPause:"إيقاف مؤقت",listenResume:"كمّل",listenStop:"إيقاف",
+  listenRate:"سرعة الصوت",listenVoice:"الصوت",listenVoiceDefault:"الصوت الافتراضي",listenAuto:"كمّل للصفحة/الفصل اللي بعده",
+  listenNoVoice:"فونك ما فيهوش صوت للغة دي لسه. نزّل صوت من إعدادات تحويل النص لكلام في الفون، وبعدين ارجع.",
+  listenOpenSettings:"افتح إعدادات الصوت",listenChunk:"جزء {i} من {n}",
+  listenFailed:"الصوت وقف: ",listenReady:"جاهز للاستماع من هنا",
+  dictionary:"القاموس",dictHint:"اكتب كلمة عربي أو إنجليزي…",dictLook:"ابحث",
+  dictNotFound:"الكلمة دي مش في القاموس المحلي لسه.",
+  dictOfflineNote:"قاموس محلي جوه رَفّ، بيشتغل من غير نت. اضغط على أي كلمة وانت بتقرأ نص أو في وضع إعادة التدفق.",
+  dictSuggestions:"قريب منها:",dictTap:"الضغط على الكلمة يفتح القاموس",copyWord:"انسخ",
+  statsTitle:"إحصائيات القراءة",statsNote:"كلها محلية على فونك، ما بتطلعش بره رَفّ أبدًا.",
+  statsToday:"النهاردة",statsTotal:"إجمالي وقت القراءة",statsPages:"صفحات عدّيت عليها",
+  statsChapters:"فصول كمّلتها",statsStreak:"أيام قراءة ورا بعض",statsBooks:"كتب فتحتها",
+  statsFinished:"كتب خلصتها",statsLast7:"آخر ٧ أيام",statsByBook:"أكتر كتب قضيت معاها وقت",
+  statsEmpty:"لسه ما قرأتش حاجة. افتح كتاب وابدأ، وإحصائياتك هتظهر هنا.",
+  statsSessions:"جلسات قراءة",dayUnit:"يوم",
+  mobiHuffman:"ملف MOBI ده مضغوط بطريقة Huffman اللي رَفّ لسه ما بيدعمهاش على الفون. جرّب نسخة EPUB أو TXT من نفس الكتاب.",
+  cbzNoText:"كتاب صور (CBZ)، مفيهوش نص.",
+  part:"جزء",listenWord:"استمع للكلمة"
+});
+Object.assign(I18N.en,{
+  cbz:"CBZ",mobi:"MOBI",txt:"TXT",stats:"Stats",
+  searchAllBooks:"In all books",searchAllTitle:"Search the text of all books",
+  searchAllHint:"Type a word and we search inside every book in your library…",
+  searchAllNote:"Search runs on your phone only. CBZ books are images, so they have no text to search.",
+  searchingBook:"Searching book {i} of {n}",matchesIn:"{n} result(s) in {b} book(s)",
+  reflow:"Reflow reading mode",reflowD:"The page text in a large font fitted to your screen, no pinching",
+  pageView:"Original page view",reflowEmpty:"This page has no extractable text (probably a scanned image). Go back to the original page view to see it.",
+  listen:"Listen",listenD:"Read aloud with your phone's own voices, no internet",
+  listenPlay:"Play",listenPause:"Pause",listenResume:"Resume",listenStop:"Stop",
+  listenRate:"Voice speed",listenVoice:"Voice",listenVoiceDefault:"Default voice",listenAuto:"Continue to the next page/chapter",
+  listenNoVoice:"Your phone has no voice for this language yet. Download one in the phone's text-to-speech settings, then come back.",
+  listenOpenSettings:"Open voice settings",listenChunk:"Part {i} of {n}",
+  listenFailed:"Voice stopped: ",listenReady:"Ready to listen from here",
+  dictionary:"Dictionary",dictHint:"Type an Arabic or English word…",dictLook:"Look up",
+  dictNotFound:"That word is not in the local dictionary yet.",
+  dictOfflineNote:"A local dictionary inside Raff, works with no internet. Tap any word while reading text or in reflow mode.",
+  dictSuggestions:"Close to it:",dictTap:"Tapping a word opens the dictionary",copyWord:"Copy",
+  statsTitle:"Reading stats",statsNote:"All local on your phone; they never leave Raff.",
+  statsToday:"Today",statsTotal:"Total reading time",statsPages:"Pages you turned",
+  statsChapters:"Chapters you finished",statsStreak:"Reading days in a row",statsBooks:"Books you opened",
+  statsFinished:"Books you finished",statsLast7:"Last 7 days",statsByBook:"Books you spent the most time with",
+  statsEmpty:"You have not read anything yet. Open a book and start; your stats will appear here.",
+  statsSessions:"Reading sessions",dayUnit:"day(s)",
+  mobiHuffman:"This MOBI file uses Huffman compression, which Raff does not support on the phone yet. Try an EPUB or TXT copy of the same book.",
+  cbzNoText:"A comic book (CBZ); it has no text.",
+  part:"Part",listenWord:"Listen to the word"
+});
+
+function bookKind(id){
+  const m=String(id||"").toLowerCase().match(/\.(pdf|epub|cbz|mobi|txt)$/);
+  return m?m[1]:"pdf";
+}
+function isPageKind(k){ return k==="pdf"||k==="cbz"; }
+function isTextKind(k){ return k==="epub"||k==="txt"||k==="mobi"; }
+function posLabel(kind,pos){
+  return isPageKind(kind)?t().page+" "+pos:t().chapter+" "+(pos+1);
+}
+function chapterCount(){
+  if(!cur) return 0;
+  if(cur.epub) return cur.epub.spine.length;
+  if(cur.textBook) return cur.textBook.chapters.length;
+  return 0;
+}
+function curToc(){
+  if(cur&&cur.epub) return cur.epub.toc;
+  if(cur&&cur.textBook) return cur.textBook.toc;
+  return [];
+}
+
+/* ---------- TXT / MOBI ---------- */
+function decodeTextBytes(buf){
+  const b=new Uint8Array(buf);
+  if(b[0]===0xEF&&b[1]===0xBB&&b[2]===0xBF) return new TextDecoder("utf-8").decode(b.subarray(3));
+  if(b[0]===0xFF&&b[1]===0xFE) return new TextDecoder("utf-16le").decode(b.subarray(2));
+  if(b[0]===0xFE&&b[1]===0xFF) return new TextDecoder("utf-16be").decode(b.subarray(2));
+  try{ return new TextDecoder("utf-8",{fatal:true}).decode(b); }
+  catch(e){
+    // Arabic Windows text files are usually windows-1256.
+    try{ return new TextDecoder("windows-1256").decode(b); }
+    catch(e2){ return new TextDecoder("utf-8").decode(b); }
+  }
+}
+function parasToHtml(paras){
+  return paras.map(p=>'<p dir="auto">'+esc(p)+"</p>").join("");
+}
+function splitPlainText(text){
+  const lines=String(text||"").replace(/\r\n?/g,"\n").split("\n");
+  const headRe=/^(الفصل|فصل|الباب|باب|الجزء|جزء|chapter|part|book)(?=\s|$).{0,60}$/i;
+  const chapters=[]; let label=null, buf=[];
+  const flush=()=>{
+    const body=buf.join("\n").trim();
+    if(body||label) chapters.push({label:label||(t().chapter+" "+(chapters.length+1)),
+      paras:body.split(/\n{2,}/).map(x=>x.replace(/\n/g," ").trim()).filter(Boolean)});
+    buf=[];
+  };
+  for(const line of lines){
+    const s=line.trim();
+    const md=s.match(/^#{1,3}\s+(.+)$/);
+    if(md||(s&&s.length<=70&&headRe.test(s))){
+      flush(); label=(md?md[1]:s).trim();
+    }else buf.push(line);
+  }
+  flush();
+  // No headings: chunk long text at paragraph boundaries so navigation,
+  // search and listening still work chapter by chapter.
+  if(chapters.length===1&&chapters[0].paras.join(" ").length>7000){
+    const paras=chapters[0].paras, out=[]; let curP=[], len=0;
+    for(const p of paras){
+      curP.push(p); len+=p.length;
+      if(len>6000){ out.push(curP); curP=[]; len=0; }
+    }
+    if(curP.length) out.push(curP);
+    return out.map((ps,i)=>({label:t().part+" "+(i+1),html:parasToHtml(ps)}));
+  }
+  return chapters.filter(c=>c.paras.length)
+    .map(c=>({label:c.label,html:parasToHtml(c.paras)}));
+}
+function palmdocDecompress(data){
+  const out=[];
+  let i=0;
+  while(i<data.length){
+    const b=data[i++];
+    if(b===0){ out.push(0); }
+    else if(b<=8){ for(let j=0;j<b&&i<data.length;j++) out.push(data[i++]); }
+    else if(b<=0x7f){ out.push(b); }
+    else if(b<=0xbf){
+      if(i>=data.length) break;
+      const v=(b<<8)|data[i++];
+      const dist=(v>>3)&0x7ff, len=(v&7)+3;
+      let start=out.length-dist;
+      for(let j=0;j<len;j++) out.push(out[start++]);
+    }else{ out.push(0x20); out.push(b^0x80); }
+  }
+  return new Uint8Array(out);
+}
+function mobiHtmlToChapters(html){
+  const cleaned=String(html||"")
+    .replace(/<mbp:pagebreak[^>]*>/gi,'<hr data-raff-pb="1">')
+    .replace(/<script[\s\S]*?<\/script>/gi,"")
+    .replace(/<style[\s\S]*?<\/style>/gi,"");
+  const doc=new DOMParser().parseFromString(cleaned,"text/html");
+  const chapters=[]; let label=null, paras=[];
+  const flush=()=>{
+    const ps=paras.map(x=>x.trim()).filter(Boolean);
+    if(ps.length) chapters.push({label:label||(t().chapter+" "+(chapters.length+1)),
+      html:parasToHtml(ps)});
+    paras=[];
+  };
+  const blocks=doc.body?doc.body.querySelectorAll("h1,h2,h3,p,li,blockquote,hr,div"):[] ;
+  let sawBlock=false;
+  blocks.forEach(el=>{
+    const tag=el.tagName.toLowerCase();
+    if(tag==="hr"&&el.dataset.raffPb){ flush(); label=null; sawBlock=true; return; }
+    if(tag==="div"&&el.querySelector("p,h1,h2,h3,li,blockquote")) return;
+    const txt=(el.textContent||"").replace(/\s+/g," ").trim();
+    if(!txt) return;
+    sawBlock=true;
+    if(tag==="h1"||tag==="h2"){ flush(); label=txt; paras.push(txt); }
+    else paras.push(txt);
+  });
+  flush();
+  if(!sawBlock||!chapters.length){
+    const txt=doc.body?doc.body.textContent:"";
+    return splitPlainText(txt);
+  }
+  return chapters;
+}
+async function parseMobi(buf){
+  const dv=new DataView(buf), u8=new Uint8Array(buf);
+  const u16=o=>dv.getUint16(o), u32=o=>dv.getUint32(o);
+  const nRec=u16(76), offsets=[];
+  for(let i=0;i<nRec;i++) offsets.push(u32(78+i*8));
+  const rec=i=>u8.subarray(offsets[i], i+1<nRec?offsets[i+1]:u8.length);
+  const r0=rec(0), r0dv=new DataView(buf,offsets[0],r0.length);
+  const compression=r0dv.getUint16(0), textLen=r0dv.getUint32(4),
+        recCount=r0dv.getUint16(8);
+  let title="", author="", encoding="utf-8", coverUrl=null;
+  const isMobi=r0.length>20&&String.fromCharCode(...r0.subarray(16,20))==="MOBI";
+  if(isMobi){
+    const headerLen=r0dv.getUint32(20), encCode=r0dv.getUint32(28);
+    encoding=encCode===1252?"windows-1252":"utf-8";
+    const nameOff=r0dv.getUint32(16+68), nameLen=r0dv.getUint32(16+72);
+    if(nameOff&&nameLen&&nameOff+nameLen<=r0.length)
+      title=new TextDecoder(encoding).decode(r0.subarray(nameOff,nameOff+nameLen)).trim();
+    const firstImage=r0dv.getUint32(16+92);
+    const exthFlags=r0dv.getUint32(16+112);
+    let coverOffset=null;
+    if(exthFlags&0x40){
+      let p=16+headerLen;
+      if(String.fromCharCode(...r0.subarray(p,p+4))==="EXTH"){
+        const exthLen=r0dv.getUint32(p+4), count=r0dv.getUint32(p+8);
+        p+=12;
+        for(let i=0;i<count&&p+8<=16+headerLen+exthLen;i++){
+          const type=r0dv.getUint32(p), len=r0dv.getUint32(p+4);
+          if(len<8) break;
+          const val=r0.subarray(p+8,p+len);
+          if(type===100) author=new TextDecoder(encoding).decode(val).trim();
+          if(type===503) title=new TextDecoder(encoding).decode(val).trim()||title;
+          if(type===201&&val.length>=4) coverOffset=new DataView(val.buffer,val.byteOffset).getUint32(0);
+          p+=len;
+        }
+      }
+    }
+    if(coverOffset!=null&&firstImage!==0xFFFFFFFF&&firstImage+coverOffset<nRec){
+      const img=rec(firstImage+coverOffset);
+      coverUrl=URL.createObjectURL(new Blob([img],{type:"image/jpeg"}));
+    }
+  }
+  if(compression===17480) throw new Error(t().mobiHuffman);
+  const parts=[]; let total=0;
+  for(let i=1;i<=recCount&&i<nRec;i++){
+    const raw=rec(i);
+    const data=compression===2?palmdocDecompress(raw):raw;
+    parts.push(data); total+=data.length;
+  }
+  const all=new Uint8Array(total); let at=0;
+  for(const p of parts){ all.set(p,at); at+=p.length; }
+  const html=new TextDecoder(encoding).decode(all.subarray(0,textLen||total));
+  const chapters=mobiHtmlToChapters(html);
+  if(!chapters.length) throw new Error(t().emptyResult);
+  return {title,author,lang:detectTextLang(html),chapters,
+    toc:chapters.map((c,i)=>({label:c.label,chapter:i})),coverUrl};
+}
+async function loadTextBook(b){
+  const data=await fetchBook(b.id), kind=bookKind(b.id);
+  if(kind==="mobi") return parseMobi(data);
+  const text=decodeTextBytes(data);
+  const chapters=splitPlainText(text);
+  if(!chapters.length) throw new Error(t().emptyResult);
+  return {title:"",author:"",lang:detectTextLang(text),chapters,
+    toc:chapters.map((c,i)=>({label:c.label,chapter:i})),coverUrl:null};
+}
+async function openTextBook(b){
+  cur.textBook=await loadTextBook(b);
+  const saved=st(b.id).progress;
+  cur.chapter=(saved&&saved.kind===cur.kind)?Math.min(saved.chapter,cur.textBook.chapters.length-1):0;
+  cur.savedScroll=(saved&&saved.scroll)||0;
+  await showChapter(cur.chapter,true);
+}
+
+/* ---------- CBZ ---------- */
+async function loadCbz(id){
+  const zip=await JSZip.loadAsync(await fetchBook(id));
+  const names=Object.keys(zip.files).filter(n=>
+    !zip.files[n].dir&&/\.(jpe?g|png|gif|webp|bmp)$/i.test(n)&&
+    !n.startsWith("__MACOSX/")&&!n.split("/").pop().startsWith("."));
+  names.sort((a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:"base"}));
+  let title="",author="";
+  const info=Object.keys(zip.files).find(n=>/comicinfo\.xml$/i.test(n));
+  if(info){
+    try{
+      const x=xml(await zip.file(info).async("text"));
+      title=(x.querySelector("Title")||{}).textContent||"";
+      author=(x.querySelector("Writer")||{}).textContent||"";
+    }catch(e){}
+  }
+  return {zip,names,title:title.trim(),author:author.trim()};
+}
+async function openCbz(b){
+  cur.cbz=await loadCbz(b.id);
+  cur.pages=cur.cbz.names.length;
+  if(!cur.pages) throw new Error(t().emptyResult);
+  const saved=st(b.id).progress;
+  cur.page=(saved&&saved.kind==="cbz")?Math.min(saved.page,cur.pages):1;
+  buildPageShell();
+  layoutPdfPages();
+  observePages(renderCbzPage);
+  scrollToPdfPage(cur.page,false);
+  updatePdfPos();
+}
+async function renderCbzPage(num,el){
+  if(el.dataset.done||el.dataset.busy) return;
+  el.dataset.busy="1";
+  try{
+    const name=cur.cbz.names[num-1];
+    const raw=await cur.cbz.zip.file(name).async("arraybuffer");
+    const ext=(name.split(".").pop()||"").toLowerCase();
+    const mime={png:"image/png",jpg:"image/jpeg",jpeg:"image/jpeg",gif:"image/gif",webp:"image/webp",bmp:"image/bmp"}[ext]||"image/jpeg";
+    const url=URL.createObjectURL(new Blob([raw],{type:mime}));
+    cur.blobUrls=cur.blobUrls||[]; cur.blobUrls.push(url);
+    const img=document.createElement("img");
+    img.src=url; img.alt=t().page+" "+num;
+    img.style.cssText="display:block;width:100%;height:auto";
+    el.style.minHeight="0"; el.appendChild(img); el.dataset.done="1";
+  }catch(e){}
+  delete el.dataset.busy;
+}
+function buildPageShell(){
+  const wrap=document.createElement("div"); wrap.id="pdfpages";
+  if(cur.night&&cur.kind==="pdf") wrap.classList.add("night");
+  $("rbody").innerHTML=""; $("rbody").appendChild(wrap);
+  for(let i=1;i<=cur.pages;i++){
+    const d=document.createElement("div"); d.className="pg"; d.dataset.page=i;
+    wrap.appendChild(d);
+  }
+  return wrap;
+}
+function observePages(renderFn){
+  if(cur.observer) cur.observer.disconnect();
+  cur.observer=new IntersectionObserver(entries=>{
+    entries.forEach(en=>{
+      if(en.isIntersecting) renderFn(parseInt(en.target.dataset.page),en.target);
+    });
+  },{root:$("rbody"),threshold:0.2});
+  document.querySelectorAll("#pdfpages .pg").forEach(d=>cur.observer.observe(d));
+}
+
+/* ---------- PDF reflow ---------- */
+async function renderReflowPage(page){
+  cur.page=Math.max(1,Math.min(cur.pages,page));
+  $("rbody").innerHTML='<div class="loading"><div class="spin"></div>'+t().loading+"</div>";
+  cur.pageTextCache=cur.pageTextCache||{};
+  let text=cur.pageTextCache[cur.page];
+  if(text==null){
+    text=await pdfPageText(await cur.doc.getPage(cur.page));
+    cur.pageTextCache[cur.page]=text;
+  }
+  if(!cur||!cur.reflow) return;
+  const div=document.createElement("div"); div.id="reflowtext";
+  const isAr=detectTextLang(text)==="ar";
+  div.dir=isAr?"rtl":"ltr";
+  div.style.fontSize=cur.fontSize+"px";
+  const paras=text.split(/\n{2,}/).map(x=>x.replace(/\n/g," ").trim()).filter(Boolean);
+  div.innerHTML='<div class="reflowpage">'+esc(t().page+" "+cur.page+" "+t().of+" "+cur.pages)+"</div>"+
+    (paras.length?parasToHtml(paras)
+      :'<p dir="auto">'+esc(t().reflowEmpty)+"</p>"+
+       '<button class="rowbtn" id="reflowback">'+esc(t().pageView)+"</button>");
+  $("rbody").innerHTML=""; $("rbody").appendChild(div);
+  applyReaderTheme();
+  $("rbody").scrollTop=0;
+  const back=$("reflowback");
+  if(back) back.onclick=()=>setReflow(false);
+  updatePdfPos();
+}
+function setReflow(on){
+  if(!cur||cur.kind!=="pdf") return;
+  cur.reflow=!!on;
+  localStorage.setItem("pdfreflow",on?"1":"0");
+  closeSheet();
+  if(cur.reflow){
+    if(cur.observer) cur.observer.disconnect();
+    renderReflowPage(cur.page);
+  }else{
+    buildPdfPages();
+    scrollToPdfPage(cur.page,false);
+  }
+}
+
+
+/* ---------- Offline dictionary (bundled data, no network) ---------- */
+const DICT_RAW="book=كتاب;page=صفحة;chapter=فصل;word=كلمة;letter=حرف;story=قصة;novel=رواية;author=مؤلف;reader=قارئ;reading=قراءة;library=مكتبة;title=عنوان;cover=غلاف;paper=ورق;pen=قلم;ink=حبر;note=ملاحظة;sign=لافتة;signal=إشارة;door=باب;key=مفتاح;handle=مقبض;window=نافذة;room=غرفة;house=بيت;home=منزل;building=مبنى;wall=حائط;floor=أرضية;roof=سقف;stairs=سلالم;street=شارع;city=مدينة;town=بلدة;village=قرية;country=بلد;world=عالم;place=مكان;way=طريق;road=طريق;bridge=جسر;harbor=ميناء;sea=بحر;river=نهر;water=ماء;light=ضوء;dark=ظلام;night=ليل;morning=صباح;day=يوم;evening=مساء;time=وقت;year=سنة;month=شهر;week=أسبوع;hour=ساعة;minute=دقيقة;moment=لحظة;today=اليوم;tomorrow=غدا;yesterday=أمس;man=رجل;woman=امرأة;boy=ولد;girl=بنت;child=طفل;people=ناس;person=شخص;friend=صديق;father=أب;mother=أم;brother=أخ;sister=أخت;family=عائلة;name=اسم;hand=يد;eye=عين;head=رأس;face=وجه;heart=قلب;voice=صوت;body=جسم;mind=عقل;life=حياة;death=موت;love=حب;fear=خوف;hope=أمل;dream=حلم;truth=حقيقة;lie=كذبة;question=سؤال;answer=جواب;idea=فكرة;thought=فكرة;memory=ذاكرة;language=لغة;meaning=معنى;design=تصميم;product=منتج;user=مستخدم;screen=شاشة;button=زر;tool=أداة;work=عمل;job=وظيفة;money=مال;price=سعر;market=سوق;shop=محل;school=مدرسة;student=طالب;teacher=معلم;lesson=درس;exam=امتحان;test=اختبار;result=نتيجة;problem=مشكلة;solution=حل;reason=سبب;error=خطأ;mistake=غلطة;choice=اختيار;decision=قرار;plan=خطة;goal=هدف;success=نجاح;failure=فشل;beginning=بداية;end=نهاية;middle=وسط;part=جزء;whole=كل;thing=شيء;things=أشياء;object=شيء;example=مثال;rule=قاعدة;law=قانون;system=نظام;order=ترتيب;shape=شكل;color=لون;size=حجم;number=رقم;image=صورة;picture=صورة;sound=صوت;music=موسيقى;food=طعام;bread=خبز;coffee=قهوة;tea=شاي;table=طاولة;chair=كرسي;bed=سرير;bag=حقيبة;phone=هاتف;computer=حاسوب;car=سيارة;train=قطار;ship=سفينة;boat=قارب;tree=شجرة;flower=زهرة;sun=شمس;moon=قمر;star=نجمة;sky=سماء;earth=أرض;fire=نار;wind=ريح;rain=مطر;winter=شتاء;summer=صيف;spring=ربيع;autumn=خريف;king=ملك;queen=ملكة;soldier=جندي;army=جيش;war=حرب;peace=سلام;power=قوة;force=قوة;energy=طاقة;health=صحة;doctor=طبيب;hospital=مستشفى;medicine=دواء;pain=ألم;hunger=جوع;thirst=عطش;sleep=نوم;wake=استيقاظ;walk=مشي;run=جري;travel=سفر;journey=رحلة;map=خريطة;north=شمال;south=جنوب;east=شرق;west=غرب;left=يسار;right=يمين;front=أمام;back=خلف;inside=داخل;outside=خارج;above=فوق;below=تحت;near=قريب;far=بعيد;here=هنا;there=هناك;where=أين;when=متى;why=لماذا;how=كيف;what=ماذا;who=من;which=أي;every=كل;each=كل;all=كل;some=بعض;many=كثير;few=قليل;much=كثير;more=أكثر;less=أقل;most=معظم;other=آخر;another=آخر;same=نفس;different=مختلف;new=جديد;old=قديم;young=شاب;big=كبير;small=صغير;long=طويل;short=قصير;high=عالي;low=منخفض;good=جيد;bad=سيئ;beautiful=جميل;ugly=قبيح;easy=سهل;difficult=صعب;hard=صعب;simple=بسيط;clear=واضح;strange=غريب;important=مهم;possible=ممكن;impossible=مستحيل;necessary=ضروري;true=صحيح;false=خاطئ;wrong=خاطئ;happy=سعيد;sad=حزين;angry=غاضب;afraid=خائف;tired=متعب;hungry=جائع;ready=جاهز;free=حر;busy=مشغول;quiet=هادئ;loud=عالي;fast=سريع;slow=بطيء;strong=قوي;weak=ضعيف;heavy=ثقيل;lightweight=خفيف;hot=حار;cold=بارد;warm=دافئ;bright=مشرق;darkness=ظلام;clean=نظيف;dirty=متسخ;full=مليء;empty=فارغ;open=مفتوح;closed=مغلق;locked=مقفل;broken=مكسور;safe=آمن;dangerous=خطر;careful=حذر;kind=لطيف;cruel=قاسي;wise=حكيم;foolish=أحمق;clever=ذكي;stupid=غبي;rich=غني;poor=فقير;famous=مشهور;unknown=مجهول;known=معروف;secret=سر;hidden=مخفي;visible=ظاهر;invisible=مخفي;first=أول;second=ثاني;third=ثالث;last=أخير;next=التالي;previous=السابق;early=مبكر;late=متأخر;always=دائما;never=أبدا;often=غالبا;sometimes=أحيانا;now=الآن;then=ثم;soon=قريبا;already=بالفعل;still=ما زال;again=مرة أخرى;once=مرة;twice=مرتين;very=جدا;really=حقا;perhaps=ربما;maybe=ربما;surely=بالتأكيد;almost=تقريبا;exactly=بالضبط;together=معا;alone=وحيد;only=فقط;even=حتى;also=أيضا;however=لكن;because=لأن;therefore=لذلك;although=رغم;if=إذا;but=لكن;and=و;or=أو;without=بدون;with=مع;between=بين;through=عبر;before=قبل;after=بعد;during=أثناء;until=حتى;since=منذ;about=حول;against=ضد;under=تحت;over=فوق;into=إلى داخل;from=من;to=إلى;at=في;in=في;on=على;by=بواسطة;for=لأجل;read=قرأ;write=كتب;speak=تكلم;say=قال;tell=أخبر;ask=سأل;listen=استمع;hear=سمع;see=رأى;look=نظر;watch=شاهد;know=عرف;think=فكر;believe=آمن;understand=فهم;learn=تعلم;teach=علّم;remember=تذكر;forget=نسي;want=أراد;need=احتاج;like=أحب;hate=كره;wish=تمنى;try=حاول;begin=بدأ;start=بدأ;finish=أنهى;stop=توقف;continue=استمر;close=أغلق;push=دفع;pull=شد;take=أخذ;give=أعطى;bring=أحضر;carry=حمل;put=وضع;keep=احتفظ;leave=ترك;come=جاء;go=ذهب;arrive=وصل;return=عاد;enter=دخل;exit=خرج;stand=وقف;sit=جلس;wait=انتظر;meet=قابل;help=ساعد;make=صنع;build=بنى;create=أنشأ;use=استخدم;play=لعب;eat=أكل;drink=شرب;live=عاش;die=مات;kill=قتل;save=أنقذ;find=وجد;lose=فقد;search=بحث;choose=اختار;decide=قرر;change=غيّر;move=تحرك;turn=دار;fall=سقط;rise=ارتفع;grow=نما;cut=قطع;break=كسر;fix=أصلح;draw=رسم;sing=غنى;laugh=ضحك;cry=بكى;smile=ابتسم;feel=شعر;touch=لمس;hold=أمسك;throw=رمى;catch=أمسك;show=أظهر;hide=أخفى;appear=ظهر;disappear=اختفى;happen=حدث;become=أصبح;seem=بدا;mean=عنى;call=نادى;send=أرسل;receive=استقبل;buy=اشترى;sell=باع;pay=دفع;win=فاز;fight=قاتل;agree=وافق;refuse=رفض;allow=سمح;prevent=منع;blame=لام;thank=شكر;welcome=رحب;visit=زار;cross=عبر;follow=تبع;lead=قاد;point=أشار;nod=أومأ;whisper=همس;shout=صرخ;measure=قاس;count=عدّ;add=أضاف;remove=أزال;share=شارك;join=انضم;belong=انتمى;own=امتلك;possess=امتلك;include=شمل;contain=احتوى;produce=أنتج;develop=طوّر;improve=حسّن;increase=زاد;decrease=قلّ;reduce=قلل;raise=رفع;lower=خفض;support=دعم;protect=حمى;attack=هاجم;defend=دافع;control=سيطر;manage=أدار;organize=نظم;prepare=جهز;expect=توقع;imagine=تخيل;describe=وصف;explain=شرح;discuss=ناقش;argue=جادل;promise=وعد;warn=حذر;advise=نصح;suggest=اقترح;offer=عرض;accept=قبل;reject=رفض;deliver=سلّم;collect=جمع;customer=زبون;merchant=تاجر;seller=بائع;buyer=مشتري;delivery=توصيل;shipping=شحن;payment=دفع;cash=نقدا;chat=محادثة;message=رسالة;conversation=محادثة;notice=ملاحظة;attention=انتباه;care=اهتمام;effort=جهد;skill=مهارة;experience=خبرة;knowledge=معرفة;education=تعليم;research=بحث;study=دراسة;science=علم;history=تاريخ;art=فن;literature=أدب;poetry=شعر;philosophy=فلسفة;religion=دين;society=مجتمع;culture=ثقافة;tradition=تقليد;custom=عادة;habit=عادة;behavior=سلوك;character=شخصية;nature=طبيعة;animal=حيوان;bird=طائر;fish=سمكة;horse=حصان;dog=كلب;cat=قطة;lion=أسد;wolf=ذئب;snake=ثعبان;garden=حديقة;field=حقل;forest=غابة;mountain=جبل;desert=صحراء;island=جزيرة;beach=شاطئ;coast=ساحل;valley=وادي;stone=حجر;wood=خشب;iron=حديد;gold=ذهب;silver=فضة;glass=زجاج;cloth=قماش;leather=جلد;oil=زيت;salt=ملح;sugar=سكر;milk=حليب;egg=بيضة;meat=لحم;fruit=فاكهة;apple=تفاحة;orange=برتقالة;grape=عنب;date=تمر;olive=زيتون;wheat=قمح;rice=أرز;keeper=حارس;guard=حارس;guide=دليل;leader=قائد;chief=رئيس;member=عضو;group=مجموعة;team=فريق;committee=لجنة;union=اتحاد;guild=نقابة;company=شركة;office=مكتب;department=قسم;section=قسم;branch=فرع;center=مركز;corner=ركن;edge=حافة;side=جانب;top=قمة;bottom=قاع;surface=سطح;depth=عمق;height=ارتفاع;length=طول;width=عرض;weight=وزن;distance=مسافة;speed=سرعة;direction=اتجاه;position=موضع;level=مستوى;degree=درجة;amount=كمية;quantity=كمية;quality=جودة;value=قيمة;effect=تأثير;influence=تأثير;cause=سبب;purpose=غرض;aim=هدف;target=هدف;method=طريقة;manner=أسلوب;process=عملية;stage=مرحلة;step=خطوة;action=فعل;activity=نشاط;event=حدث;situation=موقف;condition=حالة;state=حالة;case=حالة;matter=أمر;issue=قضية;subject=موضوع;topic=موضوع;area=منطقة;region=منطقة;district=حي;quarter=حي;neighborhood=حي;square=ميدان;park=حديقة;station=محطة;airport=مطار;port=ميناء;hotel=فندق;restaurant=مطعم;cafe=مقهى;bakery=مخبز;pharmacy=صيدلية;bank=بنك;post=بريد;parcel=طرد;ticket=تذكرة;passport=جواز سفر;visa=تأشيرة;identity=هوية;document=مستند;file=ملف;record=سجل;list=قائمة;chart=رسم بياني;graph=رسم بياني;diagram=مخطط;model=نموذج;pattern=نمط;style=أسلوب;form=شكل;structure=بنية;detail=تفصيل;feature=ميزة;property=خاصية;advantage=ميزة;disadvantage=عيب;benefit=فائدة;harm=ضرر;risk=مخاطرة;chance=فرصة;opportunity=فرصة;luck=حظ;fate=قدر;destiny=قدر;freedom=حرية;justice=عدل;honor=شرف;dignity=كرامة;respect=احترام;trust=ثقة;doubt=شك;certainty=يقين;belief=اعتقاد;opinion=رأي;view=وجهة نظر;judgment=حكم;wisdom=حكمة;intelligence=ذكاء;talent=موهبة;ability=قدرة;capacity=قدرة;strength=قوة;weakness=ضعف;courage=شجاعة;bravery=شجاعة;anger=غضب;joy=فرح;sorrow=حزن;grief=حزن;pleasure=متعة;comfort=راحة;relief=ارتياح;satisfaction=رضا;pride=فخر;shame=خجل;guilt=ذنب;regret=ندم;patience=صبر;kindness=لطف;mercy=رحمة;generosity=كرم;honesty=صدق;loyalty=وفاء;friendship=صداقة;marriage=زواج;wedding=زفاف;birth=ولادة;childhood=طفولة;youth=شباب;age=عمر;generation=جيل;ancestor=سلف;descendant=خلف;relative=قريب;neighbor=جار;guest=ضيف;stranger=غريب;enemy=عدو;rival=منافس;partner=شريك;companion=رفيق;colleague=زميل;boss=مدير;manager=مدير;director=مدير;president=رئيس;minister=وزير;judge=قاض;lawyer=محام;engineer=مهندس;artist=فنان;writer=كاتب;poet=شاعر;singer=مغن;actor=ممثل;farmer=فلاح;worker=عامل;officer=ضابط;captain=قبطان;sailor=بحار;pilot=طيار;driver=سائق;cook=طباخ;servant=خادم;slave=عبد;master=سيد;lord=سيد;lamp=مصباح;candle=شمعة;mirror=مرآة;clock=ساعة;ring=خاتم;necklace=قلادة;crown=تاج;sword=سيف;shield=درع;arrow=سهم;spear=رمح;gun=بندقية;cannon=مدفع;flag=علم;banner=راية;seal=ختم;stamp=ختم;signature=توقيع;certificate=شهادة;diploma=شهادة;award=جائزة;prize=جائزة;gift=هدية;present=هدية;treasure=كنز;wealth=ثروة;poverty=فقر;debt=دين;loan=قرض;tax=ضريبة;rent=إيجار;wage=أجر;salary=راتب;income=دخل;profit=ربح;loss=خسارة;trade=تجارة;commerce=تجارة;industry=صناعة;agriculture=زراعة;craft=حرفة;profession=مهنة;occupation=مهنة;career=مسار مهني;business=عمل تجاري;enterprise=مشروع;project=مشروع;program=برنامج;application=تطبيق;website=موقع;internet=إنترنت;email=بريد إلكتروني;password=كلمة مرور;account=حساب;data=بيانات;information=معلومات;news=أخبار;report=تقرير;article=مقال;essay=مقال;review=مراجعة;comment=تعليق;advertisement=إعلان;announcement=إعلان;invitation=دعوة;request=طلب;complaint=شكوى;apology=اعتذار;thanks=شكر;greeting=تحية;farewell=وداع;meeting=اجتماع;conference=مؤتمر;lecture=محاضرة;speech=خطاب;talk=حديث;discussion=نقاش;debate=مناظرة;argument=حجة;proof=دليل;evidence=دليل;witness=شاهد;court=محكمة;trial=محاكمة;crime=جريمة;punishment=عقاب;prison=سجن;police=شرطة;security=أمن;safety=سلامة;protection=حماية;defense=دفاع;battle=معركة;victory=نصر;defeat=هزيمة;retreat=انسحاب;surrender=استسلام;treaty=معاهدة;alliance=تحالف;agreement=اتفاق;contract=عقد;oath=قسم;vow=نذر;prayer=صلاة;worship=عبادة;temple=معبد;mosque=مسجد;church=كنيسة;priest=كاهن;monk=راهب;saint=قديس;angel=ملاك;devil=شيطان;spirit=روح;soul=روح;ghost=شبح;magic=سحر;miracle=معجزة;wonder=عجب;mystery=غموض;riddle=لغز;puzzle=لغز;game=لعبة;sport=رياضة;race=سباق;competition=مسابقة;contest=مسابقة;champion=بطل;hero=بطل;victim=ضحية;survivor=ناج;observer=مراقب;inspector=مفتش;examiner=ممتحن;candidate=مرشح;applicant=متقدم;volunteer=متطوع;participant=مشارك;audience=جمهور;crowd=حشد;public=جمهور;community=مجتمع;population=سكان;citizen=مواطن;resident=مقيم;immigrant=مهاجر;refugee=لاجئ;traveler=مسافر;tourist=سائح;visitor=زائر;passenger=راكب;pedestrian=ماش;cyclist=راكب دراجة;runner=عداء;swimmer=سباح;climber=متسلق;hunter=صياد;fisherman=صياد سمك;shepherd=راع;gardener=بستاني;butcher=جزار;baker=خباز;tailor=خياط;carpenter=نجار;blacksmith=حداد;goldsmith=صائغ;potter=خزاف;weaver=نساج;painter=رسام;sculptor=نحات;architect=معماري;designer=مصمم;developer=مطور;programmer=مبرمج;analyst=محلل;researcher=باحث;scientist=عالم;philosopher=فيلسوف;historian=مؤرخ;geographer=جغرافي;economist=اقتصادي;psychologist=عالم نفس;sociologist=عالم اجتماع;linguist=لغوي;translator=مترجم;interpreter=مترجم فوري;editor=محرر;publisher=ناشر;printer=طابع;bookseller=بائع كتب;librarian=أمين مكتبة;archivist=أمين أرشيف;curator=أمين متحف;museum=متحف;exhibition=معرض;gallery=معرض;theater=مسرح;cinema=سينما;concert=حفلة موسيقية;festival=مهرجان;celebration=احتفال;ceremony=مراسم;ritual=طقس;heritage=تراث;legacy=إرث;memorial=نصب تذكاري;monument=أثر;ruin=خرابة;castle=قلعة;palace=قصر;tower=برج;dome=قبة;arch=قوس;column=عمود;pillar=عمود;statue=تمثال;fountain=نافورة;well=بئر;canal=قناة;dam=سد;reservoir=خزان;lighthouse=منارة;beacon=منارة;alarm=إنذار;warning=تحذير;poster=ملصق;label=ملصق;tag=وسم;mark=علامة;symbol=رمز;emblem=شعار;logo=شعار;icon=أيقونة;illustration=رسمة;drawing=رسم;sketch=رسم تخطيطي;painting=لوحة;portrait=بورتريه;landscape=منظر طبيعي;scene=مشهد;vista=منظر;panorama=بانوراما;horizon=أفق;sunrise=شروق;sunset=غروب;dawn=فجر;dusk=غسق;twilight=شفق;midnight=منتصف الليل;noon=ظهر;afternoon=بعد الظهر;midday=منتصف النهار;season=موسم;climate=مناخ;weather=طقس;temperature=حرارة;humidity=رطوبة;pressure=ضغط;storm=عاصفة;thunder=رعد;lightning=برق;flood=فيضان;drought=جفاف;earthquake=زلزال;volcano=بركان;wave=موجة;tide=مد وجزر;current=تيار;stream=مجرى;waterfall=شلال;lake=بحيرة;pond=بركة;source=مصدر;mouth=مصب;shore=شاطئ;cliff=جرف;cave=كهف;tunnel=نفق;pass=ممر;path=مسار;trail=درب;track=أثر;route=مسار;course=مسار;channel=قناة;strait=مضيق;gulf=خليج;bay=خليج;peninsula=شبه جزيرة;cape=رأس;peak=قمة;summit=قمة;slope=منحدر;plain=سهل;plateau=هضبة;basin=حوض;delta=دلتا;oasis=واحة;steppe=سهب;tundra=تندرا;glacier=نهر جليدي;iceberg=جبل جليد;avalanche=انهيار ثلجي;landslide=انهيار أرضي;erosion=تآكل;sediment=رواسب;mineral=معدن;crystal=بلورة;gem=جوهرة;diamond=ماس;ruby=ياقوت;emerald=زمرد;pearl=لؤلؤة;coral=مرجان;amber=كهرمان;ivory=عاج;silk=حرير;cotton=قطن;wool=صوف;linen=كتان;velvet=مخمل;satin=ساتان;canvas=قماش خشن;cardboard=كرتون;plastic=بلاستيك;rubber=مطاط;fur=فراء;feather=ريشة;horn=قرن;bone=عظم;shell=صدفة;scale=قشرة;wing=جناح;tail=ذيل;claw=مخلب;beak=منقار;fin=زعنفة;gill=خيشوم;trunk=جذع;leaf=ورقة;root=جذر;seed=بذرة;bud=برعم;blossom=زهرة;berry=توت;nut=جوز;acorn=بلوط;pine=صنوبر;oak=بلوط;cedar=أرز;palm=نخلة;fig=تين;pomegranate=رمان;almond=لوز;walnut=جوز;hazelnut=بندق;chestnut=كستناء;apricot=مشمش;peach=خوخ;plum=برقوق;pear=كمثرى;melon=بطيخ;lemon=ليمون;lime=ليم;grapefruit=جريب فروت;banana=موز;mango=مانجو;pineapple=أناناس;coconut=جوز هند;avocado=أفوكادو;tomato=طماطم;potato=بطاطس;onion=بصل;garlic=ثوم;carrot=جزر;cucumber=خيار;pepper=فلفل;bean=فول;pea=بازلاء;lentil=عدس;chickpea=حمص;corn=ذرة;barley=شعير;oat=شوفان;rye=جاودار;millet=دخن;sorghum=ذرة رفيعة;flax=كتان;hemp=قنب;tobacco=تبغ;cocoa=كاكاو;vanilla=فانيليا;cinnamon=قرفة;ginger=زنجبيل;saffron=زعفران;turmeric=كركم;cumin=كمون;coriander=كزبرة;parsley=بقدونس;mint=نعناع;basil=ريحان;rosemary=إكليل الجبل;thyme=زعتر;sage=مريمية;clove=قرنفل;cardamom=هيل;nutmeg=جوزة الطيب;pistachio=فستق;cashew=كاجو;peanut=فول سوداني;sesame=سمسم;sunflower=عباد الشمس;poppy=خشخاش;lotus=لوتس;lily=زنبق;rose=وردة;tulip=توليب;daisy=أقحوان;violet=بنفسج;jasmine=ياسمين;lavender=خزامى;orchid=أوركيد;iris=سوسن;daffodil=نرجس;hyacinth=خزامى;gardenia=غاردينيا;camellia=كاميليا;azalea=أزالية;rhododendron=رودودندرون;hibiscus=كركديه;bougainvillea=جهنمية;oleander=دفلى;acacia=أكاسيا;mimosa=ميموزا;tamarisk=أثل;willow=صفصاف;poplar=حور;elm=دردار;ash=مران;birch=بتولا;beech=زان;hazel=بندق;alder=جار الماء;hawthorn=زعرور;rowan=غبيراء;holly=بهشية;ivy=لبلاب;fern=سرخس;moss=طحلب;lichen=أشنة;fungus=فطر;mushroom=فطر;algae=طحالب;seaweed=أعشاب بحرية;sponge=إسفنج;jellyfish=قنديل البحر;octopus=أخطبوط;squid=حبار;shrimp=جمبري;crab=سرطان البحر;lobster=كركند;oyster=محار;clam=محار;mussel=بلح البحر;snail=حلزون;slug=بزاقة;worm=دودة;ant=نملة;bee=نحلة;wasp=دبور;butterfly=فراشة;moth=عثة;beetle=خنفساء;spider=عنكبوت;scorpion=عقرب;mosquito=بعوضة;fly=ذبابة;grasshopper=جندب;cricket=صرصور الليل;dragonfly=يعسوب;ladybug=دعسوقة;firefly=يراعة;silkworm=دودة القز;termite=نمل أبيض;cockroach=صرصور;flea=برغوث;tick=قراد;louse=قملة;bedbug=بق الفراش;centipede=أم أربع وأربعين;millipede=دودة ألفية;earthworm=دودة الأرض;leech=علقة;tapeworm=دودة شريطية;roundworm=دودة أسطوانية;flatworm=دودة مسطحة;planarian=بلاناريا;hydra=هيدرا;anemone=شقائق النعمان;starfish=نجم البحر;seaurchin=قنفذ البحر;sanddollar=دولار الرمل;seacucumber=خيار البحر;seahorse=حصان البحر;pufferfish=سمكة منتفخة;angelfish=سمكة ملائكية;clownfish=سمكة المهرج;goldfish=سمكة ذهبية;koi=سمك الكوي;salmon=سلمون;trout=تروتة;bass=قاروص;tuna=تونة;mackerel=ماكريل;sardine=سردين;anchovy=أنشوجة;herring=رنجة;cod=قد;haddock=حدوق;halibut=هلبوت;sole=سمك موسى;plaice=سمك مفلطح;turbot=تربوت;skate=شفنين;ray=شفنين;shark=قرش;whale=حوت;dolphin=دلفين;porpoise=خنزير البحر;walrus=فظ;otter=قضاعة;beaver=قندس;muskrat=فأر المسك;mink=منك;ferret=ابن مقرض;weasel=ابن عرس;stoat=قاقم;ermine=قاقم;sable=سمور;marten=دلق;fisher=صياد;wolverine=ولفرين;badger=غرير;skunk=ظربان;raccoon=راكون;opossum=أبوسوم;koala=كوالا;wombat=ومبت;kangaroo=كنغر;wallaby=ولبي;platypus=خلد الماء;echidna=نضناض;armadillo=مدرع;sloth=كسلان;anteater=آكل النمل;aardvark=خنزير الأرض;pangolin=بنغول;hedgehog=قنفذ;porcupine=نيص;rabbit=أرنب;hare=أرنب بري;mouse=فأر;rat=جرذ;hamster=هامستر;gerbil=جربوع;vole=فأر الحقل;lemming=لاموس;squirrel=سنجاب;chipmunk=سنجاب مخطط;gopher=غوفر;prairiedog=كلب البراري;marmot=مرموط;groundhog=جرذ الأرض;woodchuck=جرذ الأرض;capybara=كابيبارا;guineapig=خنزير غينيا;chinchilla=شنشيلة;degu=ديغو;agouti=أغوتي;paca=باكا;nutria=نوتريا;coypu=كويبو;desman=دسمان;shrew=زبابة;mole=خلد;tenrec=تنريك;goldenmole=خلد ذهبي;eastern=شرقي;western=غربي;northern=شمالي;southern=جنوبي;central=وسطي;coastal=ساحلي;inland=داخلي;urban=حضري;rural=ريفي;suburban=ضواحي;metropolitan=حضري كبير;provincial=إقليمي;regional=إقليمي;national=وطني;international=دولي;global=عالمي;local=محلي;foreign=أجنبي;native=أصلي;indigenous=أصلي;exotic=غريب;endemic=متوطن;migratory=مهاجر;nomadic=بدوي;sedentary=مستقر;agricultural=زراعي;industrial=صناعي;commercial=تجاري;residential=سكني;recreational=ترفيهي;educational=تعليمي;cultural=ثقافي;religious=ديني;political=سياسي;economic=اقتصادي;social=اجتماعي;environmental=بيئي;historical=تاريخي;archaeological=أثري;geological=جيولوجي;biological=بيولوجي;chemical=كيميائي;physical=فيزيائي;mathematical=رياضي;statistical=إحصائي;analytical=تحليلي;theoretical=نظري;practical=عملي;technical=تقني;professional=مهني;academic=أكاديمي;scientific=علمي;artistic=فني;literary=أدبي;musical=موسيقي;dramatic=درامي;poetic=شعري;narrative=سردي;descriptive=وصفي;expository=شرحي;argumentative=جدلي;persuasive=إقناعي;informative=معلوماتي;entertaining=ترفيهي;instructional=تعليمي;reference=مرجعي;dictionary=قاموس;encyclopedia=موسوعة;atlas=أطلس;almanac=تقويم;calendar=تقويم;schedule=جدول;timetable=جدول;agenda=جدول أعمال;itinerary=خط سير;curriculum=منهج;syllabus=منهج;module=وحدة;unit=وحدة;seminar=ندوة;workshop=ورشة;tutorial=درس تعليمي;assignment=واجب;homework=واجب منزلي;thesis=أطروحة;dissertation=أطروحة;critique=نقد;analysis=تحليل;summary=ملخص;abstract=ملخص;introduction=مقدمة;conclusion=خاتمة;appendix=ملحق;bibliography=قائمة مراجع;footnote=حاشية;endnote=حاشية ختامية;index=فهرس;glossary=مسرد;preface=تمهيد;foreword=تصدير;afterword=خاتمة;epilogue=خاتمة;prologue=مقدمة;interlude=فاصل;intermission=استراحة;interval=فاصل;pause=توقف;rest=راحة;relaxation=استرخاء;leisure=ترفيه;hobby=هواية;pastime=هواية;recreation=ترفيه;entertainment=ترفيه;amusement=تسلية;fun=متعة;enjoyment=استمتاع;delight=بهجة;happiness=سعادة;contentment=رضا;fulfillment=تحقق;achievement=إنجاز;accomplishment=إنجاز;triumph=انتصار;glory=مجد;prestige=هيبة;reputation=سمعة;fame=شهرة;celebrity=شهرة;notoriety=سمعة سيئة;infamy=عار;disgrace=عار;humiliation=إذلال;embarrassment=إحراج;awkwardness=حرج;discomfort=انزعاج;unease=قلق;anxiety=قلق;worry=هم;concern=قلق;stress=ضغط;tension=توتر;strain=إجهاد;fatigue=إرهاق;exhaustion=إنهاك;weariness=تعب;drowsiness=نعاس;sleepiness=نعاس;insomnia=أرق;nightmare=كابوس;vision=رؤية;hallucination=هلوسة;illusion=وهم;delusion=وهم;fantasy=خيال;imagination=خيال;creativity=إبداع;innovation=ابتكار;invention=اختراع;discovery=اكتشاف;exploration=استكشاف;adventure=مغامرة;expedition=رحلة استكشافية;quest=بحث;voyage=رحلة بحرية;trip=رحلة;tour=جولة;excursion=نزهة;outing=نزهة;picnic=نزهة;hike=تنزه;trek=رحلة مشي;climb=تسلق;ascent=صعود;descent=نزول;pinnacle=قمة;apex=قمة;zenith=ذروة;nadir=حضيض;abyss=هاوية;chasm=هوة;gorge=واد ضيق;canyon=واد عميق;ravine=واد ضيق;gulch=واد;arroyo=مجرى جاف;wadi=واد;dune=كثيب;sand=رمل;gravel=حصى;pebble=حصاة;boulder=صخرة;rock=صخرة;crag=صخرة وعرة;ledge=حافة;shelf=رف;terrace=مصطبة;mesa=هضبة;butte=تل;hill=تل;mound=كومة;knoll=تل صغير;ridge=حافة جبل;spur=نتوء;saddle=سرج;gap=فجوة;notch=ثلمة;col=ممر جبلي;divide=خط تقسيم المياه;watershed=حوض مائي;dale=وادي;glen=وادي ضيق;hollow=تجويف;depression=منخفض;crater=فوهة;caldera=كالديرا;vent=فتحة;fissure=شق;crack=شق;crevice=شق;fracture=كسر;fault=صدع;fold=طية;anticline=طية محدبة;syncline=طية مقعرة;monocline=طية أحادية;horst=هورست;graben=غرابن;rift=صدع;trench=خندق;trough=حوض;seamount=جبل بحري;guyot=غويوت;atoll=جزيرة مرجانية;reef=شعاب;shoal=مياه ضحلة;bar=حاجز رملي;spit=لسان رملي;tombolo=تومبولو;isthmus=برزخ;promontory=رأس;headland=رأس;tip=طرف;margin=هامش;border=حد;boundary=حد;frontier=حدود;limit=حد;extent=مدى;range=مدى;scope=نطاق;proportion=نسبة;ratio=نسبة;rate=معدل;frequency=تردد;period=فترة;duration=مدة;cycle=دورة;phase=مرحلة;grade=درجة;rank=رتبة;class=طبقة;category=فئة;type=نوع;sort=صنف;variety=تنوع;species=نوع;genus=جنس;phylum=شعبة;kingdom=مملكة;domain=نطاق;empire=إمبراطورية;republic=جمهورية;monarchy=ملكية;democracy=ديمقراطية;dictatorship=ديكتاتورية;oligarchy=أوليغاركية;theocracy=ثيوقراطية;anarchy=فوضى;federation=اتحاد;confederation=اتحاد كونفدرالي;coalition=ائتلاف;bloc=كتلة;faction=فصيل;party=حزب;movement=حركة;campaign=حملة;crusade=حملة;mission=مهمة;task=مهمة;duty=واجب;obligation=التزام;responsibility=مسؤولية;commitment=التزام;pledge=تعهد;guarantee=ضمان;warranty=ضمان;assurance=تأكيد;insurance=تأمين;vigilance=يقظة;alertness=تنبه;awareness=وعي;consciousness=وعي;perception=إدراك;sensation=إحساس;feeling=شعور;emotion=عاطفة;sentiment=عاطفة;mood=مزاج;temper=مزاج;disposition=طبع;temperament=مزاج;personality=شخصية;essence=جوهر;substance=مادة;material=مادة;element=عنصر;component=مكون;ingredient=مكون;constituent=مكون;portion=جزء;segment=قطعة;division=قسم;subdivision=تقسيم فرعي;block=كتلة;chunk=قطعة;piece=قطعة;fragment=شظية;shard=شظية;splinter=شظية;chip=رقاقة;flake=رقاقة;grain=حبة;particle=جسيم;atom=ذرة;molecule=جزيء;cell=خلية;tissue=نسيج;organ=عضو;organism=كائن حي;creature=مخلوق;being=كائن;entity=كيان;existence=وجود;reality=واقع;actuality=واقع;fact=حقيقة;probability=احتمال;possibility=إمكانية;potential=إمكانية;capability=قدرة;aptitude=استعداد;faculty=ملكة;vigor=نشاط;vitality=حيوية;stamina=قدرة تحمل;endurance=تحمل;persistence=مثابرة;perseverance=مثابرة;determination=عزيمة;resolution=عزم;will=إرادة;willpower=قوة إرادة;selfcontrol=ضبط النفس;discipline=انضباط;restraint=ضبط;moderation=اعتدال;temperance=اعتدال;abstinence=امتناع;sobriety=رصانة;clarity=وضوح;lucidity=وضوح;coherence=تماسك;consistency=اتساق;uniformity=انتظام;regularity=انتظام;stability=استقرار;balance=توازن;equilibrium=توازن;harmony=انسجام;symmetry=تناظر;rhythm=إيقاع;framework=إطار;skeleton=هيكل;foundation=أساس;base=قاعدة;groundwork=أساس;basis=أساس;core=نواة;hub=محور;axis=محور;pivot=محور;fulcrum=نقطة ارتكاز;lever=رافعة;pulley=بكرة;wheel=عجلة;gear=ترس;axle=محور;shaft=عمود;rod=قضيب;beam=عارضة;girder=عارضة;joist=رافدة;rafter=رافدة;stud=قائم;pier=رصيف;abutment=دعامة;buttress=دعامة;vault=قبو;ceiling=سقف;partition=حاجز;curtain=ستارة;blind=ستارة;shade=ظل;shutter=مصراع;gate=بوابة;portal=بوابة;entrance=مدخل;threshold=عتبة;doorway=مدخل;hallway=ممر;corridor=ممر;passage=ممر;aisle=ممر;staircase=درج;stairwell=بئر الدرج;landing=بسطة;balcony=شرفة;porch=شرفة;veranda=شرفة;patio=فناء;courtyard=فناء;atrium=ردهة;lobby=ردهة;foyer=ردهة;vestibule=ردهة;antechamber=غرفة انتظار;chamber=غرفة;hall=قاعة;salon=صالون;parlor=صالون;studio=استوديو;laboratory=مختبر;kitchen=مطبخ;pantry=مخزن;cellar=قبو;basement=قبو;attic=علية;loft=علية;garret=علية;garage=مرآب;barn=حظيرة;stable=إسطبل;kennel=بيت كلب;coop=قن;hive=خلية نحل;nest=عش;burrow=جحر;den=عرين;lair=عرين;grotto=مغارة;cavern=كهف;pit=حفرة;hole=ثقب;cavity=تجويف;void=فراغ;vacuum=فراغ;emptiness=فراغ;nothingness=عدم;oblivion=نسيان;forgetfulness=نسيان;amnesia=فقدان ذاكرة;recall=تذكر;recollection=تذكر;remembrance=ذكرى;nostalgia=حنين;longing=شوق;yearning=شوق;desire=رغبة;aspiration=طموح;ambition=طموح;objective=هدف;intent=نية;intention=نية;strategy=استراتيجية;tactic=تكتيك;maneuver=مناورة;operation=عملية;procedure=إجراء;technique=تقنية;approach=نهج;mechanism=آلية;device=جهاز;apparatus=جهاز;equipment=معدات;instrument=أداة;implement=أداة;utensil=أداة;appliance=جهاز منزلي;machine=آلة;engine=محرك;motor=محرك;generator=مولد;turbine=توربين;pump=مضخة;compressor=ضاغط;condenser=مكثف;evaporator=مبخر;boiler=غلاية;furnace=فرن;oven=فرن;stove=موقد;heater=مدفأة;cooler=مبرد;refrigerator=ثلاجة;freezer=مجمد;airconditioner=مكيف;fan=مروحة;ventilator=مهوية;blower=منفاخ;exhaust=عادم;muffler=كاتم صوت;silencer=كاتم صوت;filter=مرشح;purifier=منقي;separator=فاصل;mixer=خلاط;blender=خلاط;grinder=مطحنة;crusher=كسارة;shredder=مفرمة;chopper=مفرمة;slicer=قطاعة;peeler=مقشرة;grater=مبشرة;whisk=مضرب;spatula=ملعقة مسطحة;ladle=مغرفة;spoon=ملعقة;fork=شوكة;knife=سكين;plate=طبق;bowl=وعاء;cup=كوب;mug=كوب;pitcher=إبريق;jug=إبريق;kettle=غلاية;teapot=إبريق شاي;coffeepot=إبريق قهوة;pan=مقلاة;pot=قدر;skillet=مقلاة;wok=مقلاة صينية;griddle=صاج;grill=شواية;barbecue=شواء;smoker=مدخنة;toaster=محمصة;microwave=ميكروويف;hob=موقد;burner=شعلة;coil=ملف;wire=سلك;cable=كابل;cord=حبل;rope=حبل;string=خيط;thread=خيط;yarn=غزل;fiber=ليف;filament=خيط;strand=خصلة;braid=ضفيرة;plait=ضفيرة;knot=عقدة;bow=فيونكة;loop=حلقة;circle=دائرة;oval=بيضاوي;ellipse=قطع ناقص;arc=قوس;curve=منحنى;line=خط;straight=مستقيم;angle=زاوية;dot=نقطة;spot=بقعة;stain=بقعة;smudge=لطخة;smear=لطخة;blot=بقعة;speck=نقطة صغيرة;fleck=نقطة;mote=ذرة غبار;crumb=فتات;peel=قشرة;rind=قشرة;bark=لحاء;husk=قشرة;pod=قرن;capsule=كبسولة;box=صندوق;crate=صندوق;chest=صندوق;sack=كيس;pouch=كيس;purse=محفظة;wallet=محفظة;basket=سلة;bucket=دلو;pail=دلو;barrel=برميل;drum=برميل;tank=خزان;vat=حوض;tub=حوض;sink=حوض;bathtub=حوض استحمام;shower=دش;toilet=مرحاض;bidet=بيديه;urinal=مبولة;faucet=صنبور;tap=صنبور;valve=صمام;pipe=أنبوب;tube=أنبوب;hose=خرطوم;duct=قناة;conduit=قناة;ditch=خندق;moat=خندق مائي;levee=سد;embankment=سد;dyke=سد;breakwater=كاسر أمواج;jetty=رصيف;wharf=رصيف;dock=رصيف;quay=رصيف;berth=مرسى;mooring=مرسى;anchorage=مرسى;marina=مرسى يخوت;shipyard=حوض بناء سفن;drydock=حوض جاف;lock=هويس;sluice=بوابة ماء;weir=سد صغير;mill=طاحونة;factory=مصنع;plant=مصنع;refinery=مصفاة;foundry=مسبك;forge=حدادة;smithy=حدادة;atelier=مشغل;archive=أرشيف;repository=مستودع;storehouse=مخزن;warehouse=مستودع;depot=مستودع;magazine=مخزن;arsenal=ترسانة;armory=مخزن أسلحة;strongbox=صندوق حديدي;locker=خزانة;cabinet=خزانة;cupboard=خزانة;wardrobe=خزانة ملابس;closet=خزانة;drawer=درج;rack=رف;holder=حامل;bracket=حامل;prop=دعامة;brace=دعامة;strut=دعامة;muhammad=محمد;ahmed=أحمد;god=الله;prophet=نبي;egypt=مصر;cairo=القاهرة;arabic=عربي;english=إنجليزي";
+let dictEn=null, dictAr=null;
+function normArWord(w){
+  return String(w||"").replace(/[\u064B-\u0652\u0670\u0640]/g,"")
+    .replace(/[إأآ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي")
+    .replace(/ؤ/g,"و").replace(/ئ/g,"ي").trim();
+}
+function buildDict(){
+  if(dictEn) return;
+  dictEn=new Map(); dictAr=new Map();
+  for(const pair of DICT_RAW.split(";")){
+    const i=pair.indexOf("="); if(i<0) continue;
+    const en=pair.slice(0,i), ar=pair.slice(i+1);
+    if(!dictEn.has(en)) dictEn.set(en,ar);
+    const first=normArWord(ar.split(/\s+/)[0]);
+    if(first&&!dictAr.has(first)) dictAr.set(first,en);
+    const full=normArWord(ar);
+    if(full&&!dictAr.has(full)) dictAr.set(full,en);
+  }
+}
+function enCandidates(w){
+  const out=new Set([w]);
+  const add=x=>{ if(x&&x.length>=2) out.add(x); };
+  if(w.endsWith("ies")) add(w.slice(0,-3)+"y");
+  if(w.endsWith("es")) add(w.slice(0,-2));
+  if(w.endsWith("s")) add(w.slice(0,-1));
+  if(w.endsWith("ing")){ add(w.slice(0,-3)); add(w.slice(0,-3)+"e");
+    const s=w.slice(0,-3); if(s.length>2&&s[s.length-1]===s[s.length-2]) add(s.slice(0,-1)); }
+  if(w.endsWith("ed")){ add(w.slice(0,-2)); add(w.slice(0,-1));
+    const s=w.slice(0,-2); if(s.length>2&&s[s.length-1]===s[s.length-2]) add(s.slice(0,-1)); }
+  if(w.endsWith("ly")) add(w.slice(0,-2));
+  if(w.endsWith("er")||w.endsWith("est")){ add(w.replace(/(er|est)$/,"")); add(w.replace(/(er|est)$/,"e")); }
+  if(w.endsWith("ness")) add(w.slice(0,-4));
+  if(w.endsWith("ment")) add(w.slice(0,-4));
+  if(w.endsWith("ity")) add(w.slice(0,-3));
+  return [...out];
+}
+function arCandidates(w){
+  // Rank by transformation cost, then longer first: الكلمات must reach
+  // كلمه (strip ال, strip ات, restore ه) before مات (strip ال+ك+ل).
+  const best=new Map(), queue=[[normArWord(w),0]];
+  const prefixes=[["ال",1],["وال",2],["فال",2],["بال",2],["كال",2],["لل",2],
+    ["و",2],["ف",2],["ب",2],["ل",2],["ك",2],["س",2]];
+  const suffixes=["هما","كما","ها","هم","هن","نا","كم","كن","ني","ات","ون","ين","ان","ه","ي","ك","ت"];
+  while(queue.length){
+    const [c,cost]=queue.shift();
+    if(!c||c.length<2||cost>5) continue;
+    if(best.has(c)&&best.get(c)<=cost) continue;
+    best.set(c,cost);
+    for(const [p,pc] of prefixes)
+      if(c.startsWith(p)&&c.length-p.length>=2) queue.push([c.slice(p.length),cost+pc]);
+    for(const suf of suffixes)
+      if(c.endsWith(suf)&&c.length-suf.length>=2) queue.push([c.slice(0,-suf.length),cost+1]);
+    if(c.length>=3&&!c.endsWith("ه")) queue.push([c+"ه",cost+1]);
+  }
+  return [...best.entries()].sort((a,b)=>a[1]-b[1]||b[0].length-a[0].length)
+    .slice(0,80).map(x=>x[0]);
+}
+function lookupWord(raw){
+  buildDict();
+  const word=String(raw||"").trim().replace(/^[^\p{L}\p{M}]+|[^\p{L}\p{M}'-]+$/gu,"");
+  if(!word) return null;
+  if(/[\u0600-\u06FF]/.test(word)){
+    for(const c of arCandidates(word))
+      if(dictAr.has(c)) return {word,base:c,translation:dictAr.get(c),from:"ar"};
+    return {word,translation:null,from:"ar",suggestions:dictSuggestions(word,"ar")};
+  }
+  const lower=word.toLowerCase();
+  for(const c of enCandidates(lower))
+    if(dictEn.has(c)) return {word,base:c,translation:dictEn.get(c),from:"en"};
+  return {word,translation:null,from:"en",suggestions:dictSuggestions(lower,"en")};
+}
+function dictSuggestions(word,from){
+  buildDict();
+  const key=from==="ar"?normArWord(word):word.toLowerCase();
+  const prefix=key.slice(0,Math.min(3,key.length));
+  if(prefix.length<2) return [];
+  const out=[];
+  const map=from==="ar"?dictAr:dictEn;
+  for(const k of map.keys()){
+    if(k.startsWith(prefix)&&k!==key){ out.push(k); if(out.length>=6) break; }
+  }
+  return out;
+}
+function openDictionary(initial){
+  openSheet("<h3>📖 "+esc(t().dictionary)+"</h3>"+
+    '<p class="hint">'+esc(t().dictOfflineNote)+"</p>"+
+    '<div class="searchrow"><input id="dictin" type="search" dir="auto" placeholder="'+esc(t().dictHint)+'" value="'+esc(initial||"")+'">'+
+    '<button id="dictbtn">'+esc(t().dictLook)+"</button></div>"+
+    '<div id="dictresult"></div>');
+  const run=()=>{
+    const q=$("dictin").value.trim(); if(!q) return;
+    const r=lookupWord(q), box=$("dictresult");
+    if(!r){ box.innerHTML=""; return; }
+    if(r.translation){
+      box.innerHTML='<div class="dictbox"><div class="dictword" dir="auto">'+esc(r.word)+
+        (r.base&&r.base!==normArWord(r.word)&&r.base!==r.word.toLowerCase()
+          ?' <span class="dictbase">('+esc(r.base)+")</span>":"")+"</div>"+
+        '<div class="dicttrans" dir="auto">'+esc(r.translation)+"</div></div>"+
+        '<div class="seg"><button id="dictlisten">🔊 '+esc(t().listenWord)+'</button>'+
+        '<button id="dictcopy">'+esc(t().copyWord)+"</button></div>";
+      $("dictlisten").onclick=()=>speakOnce(r.word,r.from);
+      $("dictcopy").onclick=()=>{
+        if(window.Android&&Android.copyText){ Android.copyText(r.word+" = "+r.translation); Android.toast(t().copied); }
+      };
+    }else{
+      box.innerHTML='<p class="hint" dir="auto"><b>'+esc(r.word)+"</b> — "+esc(t().dictNotFound)+"</p>"+
+        (r.suggestions&&r.suggestions.length
+          ?'<p class="hint">'+esc(t().dictSuggestions)+"</p>"+
+           r.suggestions.map(s=>'<button class="chip" data-dictsug="'+esc(s)+'">'+esc(s)+"</button>").join(" ")
+          :"");
+      box.querySelectorAll("[data-dictsug]").forEach(el=>el.onclick=()=>{
+        $("dictin").value=el.dataset.dictsug; run();
+      });
+    }
+  };
+  $("dictbtn").onclick=run;
+  $("dictin").addEventListener("keydown",e=>{ if(e.key==="Enter") run(); });
+  if(initial) run(); else $("dictin").focus();
+}
+// Tap a word while reading text (EPUB/TXT/MOBI) or PDF reflow.
+$("rbody").addEventListener("click",e=>{
+  if(!cur) return;
+  if(localStorage.getItem("dicttap")==="0") return;
+  const zone=e.target.closest("#epubtext,#reflowtext");
+  if(!zone) return;
+  if(e.target.closest("a,button")) return;
+  let word="";
+  const sel=window.getSelection&&window.getSelection().toString().trim();
+  if(sel&&sel.split(/\s+/).length===1) word=sel;
+  else{
+    let node=null, offset=0;
+    if(document.caretRangeFromPoint){
+      const range=document.caretRangeFromPoint(e.clientX,e.clientY);
+      if(range){ node=range.startContainer; offset=range.startOffset; }
+    }else if(document.caretPositionFromPoint){
+      const pos=document.caretPositionFromPoint(e.clientX,e.clientY);
+      if(pos){ node=pos.offsetNode; offset=pos.offset; }
+    }
+    if(node&&node.nodeType===3){
+      const text=node.textContent;
+      let a=offset,b=offset;
+      const isWord=c=>/[\p{L}\p{M}'-]/u.test(c||"");
+      while(a>0&&isWord(text[a-1])) a--;
+      while(b<text.length&&isWord(text[b])) b++;
+      word=text.slice(a,b);
+    }
+  }
+  word=word.replace(/^[^\p{L}\p{M}]+|[^\p{L}\p{M}]+$/gu,"");
+  if(word&&word.length>=2) openDictionary(word);
+});
+
+/* ---------- Local TTS (device voices only) ---------- */
+const tts={chunks:[],idx:0,playing:false,paused:false,lang:"ar",rate:parseFloat(localStorage.getItem("ttsrate")||"1"),
+  voice:localStorage.getItem("ttsvoice")||"",auto:localStorage.getItem("ttsauto")!=="0",utterId:0,error:""};
+function chunkText(text){
+  const clean=String(text||"").replace(/\s+/g," ").trim();
+  if(!clean) return [];
+  const sentences=clean.match(/[^.!؟?…\n]+[.!؟?…]*/g)||[clean];
+  const out=[]; let curChunk="";
+  for(const s of sentences){
+    const piece=s.trim(); if(!piece) continue;
+    if(piece.length>220){
+      if(curChunk){ out.push(curChunk); curChunk=""; }
+      for(let i=0;i<piece.length;i+=200) out.push(piece.slice(i,i+200));
+    }else if((curChunk+" "+piece).length>220){ out.push(curChunk); curChunk=piece; }
+    else curChunk=curChunk?curChunk+" "+piece:piece;
+  }
+  if(curChunk) out.push(curChunk);
+  return out;
+}
+async function currentReaderText(){
+  if(!cur) return "";
+  if(cur.kind==="pdf"){
+    cur.pageTextCache=cur.pageTextCache||{};
+    if(cur.pageTextCache[cur.page]==null)
+      cur.pageTextCache[cur.page]=await pdfPageText(await cur.doc.getPage(cur.page));
+    return cur.pageTextCache[cur.page];
+  }
+  const div=$("epubtext");
+  return div?div.innerText:"";
+}
+function nativeTts(){ return !!(window.Android&&Android.ttsSpeak); }
+function ttsVoices(){
+  if(nativeTts()&&Android.ttsVoices){
+    try{ return JSON.parse(Android.ttsVoices()||"[]"); }catch(e){ return []; }
+  }
+  if(window.speechSynthesis)
+    return speechSynthesis.getVoices().map(v=>({name:v.name,lang:v.lang}));
+  return [];
+}
+function speakOnce(text,lang){
+  const l=lang||detectTextLang(text);
+  if(nativeTts()){
+    Android.ttsSpeak(text,l,tts.rate,tts.voice||"",++tts.utterId);
+    return;
+  }
+  if(window.speechSynthesis){
+    speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(text);
+    u.lang=l==="ar"?"ar-EG":"en-US"; u.rate=tts.rate;
+    const v=speechSynthesis.getVoices().find(x=>x.name===tts.voice);
+    if(v) u.voice=v;
+    speechSynthesis.speak(u);
+  }
+}
+function ttsStopAll(){
+  tts.playing=false; tts.paused=false;
+  if(nativeTts()&&Android.ttsStop) Android.ttsStop();
+  if(window.speechSynthesis) speechSynthesis.cancel();
+}
+window.onTtsEvent=function(id,state,error){
+  if(id!==tts.utterId) return;
+  if(state==="done") ttsAdvance();
+  else if(state==="error"){
+    tts.playing=false; tts.paused=false;
+    tts.error=error==="missing-voice"?t().listenNoVoice:(t().listenFailed+(error||""));
+    updateListenUI();
+  }
+};
+window.onTtsReady=function(){ updateListenUI(); };
+async function ttsLoadCurrent(){
+  const text=await currentReaderText();
+  tts.lang=detectTextLang(text);
+  tts.chunks=chunkText(text);
+  tts.idx=0; tts.error="";
+  return tts.chunks.length>0;
+}
+function ttsSpeakChunk(){
+  if(tts.idx>=tts.chunks.length){ ttsAdvance(); return; }
+  const text=tts.chunks[tts.idx];
+  tts.playing=true; tts.paused=false; tts.error="";
+  const id=++tts.utterId;
+  if(nativeTts()){
+    let res="";
+    try{ res=Android.ttsSpeak(text,tts.lang,tts.rate,tts.voice||"",id); }catch(e){}
+    let parsed=null; try{ parsed=JSON.parse(res||"null"); }catch(e){}
+    if(parsed&&parsed.ok===false&&parsed.error&&parsed.error!=="not-ready"){
+      tts.playing=false;
+      tts.error=parsed.error==="missing-voice"?t().listenNoVoice:(t().listenFailed+parsed.error);
+    }
+    // "not-ready": native side queues it and speaks when the engine is up.
+  }else if(window.speechSynthesis){
+    speechSynthesis.cancel();
+    const voices=speechSynthesis.getVoices();
+    const match=voices.find(v=>v.name===tts.voice)||
+      voices.find(v=>(v.lang||"").toLowerCase().startsWith(tts.lang));
+    if(voices.length&&!match){
+      tts.playing=false; tts.error=t().listenNoVoice; updateListenUI(); return;
+    }
+    const u=new SpeechSynthesisUtterance(text);
+    u.lang=tts.lang==="ar"?"ar-EG":"en-US"; u.rate=tts.rate;
+    if(match) u.voice=match;
+    u.onend=()=>{ if(id===tts.utterId&&tts.playing) ttsAdvance(); };
+    u.onerror=ev=>{
+      if(id!==tts.utterId) return;
+      if(ev.error==="interrupted"||ev.error==="canceled") return;
+      tts.playing=false; tts.error=t().listenFailed+(ev.error||""); updateListenUI();
+    };
+    speechSynthesis.speak(u);
+  }else{
+    tts.playing=false; tts.error=t().listenNoVoice;
+  }
+  updateListenUI();
+}
+async function ttsAdvance(){
+  if(!tts.playing&&!tts.paused) return;
+  if(tts.idx+1<tts.chunks.length){ tts.idx++; ttsSpeakChunk(); return; }
+  // Finished this page/chapter: move on if auto-continue is on.
+  if(tts.auto&&cur){
+    const before=isPageKind(cur.kind)?cur.page:cur.chapter;
+    const max=isPageKind(cur.kind)?cur.pages:chapterCount()-1;
+    if(before<max){
+      if(cur.kind==="pdf"&&cur.reflow) await renderReflowPage(cur.page+1);
+      else if(isPageKind(cur.kind)) scrollToPdfPage(cur.page+1,false);
+      else await showChapter(cur.chapter+1);
+      if(await ttsLoadCurrent()){ ttsSpeakChunk(); return; }
+    }
+  }
+  tts.playing=false; tts.paused=false; tts.idx=0;
+  updateListenUI();
+}
+function updateListenUI(){
+  const status=$("ttsstatus"), playBtn=$("ttsplay"), chunk=$("ttschunk"),
+        voiceSel=$("ttsvoice"), errBox=$("ttserror");
+  if(!status) return;
+  const pos=cur?(isPageKind(cur.kind)?posLabel(cur.kind,cur.page):posLabel(cur.kind,cur.chapter)):"";
+  status.textContent=(tts.playing?"🔊 ":tts.paused?"⏸ ":"")+pos+" · "+titleOf(cur.book);
+  if(chunk) chunk.textContent=tts.chunks.length
+    ?t().listenChunk.replace("{i}",Math.min(tts.idx+1,tts.chunks.length)).replace("{n}",tts.chunks.length)+
+     " — "+(tts.chunks[tts.idx]||"").slice(0,140)
+    :t().listenReady;
+  if(playBtn) playBtn.textContent=tts.playing?t().listenPause:(tts.paused?t().listenResume:t().listenPlay);
+  if(errBox){
+    errBox.innerHTML=tts.error?esc(tts.error)+
+      (nativeTts()&&Android.ttsOpenSettings
+        ?'<br><button class="rowbtn" id="ttssettings">'+esc(t().listenOpenSettings)+"</button>":""):"";
+    const sb=$("ttssettings");
+    if(sb) sb.onclick=()=>Android.ttsOpenSettings();
+  }
+  if(voiceSel){
+    const voices=ttsVoices().filter(v=>(v.lang||"").toLowerCase().startsWith(tts.lang));
+    const current=voiceSel.value;
+    voiceSel.innerHTML='<option value="">'+esc(t().listenVoiceDefault)+"</option>"+
+      voices.map(v=>'<option value="'+esc(v.name)+'"'+
+        ((tts.voice||current)===v.name?" selected":"")+">"+esc(v.name)+" ("+esc(v.lang)+")</option>").join("");
+  }
+  document.querySelectorAll("[data-ttsrate]").forEach(el=>
+    el.classList.toggle("on",Math.abs(parseFloat(el.dataset.ttsrate)-tts.rate)<0.01));
+  const autoBtn=$("ttsauto");
+  if(autoBtn) autoBtn.classList.toggle("on",tts.auto);
+}
+async function openListen(){
+  if(!cur||cur.kind==="cbz") return;
+  if(!tts.chunks.length||!tts.playing) await ttsLoadCurrent();
+  openSheet("<h3>🔊 "+esc(t().listen)+"</h3>"+
+    '<p class="hint">'+esc(t().listenD)+"</p>"+
+    '<p class="hint" id="ttsstatus" dir="auto"></p>'+
+    '<p class="hint" id="ttschunk" dir="auto"></p>'+
+    '<p class="hint" id="ttserror"></p>'+
+    '<div class="seg"><button id="ttsplay">'+esc(t().listenPlay)+'</button>'+
+    '<button id="ttsstop">'+esc(t().listenStop)+"</button></div>"+
+    "<h4>"+esc(t().listenRate)+'</h4><div class="seg">'+
+    [0.75,1,1.25,1.5].map(r=>'<button data-ttsrate="'+r+'">'+r+"×</button>").join("")+"</div>"+
+    "<h4>"+esc(t().listenVoice)+'</h4><div class="filterrow"><select id="ttsvoice"></select></div>'+
+    '<button class="checkrow" id="ttsauto"><span class="box">'+(tts.auto?"✓":"")+"</span>"+esc(t().listenAuto)+"</button>");
+  $("ttsplay").onclick=async ()=>{
+    if(tts.playing){
+      // Native TTS has no pause: stop and resume from this chunk.
+      tts.paused=true; tts.playing=false; tts.utterId++;
+      if(nativeTts()&&Android.ttsStop) Android.ttsStop();
+      if(window.speechSynthesis) speechSynthesis.cancel();
+      updateListenUI();
+    }else{
+      if(!tts.chunks.length) await ttsLoadCurrent();
+      ttsSpeakChunk();
+    }
+  };
+  $("ttsstop").onclick=()=>{ ttsStopAll(); tts.idx=0; updateListenUI(); };
+  document.querySelectorAll("[data-ttsrate]").forEach(el=>el.onclick=()=>{
+    tts.rate=parseFloat(el.dataset.ttsrate);
+    localStorage.setItem("ttsrate",tts.rate);
+    if(tts.playing) ttsSpeakChunk(); else updateListenUI();
+  });
+  $("ttsvoice").onchange=e=>{
+    tts.voice=e.target.value;
+    localStorage.setItem("ttsvoice",tts.voice);
+    if(tts.playing) ttsSpeakChunk();
+  };
+  $("ttsauto").onclick=()=>{
+    tts.auto=!tts.auto;
+    localStorage.setItem("ttsauto",tts.auto?"1":"0");
+    $("ttsauto").querySelector(".box").textContent=tts.auto?"✓":"";
+    updateListenUI();
+  };
+  if(window.speechSynthesis&&speechSynthesis.onvoiceschanged!==undefined)
+    speechSynthesis.onvoiceschanged=()=>updateListenUI();
+  updateListenUI();
+}
+
+/* ---------- Local reading stats ---------- */
+let readingStats={days:{},books:{},sessions:0};
+try{ readingStats=Object.assign(readingStats,JSON.parse(localStorage.getItem("readingStats")||"{}")); }catch(e){}
+function saveStats(){ try{localStorage.setItem("readingStats",JSON.stringify(readingStats));}catch(e){} }
+function dayKey(d){
+  d=d||new Date();
+  return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+}
+function statsDay(key){
+  if(!readingStats.days[key]) readingStats.days[key]={sec:0,pages:0,chapters:0};
+  return readingStats.days[key];
+}
+function statsBook(id){
+  if(!readingStats.books[id]) readingStats.books[id]={sec:0,pages:0,chapters:0};
+  return readingStats.books[id];
+}
+let statsTimer=null, statsLastTick=0;
+function startStatsSession(){
+  if(!cur) return;
+  readingStats.sessions=(readingStats.sessions||0)+1; saveStats();
+  statsLastTick=Date.now();
+  if(statsTimer) clearInterval(statsTimer);
+  statsTimer=setInterval(()=>{
+    const now=Date.now();
+    const delta=Math.min(10,(now-statsLastTick)/1000);
+    statsLastTick=now;
+    if(!cur||document.hidden||delta<=0) return;
+    statsDay(dayKey()).sec+=delta;
+    statsBook(cur.book.id).sec+=delta;
+    saveStats();
+  },2000);
+}
+function stopStatsSession(){
+  if(statsTimer){ clearInterval(statsTimer); statsTimer=null; }
+  saveStats();
+}
+function recordPagesTurned(id,count){
+  if(!count||count<=0) return;
+  const n=Math.min(count,10);
+  statsDay(dayKey()).pages+=n; statsBook(id).pages+=n; saveStats();
+}
+function recordChapterDone(id){
+  statsDay(dayKey()).chapters+=1; statsBook(id).chapters+=1; saveStats();
+}
+function fmtDuration(sec){
+  sec=Math.round(sec||0);
+  const h=Math.floor(sec/3600), m=Math.floor((sec%3600)/60);
+  if(lang==="ar"){
+    if(h) return h+" ساعة"+(m?" و"+m+" دقيقة":"");
+    if(m) return m+" دقيقة";
+    return sec+" ثانية";
+  }
+  if(h) return h+"h"+(m?" "+m+"m":"");
+  if(m) return m+" min";
+  return sec+" sec";
+}
+function renderStats(){
+  const today=statsDay(dayKey());
+  const days=Object.values(readingStats.days);
+  const totalSec=days.reduce((s,d)=>s+(d.sec||0),0);
+  const totalPages=days.reduce((s,d)=>s+(d.pages||0),0);
+  const totalChapters=days.reduce((s,d)=>s+(d.chapters||0),0);
+  let streak=0;
+  for(let i=0;i<365;i++){
+    const d=new Date(); d.setDate(d.getDate()-i);
+    const rec=readingStats.days[dayKey(d)];
+    if(rec&&(rec.sec>0||rec.pages>0||rec.chapters>0)) streak++;
+    else if(i>0) break;
+    else if(i===0) continue;
+  }
+  const opened=books.filter(b=>st(b.id).lastOpened).length;
+  const finished=books.filter(b=>st(b.id).status==="finished"||pct(b)>=100).length;
+  const last7=[];
+  for(let i=6;i>=0;i--){
+    const d=new Date(); d.setDate(d.getDate()-i);
+    const rec=readingStats.days[dayKey(d)]||{sec:0};
+    last7.push({label:d.toLocaleDateString(lang==="ar"?"ar-EG":"en-US",{weekday:"short"}),sec:rec.sec||0});
+  }
+  const maxSec=Math.max(60,...last7.map(x=>x.sec));
+  const top=Object.entries(readingStats.books)
+    .map(([id,s])=>({book:books.find(b=>b.id===id),sec:s.sec||0}))
+    .filter(x=>x.book&&x.sec>0).sort((a,b)=>b.sec-a.sec).slice(0,5);
+  const card=(label,value)=>'<div class="statcard"><div class="statval">'+esc(value)+
+    '</div><div class="statlabel">'+esc(label)+"</div></div>";
+  let html="<h2 class='sec'>▥ "+esc(t().statsTitle)+"</h2>"+
+    '<p class="hint" style="color:var(--sec);line-height:1.7">'+esc(t().statsNote)+"</p>";
+  if(!totalSec&&!totalPages&&!totalChapters){
+    html+='<div class="empty"><div class="big">▥</div><p>'+esc(t().statsEmpty)+"</p></div>";
+    $("main").innerHTML=html; return;
+  }
+  html+='<div class="statgrid">'+
+    card(t().statsToday,fmtDuration(today.sec))+
+    card(t().statsTotal,fmtDuration(totalSec))+
+    card(t().statsPages,String(totalPages))+
+    card(t().statsChapters,String(totalChapters))+
+    card(t().statsStreak,streak+" "+t().dayUnit)+
+    card(t().statsSessions,String(readingStats.sessions||0))+
+    card(t().statsBooks,String(opened))+
+    card(t().statsFinished,String(finished))+"</div>";
+  html+="<h2 class='sec'>"+esc(t().statsLast7)+'</h2><div class="statbars">'+
+    last7.map(x=>'<div class="statbar"><div class="statbarwrap"><i style="height:'+
+      Math.max(3,Math.round(x.sec/maxSec*100))+'%"></i></div>'+
+      '<div class="statbarlabel">'+esc(x.label)+"<br>"+esc(fmtDuration(x.sec))+"</div></div>").join("")+"</div>";
+  if(top.length){
+    html+="<h2 class='sec'>"+esc(t().statsByBook)+"</h2>"+
+      top.map(x=>'<button class="rowbtn statbook" data-statbook="'+x.book.id+'">'+
+        '<span dir="auto">'+esc(titleOf(x.book))+"</span>"+
+        '<span class="statbookmeta">'+esc(fmtDuration(x.sec))+" · "+pct(x.book)+"%</span></button>").join("");
+  }
+  $("main").innerHTML=html;
+  $("main").querySelectorAll("[data-statbook]").forEach(el=>
+    el.onclick=()=>openBook(el.dataset.statbook));
+}
+
+/* ---------- Search across all books (full text, local) ---------- */
+const bookTextCache=new Map();
+async function bookTextParts(b,onProg){
+  if(bookTextCache.has(b.id)) return bookTextCache.get(b.id);
+  const kind=bookKind(b.id); let parts=[];
+  if(kind==="cbz") parts=[];
+  else if(kind==="pdf"){
+    const pages=await pdfAllPagesText(b.id,onProg);
+    parts=pages.map((text,i)=>({pos:i+1,text}));
+  }else if(kind==="epub"){
+    const epub=await loadEpub(b.id);
+    for(let i=0;i<epub.spine.length;i++){
+      const f=epub.zip.file(epub.spine[i]);
+      let text="";
+      if(f){
+        const doc=new DOMParser().parseFromString(await f.async("text"),"text/html");
+        text=epubChapterText(doc);
+      }
+      parts.push({pos:i,text});
+      if(onProg) onProg(i+1,epub.spine.length);
+    }
+  }else{
+    const tb=await loadTextBook(b);
+    parts=tb.chapters.map((c,i)=>{
+      const doc=new DOMParser().parseFromString(c.html,"text/html");
+      return {pos:i,text:doc.body?doc.body.textContent:""};
+    });
+  }
+  const chars=parts.reduce((s,p)=>s+p.text.length,0);
+  if(chars<3000000) bookTextCache.set(b.id,parts);
+  return parts;
+}
+function normWithMap(s){
+  let norm="", map=[];
+  for(let i=0;i<s.length;i++){
+    let c=s[i].toLowerCase();
+    if(/[\u064B-\u0652\u0640]/.test(c)) continue;
+    if("إأآ".includes(c)) c="ا";
+    else if(c==="ة") c="ه";
+    else if(c==="ى") c="ي";
+    norm+=c; map.push(i);
+  }
+  return {norm,map};
+}
+let allSearchToken=0, pendingOpenPos=null;
+function openAllSearch(){
+  openSheet("<h3>⌕ "+esc(t().searchAllTitle)+"</h3>"+
+    '<p class="hint">'+esc(t().searchAllNote)+"</p>"+
+    '<div class="searchrow"><input id="allsearchin" type="search" dir="auto" placeholder="'+esc(t().searchAllHint)+'">'+
+    '<button id="allsearchgo">'+esc(t().search)+'</button></div><div id="allsearchresults"></div>');
+  const run=()=>runAllSearch($("allsearchin").value.trim());
+  $("allsearchgo").onclick=run;
+  $("allsearchin").addEventListener("keydown",e=>{ if(e.key==="Enter") run(); });
+  $("allsearchin").focus();
+}
+async function runAllSearch(q){
+  if(!q) return;
+  const token=++allSearchToken;
+  const box=$("allsearchresults");
+  const needle=normWithMap(q).norm;
+  if(!needle) return;
+  const groups=[]; let totalMatches=0, shown=0, capped=false;
+  for(let bi=0;bi<books.length;bi++){
+    if(token!==allSearchToken) return;
+    const b=books[bi];
+    box.innerHTML='<div class="loading"><div class="spin"></div>'+
+      esc(t().searchingBook.replace("{i}",bi+1).replace("{n}",books.length))+
+      " — "+esc(titleOf(b))+"</div>";
+    let parts=[];
+    try{ parts=await bookTextParts(b); }catch(e){ parts=[]; }
+    const hits=[]; let count=0;
+    for(const part of parts){
+      const {norm,map}=normWithMap(part.text.replace(/\s+/g," "));
+      let at=0, perPart=0;
+      while(true){
+        const idx=norm.indexOf(needle,at);
+        if(idx<0) break;
+        count++; totalMatches++;
+        if(perPart<2&&hits.length<6&&shown<80){
+          const origIdx=map[idx]||0;
+          const flat=part.text.replace(/\s+/g," ");
+          hits.push({pos:part.pos,
+            snippet:flat.slice(Math.max(0,origIdx-55),origIdx+q.length+75).trim()});
+          perPart++; shown++;
+        }
+        at=idx+Math.max(1,needle.length);
+        if(count>500){ capped=true; break; }
+      }
+      if(count>500) break;
+    }
+    if(count) groups.push({book:b,count,hits});
+  }
+  if(token!==allSearchToken) return;
+  if(!groups.length){ box.innerHTML='<p class="hint">'+esc(t().noSearchResults)+"</p>"; return; }
+  box.innerHTML='<p class="hint">'+esc(t().matchesIn
+      .replace("{n}",totalMatches+(capped?"+":"")).replace("{b}",groups.length))+"</p>"+
+    groups.map((g,gi)=>'<h4 dir="auto">'+esc(titleOf(g.book))+" · "+g.count+"</h4>"+
+      g.hits.map((h,hi)=>'<button class="result" data-allhit="'+gi+":"+hi+'"><b>'+
+        esc(posLabel(bookKind(g.book.id),h.pos))+"</b> — "+esc(h.snippet)+"</button>").join("")
+    ).join("");
+  box.querySelectorAll("[data-allhit]").forEach(el=>el.onclick=()=>{
+    const [gi,hi]=el.dataset.allhit.split(":").map(Number);
+    const g=groups[gi];
+    pendingOpenPos={id:g.book.id,pos:g.hits[hi].pos};
+    closeSheet();
+    openBook(g.book.id);
+  });
+}
+const allSearchBtn=$("allsearchbtn");
+if(allSearchBtn){
+  allSearchBtn.textContent="⌕ "+t().searchAllBooks;
+  allSearchBtn.onclick=openAllSearch;
+}
 
 applyChrome();
 refreshBooks();

@@ -1,11 +1,16 @@
 {
-  "version": "0.3.12",
-  "versionCode": 15,
-  "nativeVersion": "0.3.12",
-  "notes": "• أداة جديدة «صفحات معينة كصور»: اختر صفحات بنطاق زي 1-3,5 وتطلع ZIP فيه صورة لكل صفحة مختارة، من الأدوات ومن قائمة الكتاب المفتوح | • New tool 'Selected pages as images': pick pages with a range like 1-3,5 and get a ZIP with an image per selected page, from Tools and from the open book's menu",
-  "notesAr": "• أداة جديدة «صفحات معينة كصور»: اختر صفحات بنطاق زي 1-3,5 وتطلع ZIP فيه صورة لكل صفحة مختارة، من الأدوات ومن قائمة الكتاب المفتوح",
-  "notesEn": "• New tool 'Selected pages as images': pick pages with a range like 1-3,5 and get a ZIP with an image per selected page, from Tools and from the open book's menu",
+  "version": "0.3.13",
+  "versionCode": 16,
+  "nativeVersion": "0.3.13",
+  "notes": "• قراءة أريح: وضع إعادة تدفق لنص PDF على عرض الشاشة، قاموس محلي بضغطة على الكلمة، قراءة صوتية بأصوات فونك، بحث في نصوص كل الكتب مرة واحدة، إحصائيات قراءة محلية، وقراءة كتب CBZ وMOBI وTXT — كله من غير نت\n• أدوات أهدى: كروت أصغر ومتساوية وبحث بارز في صفحة الأدوات، أدوات الصور اتجمعت في أداة واحدة بخيارات واضحة، كارت الكتاب بقى غلاف وعنوان وتقدم بس (الحالة والتاجات في قائمة الكتاب)، وتقدم واضح ومكان نتيجة باين بعد العمليات الطويلة | • Easier reading: PDF reflow mode fitted to your screen, offline dictionary by tapping a word, read aloud with your phone's own voices, search the text of all books at once, local reading stats, and CBZ, MOBI and TXT books — all with no internet\n• Calmer tools: smaller equal tool cards with a prominent search in Tools, the image tools grouped into one tool with clear choices, book cards are now just cover, title and progress (status and tags live in the book menu), and clear progress with the result's place shown after long operations",
+  "notesAr": "• قراءة أريح: وضع إعادة تدفق لنص PDF على عرض الشاشة، قاموس محلي بضغطة على الكلمة، قراءة صوتية بأصوات فونك، بحث في نصوص كل الكتب مرة واحدة، إحصائيات قراءة محلية، وقراءة كتب CBZ وMOBI وTXT — كله من غير نت\n• أدوات أهدى: كروت أصغر ومتساوية وبحث بارز في صفحة الأدوات، أدوات الصور اتجمعت في أداة واحدة بخيارات واضحة، كارت الكتاب بقى غلاف وعنوان وتقدم بس (الحالة والتاجات في قائمة الكتاب)، وتقدم واضح ومكان نتيجة باين بعد العمليات الطويلة",
+  "notesEn": "• Easier reading: PDF reflow mode fitted to your screen, offline dictionary by tapping a word, read aloud with your phone's own voices, search the text of all books at once, local reading stats, and CBZ, MOBI and TXT books — all with no internet\n• Calmer tools: smaller equal tool cards with a prominent search in Tools, the image tools grouped into one tool with clear choices, book cards are now just cover, title and progress (status and tags live in the book menu), and clear progress with the result's place shown after long operations",
   "history": [
+    {
+      "version": "0.3.13",
+      "notesAr": "• قراءة أريح: وضع إعادة تدفق لنص PDF على عرض الشاشة، قاموس محلي بضغطة على الكلمة، قراءة صوتية بأصوات فونك، بحث في نصوص كل الكتب مرة واحدة، إحصائيات قراءة محلية، وقراءة كتب CBZ وMOBI وTXT — كله من غير نت\n• أدوات أهدى: كروت أصغر ومتساوية وبحث بارز في صفحة الأدوات، أدوات الصور اتجمعت في أداة واحدة بخيارات واضحة، كارت الكتاب بقى غلاف وعنوان وتقدم بس (الحالة والتاجات في قائمة الكتاب)، وتقدم واضح ومكان نتيجة باين بعد العمليات الطويلة",
+      "notesEn": "• Easier reading: PDF reflow mode fitted to your screen, offline dictionary by tapping a word, read aloud with your phone's own voices, search the text of all books at once, local reading stats, and CBZ, MOBI and TXT books — all with no internet\n• Calmer tools: smaller equal tool cards with a prominent search in Tools, the image tools grouped into one tool with clear choices, book cards are now just cover, title and progress (status and tags live in the book menu), and clear progress with the result's place shown after long operations"
+    },
     {
       "version": "0.3.12",
       "notesAr": "• أداة جديدة «صفحات معينة كصور»: اختر صفحات بنطاق زي 1-3,5 وتطلع ZIP فيه صورة لكل صفحة مختارة، من الأدوات ومن قائمة الكتاب المفتوح",
@@ -47,12 +52,12 @@
       "notesEn": "Delta updates: future updates download only the changed part (usually ~90 KB), not the whole APK."
     }
   ],
-  "apkUrl": "https://github.com/sayedyman/RAFF/releases/download/android-v0.3.12/raff-android.apk",
+  "apkUrl": "https://github.com/sayedyman/RAFF/releases/download/android-v0.3.13/raff-android.apk",
   "assets": {
     "index.html": {
       "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/assets/index.html",
-      "sha256": "dc058f04fec63057a459e4c067066901f08fb3e5e256caca35be132c2a07ab65",
-      "size": 121778
+      "sha256": "df8de3a866a835d5d81a67a112fc6cc16517e7af0f319b8d409bb897345d3fc6",
+      "size": 215547
     },
     "lib/pdf.min.js": {
       "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/assets/lib/pdf.min.js",
@@ -83,41 +88,50 @@
   "patches": [
     {
       "fromVersion": "0.3.10",
-      "toVersion": "0.3.12",
+      "toVersion": "0.3.13",
       "fromSha256": "969661db63eec619eb4c443cf2cf98306a8de9bc9058aa8b809bf03b271da454",
-      "toSha256": "02d85c073256c480a14536fa18cc48e57f2f9d1fae7fcffc9ef201dc8c0cf786",
-      "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/patches/raff-0.3.10-to-0.3.12.patch",
-      "sha256": "a8253bc330ec9543a05ed88e61b8e88de6bf58e3d45262ac79c8c710bb3983b8",
-      "size": 30699
+      "toSha256": "8c30278e1ea92225a5869048162e76dead814569a8fea578bf26134b003ddaa8",
+      "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/patches/raff-0.3.10-to-0.3.13.patch",
+      "sha256": "9384627f911c8b36e3288f2c4207784c0288df5cc03829b268f98c73675e81fc",
+      "size": 97098
     },
     {
       "fromVersion": "0.3.11",
-      "toVersion": "0.3.12",
+      "toVersion": "0.3.13",
       "fromSha256": "9891e09cc2098a0ba2db169c58edefee0358227310245c8f75dff21fab57968e",
-      "toSha256": "02d85c073256c480a14536fa18cc48e57f2f9d1fae7fcffc9ef201dc8c0cf786",
-      "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/patches/raff-0.3.11-to-0.3.12.patch",
-      "sha256": "a78dca6edb47cb5e145f87ce803fc969040b10ac28733d803ca1f53d57543931",
-      "size": 32489
+      "toSha256": "8c30278e1ea92225a5869048162e76dead814569a8fea578bf26134b003ddaa8",
+      "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/patches/raff-0.3.11-to-0.3.13.patch",
+      "sha256": "65420ff41520f1840edba31b0691769d9685b47acd621834b82b2a30fa5af7ad",
+      "size": 97092
+    },
+    {
+      "fromVersion": "0.3.12",
+      "toVersion": "0.3.13",
+      "fromSha256": "02d85c073256c480a14536fa18cc48e57f2f9d1fae7fcffc9ef201dc8c0cf786",
+      "toSha256": "8c30278e1ea92225a5869048162e76dead814569a8fea578bf26134b003ddaa8",
+      "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/patches/raff-0.3.12-to-0.3.13.patch",
+      "sha256": "6e2ccfc82227f23b83467c7e3b4ab683c6cda687a3d05600c39fdc10c0bdcfc1",
+      "size": 97103
     },
     {
       "fromVersion": "0.3.8",
-      "toVersion": "0.3.12",
+      "toVersion": "0.3.13",
       "fromSha256": "2624f4db48c7aa86ef2e0b63b6e06facad04e4c498e6f030c801a881286e9f23",
-      "toSha256": "02d85c073256c480a14536fa18cc48e57f2f9d1fae7fcffc9ef201dc8c0cf786",
-      "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/patches/raff-0.3.8-to-0.3.12.patch",
-      "sha256": "b128f478e0a63472df4ac899f6e7677d20c165d13ed120d7b18a77760ede5990",
-      "size": 59654
+      "toSha256": "8c30278e1ea92225a5869048162e76dead814569a8fea578bf26134b003ddaa8",
+      "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/patches/raff-0.3.8-to-0.3.13.patch",
+      "sha256": "e3c10333bf45fac56d1afbff194ff139739aa893ac416b528ae0b3a921e222bd",
+      "size": 97090
     },
     {
       "fromVersion": "0.3.9",
-      "toVersion": "0.3.12",
+      "toVersion": "0.3.13",
       "fromSha256": "d151c3f63e03f9f3aa2c54cdba752eafe810943b64f4ef0511417be52eb0619c",
-      "toSha256": "02d85c073256c480a14536fa18cc48e57f2f9d1fae7fcffc9ef201dc8c0cf786",
-      "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/patches/raff-0.3.9-to-0.3.12.patch",
-      "sha256": "ac7c730abcd5922596faa65b926767eba240614f91de3ec01779ac4e02f7451a",
-      "size": 32793
+      "toSha256": "8c30278e1ea92225a5869048162e76dead814569a8fea578bf26134b003ddaa8",
+      "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/patches/raff-0.3.9-to-0.3.13.patch",
+      "sha256": "1e7383bb2035bfdfc17c52e4cfd704322ef30db504f4cbb31d16d309203b8205",
+      "size": 97098
     }
   ],
-  "apkSha256": "02d85c073256c480a14536fa18cc48e57f2f9d1fae7fcffc9ef201dc8c0cf786",
-  "apkSize": 742582
+  "apkSha256": "8c30278e1ea92225a5869048162e76dead814569a8fea578bf26134b003ddaa8",
+  "apkSize": 783542
 }
