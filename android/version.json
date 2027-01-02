@@ -1,11 +1,16 @@
 {
-  "version": "0.3.13",
-  "versionCode": 16,
-  "nativeVersion": "0.3.13",
-  "notes": "• قراءة أريح: وضع إعادة تدفق لنص PDF على عرض الشاشة، قاموس محلي بضغطة على الكلمة، قراءة صوتية بأصوات فونك، بحث في نصوص كل الكتب مرة واحدة، إحصائيات قراءة محلية، وقراءة كتب CBZ وMOBI وTXT — كله من غير نت\n• أدوات أهدى: كروت أصغر ومتساوية وبحث بارز في صفحة الأدوات، أدوات الصور اتجمعت في أداة واحدة بخيارات واضحة، كارت الكتاب بقى غلاف وعنوان وتقدم بس (الحالة والتاجات في قائمة الكتاب)، وتقدم واضح ومكان نتيجة باين بعد العمليات الطويلة | • Easier reading: PDF reflow mode fitted to your screen, offline dictionary by tapping a word, read aloud with your phone's own voices, search the text of all books at once, local reading stats, and CBZ, MOBI and TXT books — all with no internet\n• Calmer tools: smaller equal tool cards with a prominent search in Tools, the image tools grouped into one tool with clear choices, book cards are now just cover, title and progress (status and tags live in the book menu), and clear progress with the result's place shown after long operations",
-  "notesAr": "• قراءة أريح: وضع إعادة تدفق لنص PDF على عرض الشاشة، قاموس محلي بضغطة على الكلمة، قراءة صوتية بأصوات فونك، بحث في نصوص كل الكتب مرة واحدة، إحصائيات قراءة محلية، وقراءة كتب CBZ وMOBI وTXT — كله من غير نت\n• أدوات أهدى: كروت أصغر ومتساوية وبحث بارز في صفحة الأدوات، أدوات الصور اتجمعت في أداة واحدة بخيارات واضحة، كارت الكتاب بقى غلاف وعنوان وتقدم بس (الحالة والتاجات في قائمة الكتاب)، وتقدم واضح ومكان نتيجة باين بعد العمليات الطويلة",
-  "notesEn": "• Easier reading: PDF reflow mode fitted to your screen, offline dictionary by tapping a word, read aloud with your phone's own voices, search the text of all books at once, local reading stats, and CBZ, MOBI and TXT books — all with no internet\n• Calmer tools: smaller equal tool cards with a prominent search in Tools, the image tools grouped into one tool with clear choices, book cards are now just cover, title and progress (status and tags live in the book menu), and clear progress with the result's place shown after long operations",
+  "version": "0.3.14",
+  "versionCode": 17,
+  "nativeVersion": "0.3.14",
+  "notes": "• القاموس بقى يعرف كلمات زي Claude وAPI وCowork وكلمات تقنية تانية، ولو حددت عبارة بيترجم كل كلمة فيها\n• النطق اتصلح: الكلمة الإنجليزي بتتقرأ بصوت إنجليزي، والاختصارات زي API بتتنطق حرف حرف\n• تنبيه أوضح إن الضغط على أي كلمة بيفتح القاموس، ورسالة صريحة للصفحات الممسوحة اللي مفيهاش نص | • Dictionary now knows Claude, API, Cowork and more tech terms; a selected phrase is looked up word by word\n• Pronunciation fixed: English words use an English voice and acronyms like API are spelled out\n• Clearer hint that tapping a word opens the dictionary; honest message for scanned pages with no text",
+  "notesAr": "• القاموس بقى يعرف كلمات زي Claude وAPI وCowork وكلمات تقنية تانية، ولو حددت عبارة بيترجم كل كلمة فيها\n• النطق اتصلح: الكلمة الإنجليزي بتتقرأ بصوت إنجليزي، والاختصارات زي API بتتنطق حرف حرف\n• تنبيه أوضح إن الضغط على أي كلمة بيفتح القاموس، ورسالة صريحة للصفحات الممسوحة اللي مفيهاش نص",
+  "notesEn": "• Dictionary now knows Claude, API, Cowork and more tech terms; a selected phrase is looked up word by word\n• Pronunciation fixed: English words use an English voice and acronyms like API are spelled out\n• Clearer hint that tapping a word opens the dictionary; honest message for scanned pages with no text",
   "history": [
+    {
+      "version": "0.3.14",
+      "notesAr": "• القاموس بقى يعرف كلمات زي Claude وAPI وCowork وكلمات تقنية تانية، ولو حددت عبارة بيترجم كل كلمة فيها\n• النطق اتصلح: الكلمة الإنجليزي بتتقرأ بصوت إنجليزي، والاختصارات زي API بتتنطق حرف حرف\n• تنبيه أوضح إن الضغط على أي كلمة بيفتح القاموس، ورسالة صريحة للصفحات الممسوحة اللي مفيهاش نص",
+      "notesEn": "• Dictionary now knows Claude, API, Cowork and more tech terms; a selected phrase is looked up word by word\n• Pronunciation fixed: English words use an English voice and acronyms like API are spelled out\n• Clearer hint that tapping a word opens the dictionary; honest message for scanned pages with no text"
+    },
     {
       "version": "0.3.13",
       "notesAr": "• قراءة أريح: وضع إعادة تدفق لنص PDF على عرض الشاشة، قاموس محلي بضغطة على الكلمة، قراءة صوتية بأصوات فونك، بحث في نصوص كل الكتب مرة واحدة، إحصائيات قراءة محلية، وقراءة كتب CBZ وMOBI وTXT — كله من غير نت\n• أدوات أهدى: كروت أصغر ومتساوية وبحث بارز في صفحة الأدوات، أدوات الصور اتجمعت في أداة واحدة بخيارات واضحة، كارت الكتاب بقى غلاف وعنوان وتقدم بس (الحالة والتاجات في قائمة الكتاب)، وتقدم واضح ومكان نتيجة باين بعد العمليات الطويلة",
@@ -52,12 +57,12 @@
       "notesEn": "Delta updates: future updates download only the changed part (usually ~90 KB), not the whole APK."
     }
   ],
-  "apkUrl": "https://github.com/sayedyman/RAFF/releases/download/android-v0.3.13/raff-android.apk",
+  "apkUrl": "https://github.com/sayedyman/RAFF/releases/download/android-v0.3.14/raff-android.apk",
   "assets": {
     "index.html": {
       "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/assets/index.html",
-      "sha256": "df8de3a866a835d5d81a67a112fc6cc16517e7af0f319b8d409bb897345d3fc6",
-      "size": 215547
+      "sha256": "3cd94b9e24f52467db740f8e3bf08d86d4def1d57d541497e1e162d5739d9cab",
+      "size": 219275
     },
     "lib/pdf.min.js": {
       "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/assets/lib/pdf.min.js",
@@ -88,50 +93,59 @@
   "patches": [
     {
       "fromVersion": "0.3.10",
-      "toVersion": "0.3.13",
+      "toVersion": "0.3.14",
       "fromSha256": "969661db63eec619eb4c443cf2cf98306a8de9bc9058aa8b809bf03b271da454",
-      "toSha256": "8c30278e1ea92225a5869048162e76dead814569a8fea578bf26134b003ddaa8",
-      "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/patches/raff-0.3.10-to-0.3.13.patch",
-      "sha256": "9384627f911c8b36e3288f2c4207784c0288df5cc03829b268f98c73675e81fc",
-      "size": 97098
+      "toSha256": "99480499840ceea96faf310b3fff087d848edec7a97b4d5130d862c4c8cb7489",
+      "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/patches/raff-0.3.10-to-0.3.14.patch",
+      "sha256": "bae0aaf810ef10f47adb7a83c4fa0538e463993997f95cc5ba5e477ee56e77b6",
+      "size": 98502
     },
     {
       "fromVersion": "0.3.11",
-      "toVersion": "0.3.13",
+      "toVersion": "0.3.14",
       "fromSha256": "9891e09cc2098a0ba2db169c58edefee0358227310245c8f75dff21fab57968e",
-      "toSha256": "8c30278e1ea92225a5869048162e76dead814569a8fea578bf26134b003ddaa8",
-      "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/patches/raff-0.3.11-to-0.3.13.patch",
-      "sha256": "65420ff41520f1840edba31b0691769d9685b47acd621834b82b2a30fa5af7ad",
-      "size": 97092
+      "toSha256": "99480499840ceea96faf310b3fff087d848edec7a97b4d5130d862c4c8cb7489",
+      "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/patches/raff-0.3.11-to-0.3.14.patch",
+      "sha256": "afa95fb624fdead7198404f1526ba681c96fedf9b6944043db2ac1589517c84b",
+      "size": 98509
     },
     {
       "fromVersion": "0.3.12",
-      "toVersion": "0.3.13",
+      "toVersion": "0.3.14",
       "fromSha256": "02d85c073256c480a14536fa18cc48e57f2f9d1fae7fcffc9ef201dc8c0cf786",
-      "toSha256": "8c30278e1ea92225a5869048162e76dead814569a8fea578bf26134b003ddaa8",
-      "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/patches/raff-0.3.12-to-0.3.13.patch",
-      "sha256": "6e2ccfc82227f23b83467c7e3b4ab683c6cda687a3d05600c39fdc10c0bdcfc1",
-      "size": 97103
+      "toSha256": "99480499840ceea96faf310b3fff087d848edec7a97b4d5130d862c4c8cb7489",
+      "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/patches/raff-0.3.12-to-0.3.14.patch",
+      "sha256": "687c66e2ab020df785f894bd1b7dbef86a9dad31e672ce119d9902557d783c12",
+      "size": 98508
+    },
+    {
+      "fromVersion": "0.3.13",
+      "toVersion": "0.3.14",
+      "fromSha256": "8c30278e1ea92225a5869048162e76dead814569a8fea578bf26134b003ddaa8",
+      "toSha256": "99480499840ceea96faf310b3fff087d848edec7a97b4d5130d862c4c8cb7489",
+      "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/patches/raff-0.3.13-to-0.3.14.patch",
+      "sha256": "8acb2006a213574560bb9ef527898d926197841d7a01c26043a0a93cf3ebb048",
+      "size": 71153
     },
     {
       "fromVersion": "0.3.8",
-      "toVersion": "0.3.13",
+      "toVersion": "0.3.14",
       "fromSha256": "2624f4db48c7aa86ef2e0b63b6e06facad04e4c498e6f030c801a881286e9f23",
-      "toSha256": "8c30278e1ea92225a5869048162e76dead814569a8fea578bf26134b003ddaa8",
-      "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/patches/raff-0.3.8-to-0.3.13.patch",
-      "sha256": "e3c10333bf45fac56d1afbff194ff139739aa893ac416b528ae0b3a921e222bd",
-      "size": 97090
+      "toSha256": "99480499840ceea96faf310b3fff087d848edec7a97b4d5130d862c4c8cb7489",
+      "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/patches/raff-0.3.8-to-0.3.14.patch",
+      "sha256": "a073a3210487dfa61dcd40fcceb1a46b740caefdfcce0476faae81ae8868c45c",
+      "size": 98500
     },
     {
       "fromVersion": "0.3.9",
-      "toVersion": "0.3.13",
+      "toVersion": "0.3.14",
       "fromSha256": "d151c3f63e03f9f3aa2c54cdba752eafe810943b64f4ef0511417be52eb0619c",
-      "toSha256": "8c30278e1ea92225a5869048162e76dead814569a8fea578bf26134b003ddaa8",
-      "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/patches/raff-0.3.9-to-0.3.13.patch",
-      "sha256": "1e7383bb2035bfdfc17c52e4cfd704322ef30db504f4cbb31d16d309203b8205",
-      "size": 97098
+      "toSha256": "99480499840ceea96faf310b3fff087d848edec7a97b4d5130d862c4c8cb7489",
+      "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/patches/raff-0.3.9-to-0.3.14.patch",
+      "sha256": "2c14c0c5dcc54a12f0a9884d3edb719f7d38784b1396ab5bcc23eb8bb2700d17",
+      "size": 98491
     }
   ],
-  "apkSha256": "8c30278e1ea92225a5869048162e76dead814569a8fea578bf26134b003ddaa8",
+  "apkSha256": "99480499840ceea96faf310b3fff087d848edec7a97b4d5130d862c4c8cb7489",
   "apkSize": 783542
 }
