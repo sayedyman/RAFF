@@ -174,6 +174,39 @@ textarea.note{width:100%;background:var(--card);border:1px solid var(--border);b
 .statbarlabel{color:var(--sec);font-size:10px;line-height:1.5;margin-top:6px;overflow:hidden}
 .statbook{display:flex;justify-content:space-between;gap:10px;align-items:center}
 .statbookmeta{color:var(--sec);font-size:12px;flex:none}
+/* Phone-width containment (0.3.15): at 360px the search input's implicit
+   min-width pushed the search-all-books button off-screen, the format
+   chips overflowed their row, bottom-nav labels had no room to shrink,
+   and the reader position text was squeezed/clipped. Everything below
+   may shrink or wrap inside the screen instead of clipping. */
+html,body{overflow-x:hidden;max-width:100%}
+.hrow>*{min-width:0}
+.wordmark small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.search input{min-width:0}
+#allsearchbtn{flex:0 1 auto;min-width:0;white-space:normal;line-height:1.35;padding:6px 10px;text-align:center}
+.chips{flex-wrap:wrap;overflow-x:visible}
+.chip{flex:0 1 auto;min-width:0;text-align:center;line-height:1.4}
+#bottomnav{padding-bottom:0}
+#bottomnav button{flex:1 1 0;min-width:0;padding:8px 1px calc(8px + env(safe-area-inset-bottom));line-height:1.4}
+#bottomnav button .ic{line-height:1.25}
+#bottomnav .lb{display:block;font-size:min(11px,2.9vw);line-height:1.45;overflow-wrap:break-word}
+.rfoot{gap:4px;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+.rfoot .iconbtn{min-width:34px;padding:0 7px;font-size:14px;flex:0 1 auto;white-space:nowrap}
+#rprev,#rnext{min-width:0;flex:0 0 auto}
+#rzoomctl{gap:2px;min-width:0}
+#rzoomctl .iconbtn{min-width:32px;padding:0 4px}
+#rzoomctl .zval{min-width:34px;font-size:11.5px}
+.rfoot .pos{flex:1 1 auto;min-width:0;font-size:11.5px;line-height:1.4;white-space:normal;overflow:visible;padding:0 2px}
+.fab{max-width:calc(100vw - 36px);white-space:normal;text-align:center;line-height:1.4}
+.seg button{min-width:0}
+.sheet .panel{padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+@media(max-width:400px){
+  .chips{gap:6px}
+  .chip{padding:6px 8px;font-size:12px}
+  #allsearchbtn{padding:6px 8px;font-size:12.5px}
+  .search{gap:6px}
+  .search input{padding:12px 10px}
+}
 </style>
 </head>
 <body>

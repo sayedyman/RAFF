@@ -1,11 +1,16 @@
 {
-  "version": "0.3.14",
-  "versionCode": 17,
-  "nativeVersion": "0.3.14",
-  "notes": "• القاموس بقى يعرف كلمات زي Claude وAPI وCowork وكلمات تقنية تانية، ولو حددت عبارة بيترجم كل كلمة فيها\n• النطق اتصلح: الكلمة الإنجليزي بتتقرأ بصوت إنجليزي، والاختصارات زي API بتتنطق حرف حرف\n• تنبيه أوضح إن الضغط على أي كلمة بيفتح القاموس، ورسالة صريحة للصفحات الممسوحة اللي مفيهاش نص | • Dictionary now knows Claude, API, Cowork and more tech terms; a selected phrase is looked up word by word\n• Pronunciation fixed: English words use an English voice and acronyms like API are spelled out\n• Clearer hint that tapping a word opens the dictionary; honest message for scanned pages with no text",
-  "notesAr": "• القاموس بقى يعرف كلمات زي Claude وAPI وCowork وكلمات تقنية تانية، ولو حددت عبارة بيترجم كل كلمة فيها\n• النطق اتصلح: الكلمة الإنجليزي بتتقرأ بصوت إنجليزي، والاختصارات زي API بتتنطق حرف حرف\n• تنبيه أوضح إن الضغط على أي كلمة بيفتح القاموس، ورسالة صريحة للصفحات الممسوحة اللي مفيهاش نص",
-  "notesEn": "• Dictionary now knows Claude, API, Cowork and more tech terms; a selected phrase is looked up word by word\n• Pronunciation fixed: English words use an English voice and acronyms like API are spelled out\n• Clearer hint that tapping a word opens the dictionary; honest message for scanned pages with no text",
+  "version": "0.3.15",
+  "versionCode": 18,
+  "nativeVersion": "0.3.15",
+  "notes": "• إصلاح قصّ الواجهة على شاشات الفون: زر «في كل الكتب» وأزرار الصيغ (كل الكتب/PDF/EPUB...) وكلمات الشريط السفلي وشريط القراءة السفلي بقوا جوه الشاشة بالكامل من غير قصّ | • Phone layout clipping fixed: the In all books button, format chips, bottom navigation labels and the reader bottom bar now fit fully inside the screen",
+  "notesAr": "• إصلاح قصّ الواجهة على شاشات الفون: زر «في كل الكتب» وأزرار الصيغ (كل الكتب/PDF/EPUB...) وكلمات الشريط السفلي وشريط القراءة السفلي بقوا جوه الشاشة بالكامل من غير قصّ",
+  "notesEn": "• Phone layout clipping fixed: the In all books button, format chips, bottom navigation labels and the reader bottom bar now fit fully inside the screen",
   "history": [
+    {
+      "version": "0.3.15",
+      "notesAr": "• إصلاح قصّ الواجهة على شاشات الفون: زر «في كل الكتب» وأزرار الصيغ (كل الكتب/PDF/EPUB...) وكلمات الشريط السفلي وشريط القراءة السفلي بقوا جوه الشاشة بالكامل من غير قصّ",
+      "notesEn": "• Phone layout clipping fixed: the In all books button, format chips, bottom navigation labels and the reader bottom bar now fit fully inside the screen"
+    },
     {
       "version": "0.3.14",
       "notesAr": "• القاموس بقى يعرف كلمات زي Claude وAPI وCowork وكلمات تقنية تانية، ولو حددت عبارة بيترجم كل كلمة فيها\n• النطق اتصلح: الكلمة الإنجليزي بتتقرأ بصوت إنجليزي، والاختصارات زي API بتتنطق حرف حرف\n• تنبيه أوضح إن الضغط على أي كلمة بيفتح القاموس، ورسالة صريحة للصفحات الممسوحة اللي مفيهاش نص",
@@ -57,12 +62,12 @@
       "notesEn": "Delta updates: future updates download only the changed part (usually ~90 KB), not the whole APK."
     }
   ],
-  "apkUrl": "https://github.com/sayedyman/RAFF/releases/download/android-v0.3.14/raff-android.apk",
+  "apkUrl": "https://github.com/sayedyman/RAFF/releases/download/android-v0.3.15/raff-android.apk",
   "assets": {
     "index.html": {
       "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/assets/index.html",
-      "sha256": "3cd94b9e24f52467db740f8e3bf08d86d4def1d57d541497e1e162d5739d9cab",
-      "size": 219275
+      "sha256": "9d5eaff1c6eec75fb98e55f7b54568f45e7ed0d51855022d6ecadd09a90b04a3",
+      "size": 221127
     },
     "lib/pdf.min.js": {
       "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/assets/lib/pdf.min.js",
@@ -93,59 +98,68 @@
   "patches": [
     {
       "fromVersion": "0.3.10",
-      "toVersion": "0.3.14",
+      "toVersion": "0.3.15",
       "fromSha256": "969661db63eec619eb4c443cf2cf98306a8de9bc9058aa8b809bf03b271da454",
-      "toSha256": "99480499840ceea96faf310b3fff087d848edec7a97b4d5130d862c4c8cb7489",
-      "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/patches/raff-0.3.10-to-0.3.14.patch",
-      "sha256": "bae0aaf810ef10f47adb7a83c4fa0538e463993997f95cc5ba5e477ee56e77b6",
-      "size": 98502
+      "toSha256": "401de01da96697de33f54f37e9e2ee8e970c1d925cf836bc71de9f35a6a545b5",
+      "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/patches/raff-0.3.10-to-0.3.15.patch",
+      "sha256": "a3140be7ecff352b77fd0bc7d8d583810da6b578e2cf5fd58dbff9f1818c3538",
+      "size": 98998
     },
     {
       "fromVersion": "0.3.11",
-      "toVersion": "0.3.14",
+      "toVersion": "0.3.15",
       "fromSha256": "9891e09cc2098a0ba2db169c58edefee0358227310245c8f75dff21fab57968e",
-      "toSha256": "99480499840ceea96faf310b3fff087d848edec7a97b4d5130d862c4c8cb7489",
-      "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/patches/raff-0.3.11-to-0.3.14.patch",
-      "sha256": "afa95fb624fdead7198404f1526ba681c96fedf9b6944043db2ac1589517c84b",
-      "size": 98509
+      "toSha256": "401de01da96697de33f54f37e9e2ee8e970c1d925cf836bc71de9f35a6a545b5",
+      "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/patches/raff-0.3.11-to-0.3.15.patch",
+      "sha256": "7f12884cd0badf0435370f1a1fde0d2349465003c790ba48853e116a22c5492b",
+      "size": 99024
     },
     {
       "fromVersion": "0.3.12",
-      "toVersion": "0.3.14",
+      "toVersion": "0.3.15",
       "fromSha256": "02d85c073256c480a14536fa18cc48e57f2f9d1fae7fcffc9ef201dc8c0cf786",
-      "toSha256": "99480499840ceea96faf310b3fff087d848edec7a97b4d5130d862c4c8cb7489",
-      "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/patches/raff-0.3.12-to-0.3.14.patch",
-      "sha256": "687c66e2ab020df785f894bd1b7dbef86a9dad31e672ce119d9902557d783c12",
-      "size": 98508
+      "toSha256": "401de01da96697de33f54f37e9e2ee8e970c1d925cf836bc71de9f35a6a545b5",
+      "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/patches/raff-0.3.12-to-0.3.15.patch",
+      "sha256": "1b15d456dc3aaef74844c20d2171b24a6761592d7f6ca7e07f3054cd7cb798e8",
+      "size": 99011
     },
     {
       "fromVersion": "0.3.13",
-      "toVersion": "0.3.14",
+      "toVersion": "0.3.15",
       "fromSha256": "8c30278e1ea92225a5869048162e76dead814569a8fea578bf26134b003ddaa8",
-      "toSha256": "99480499840ceea96faf310b3fff087d848edec7a97b4d5130d862c4c8cb7489",
-      "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/patches/raff-0.3.13-to-0.3.14.patch",
-      "sha256": "8acb2006a213574560bb9ef527898d926197841d7a01c26043a0a93cf3ebb048",
-      "size": 71153
+      "toSha256": "401de01da96697de33f54f37e9e2ee8e970c1d925cf836bc71de9f35a6a545b5",
+      "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/patches/raff-0.3.13-to-0.3.15.patch",
+      "sha256": "3747524bc60a2892f9c5e2892245384e52ee5ebe1e3e73cffaf64d3ea94339ba",
+      "size": 96032
+    },
+    {
+      "fromVersion": "0.3.14",
+      "toVersion": "0.3.15",
+      "fromSha256": "99480499840ceea96faf310b3fff087d848edec7a97b4d5130d862c4c8cb7489",
+      "toSha256": "401de01da96697de33f54f37e9e2ee8e970c1d925cf836bc71de9f35a6a545b5",
+      "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/patches/raff-0.3.14-to-0.3.15.patch",
+      "sha256": "ba2e4b035f595353f6234031c59e9004b61845516ae70c25fdad5fc8606ac5a4",
+      "size": 71049
     },
     {
       "fromVersion": "0.3.8",
-      "toVersion": "0.3.14",
+      "toVersion": "0.3.15",
       "fromSha256": "2624f4db48c7aa86ef2e0b63b6e06facad04e4c498e6f030c801a881286e9f23",
-      "toSha256": "99480499840ceea96faf310b3fff087d848edec7a97b4d5130d862c4c8cb7489",
-      "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/patches/raff-0.3.8-to-0.3.14.patch",
-      "sha256": "a073a3210487dfa61dcd40fcceb1a46b740caefdfcce0476faae81ae8868c45c",
-      "size": 98500
+      "toSha256": "401de01da96697de33f54f37e9e2ee8e970c1d925cf836bc71de9f35a6a545b5",
+      "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/patches/raff-0.3.8-to-0.3.15.patch",
+      "sha256": "f265f9e591892eeeed7027a58d4d186461d5fcaaa063f5e13b59ab30eda80beb",
+      "size": 98990
     },
     {
       "fromVersion": "0.3.9",
-      "toVersion": "0.3.14",
+      "toVersion": "0.3.15",
       "fromSha256": "d151c3f63e03f9f3aa2c54cdba752eafe810943b64f4ef0511417be52eb0619c",
-      "toSha256": "99480499840ceea96faf310b3fff087d848edec7a97b4d5130d862c4c8cb7489",
-      "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/patches/raff-0.3.9-to-0.3.14.patch",
-      "sha256": "2c14c0c5dcc54a12f0a9884d3edb719f7d38784b1396ab5bcc23eb8bb2700d17",
-      "size": 98491
+      "toSha256": "401de01da96697de33f54f37e9e2ee8e970c1d925cf836bc71de9f35a6a545b5",
+      "url": "https://raw.githubusercontent.com/sayedyman/RAFF/main/android/patches/raff-0.3.9-to-0.3.15.patch",
+      "sha256": "f7257ac5444c4793e9f638039faac2e758f84e1d0d74ccb76d7160f5acf95d55",
+      "size": 99007
     }
   ],
-  "apkSha256": "99480499840ceea96faf310b3fff087d848edec7a97b4d5130d862c4c8cb7489",
+  "apkSha256": "401de01da96697de33f54f37e9e2ee8e970c1d925cf836bc71de9f35a6a545b5",
   "apkSize": 783542
 }
