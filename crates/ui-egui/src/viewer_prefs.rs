@@ -55,18 +55,23 @@ impl HiddenInterface {
 pub struct TabInterface {
     pub asked: HiddenInterface,
     pub hidden: HiddenInterface,
+    /// Focus mode: the reader hid every bar and panel on purpose (2 Jan 2027), as
+    /// opposed to the document asking. Only focus mode shows the exit chip and
+    /// leaves on Esc; `hidden` is ALL while it is on.
+    pub focus: bool,
 }
 
 impl TabInterface {
     /// The interface a document opens with: what it asks to hide, unless the user's preference
     /// is to open every document their own way.
     pub fn opening(asked: HiddenInterface, ignore_document: bool) -> Self {
-        if ignore_document { Self::default() } else { Self { asked, hidden: asked } }
+        if ignore_document { Self::default() } else { Self { asked, hidden: asked, focus: false } }
     }
 
     /// [`TOGGLE`]: show everything that is hidden; with nothing hidden, hide what the document
     /// asked to hide, or everything when it asked for nothing. Returns whether it is now hidden.
     pub fn toggle(&mut self) -> bool {
+        self.focus = false;
         self.hidden = if self.hidden.any() {
             HiddenInterface::NONE
         } else if self.asked.any() {
@@ -75,6 +80,14 @@ impl TabInterface {
             HiddenInterface::ALL
         };
         self.hidden.any()
+    }
+
+    /// Focus mode on or off. Turning it off gives back what the document asked to
+    /// hide (usually nothing), never more than that. Returns whether it is now on.
+    pub fn toggle_focus(&mut self) -> bool {
+        self.focus = !self.focus;
+        self.hidden = if self.focus { HiddenInterface::ALL } else { self.asked };
+        self.focus
     }
 }
 
@@ -209,6 +222,19 @@ impl crate::PdfCraftApp {
     /// The parts of the interface hidden in the active tab.
     pub fn hidden_interface(&self) -> HiddenInterface {
         self.active.and_then(|i| self.views.get(i)).map_or(HiddenInterface::NONE, |v| v.interface.hidden)
+    }
+
+    /// Whether the active tab is in focus mode (every bar and panel hidden).
+    pub fn focus_mode(&self) -> bool {
+        self.active.and_then(|i| self.views.get(i)).is_some_and(|v| v.interface.focus)
+    }
+
+    /// Focus mode in the active tab: hide every bar and panel, or bring them back.
+    pub(crate) fn toggle_focus_mode(&mut self) {
+        let Some(view) = self.active.and_then(|i| self.views.get_mut(i)) else { return };
+        if view.interface.toggle_focus() {
+            self.notify_tr("Focus mode: press Esc to show the bars and panels again.");
+        }
     }
 
     /// [`TOGGLE`] in the active tab.
@@ -358,6 +384,20 @@ mod tests {
         assert!(own.toggle());
         assert_eq!(own.hidden, HiddenInterface::ALL);
         assert!(!own.toggle());
+    }
+
+    #[test]
+    fn focus_mode_hides_everything_and_gives_back_only_what_was_asked() {
+        let asked = HiddenInterface { toolbar: true, ..HiddenInterface::NONE };
+        let mut tab = TabInterface::opening(asked, false);
+        assert!(tab.toggle_focus());
+        assert!(tab.focus && tab.hidden == HiddenInterface::ALL);
+        assert!(!tab.toggle_focus());
+        assert!(!tab.focus && tab.hidden == asked, "leaving focus restores the document's ask, no more");
+        // F8 during focus is a plain interface toggle, not focus any more.
+        assert!(tab.toggle_focus());
+        assert!(!tab.toggle());
+        assert!(!tab.focus && tab.hidden == HiddenInterface::NONE);
     }
 
     #[test]

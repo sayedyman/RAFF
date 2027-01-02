@@ -129,6 +129,31 @@ fn window_body(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
         }
         side_panels::dock(app, ui);
     });
+    // Focus mode hides every bar and panel, so its way back floats over the page:
+    // one quiet chip at the bottom, beside Esc (2 Jan 2027).
+    if app.focus_mode() {
+        let screen = ui.ctx().content_rect();
+        let tok = crate::theme::Tokens::get(ui.ctx());
+        let _ = egui::Area::new(egui::Id::unique("focus-exit-chip"))
+            .order(egui::Order::Foreground)
+            .pivot(egui::Align2::CENTER_BOTTOM)
+            .fixed_pos(screen.center_bottom() - egui::vec2(0.0, 18.0))
+            .show(ui.ctx(), |ui| {
+                let label = format!("{}  ·  Esc", tl!("Exit focus mode"));
+                if ui
+                    .add(
+                        egui::Button::new(egui::RichText::new(label).size(13.0).color(tok.text))
+                            .fill(tok.card)
+                            .stroke(egui::Stroke::new(1.0, tok.border))
+                            .corner_radius(16.0),
+                    )
+                    .on_hover_text(tl!("Focus mode"))
+                    .clicked()
+                {
+                    app.toggle_focus_mode();
+                }
+            });
+    }
     if let Some(files) = dropped
         && !app.combine_showing()
     {

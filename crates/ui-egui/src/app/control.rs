@@ -73,6 +73,35 @@ impl PdfCraftApp {
         let view = self.active.and_then(|i| self.views.get_mut(i));
         match (key, view) {
             ("hotbar-tools", _) => self.hotbar.set_tools(value)?,
+            // Raff local reading views, for automation and screenshots.
+            ("raff-view", _) => {
+                let mut lib = self.library.borrow_mut();
+                lib.load();
+                lib.show_stats = value == "stats";
+                lib.show_search_all = value == "search-all";
+                if lib.show_stats || lib.show_search_all {
+                    lib.show_tools = false;
+                    lib.show_settings = false;
+                    lib.show_favorites = false;
+                    lib.show_recent = false;
+                }
+            }
+            ("raff-dict", _) => self.show_dictionary(value),
+            ("raff-search-all", _) => {
+                {
+                    let mut lib = self.library.borrow_mut();
+                    lib.load();
+                    lib.show_search_all = true;
+                    lib.show_stats = false;
+                    lib.search_all_query = value.to_string();
+                }
+                self.library_search_all_now();
+            }
+            ("raff-panel", _) => {
+                if let Some(reader) = &mut self.epub_reader {
+                    reader.open_panel(value);
+                }
+            }
             ("language", _) => {
                 let language = i18n::normalize_pref(value).ok_or_else(|| {
                     let codes: Vec<&str> = std::iter::once(i18n::AUTO).chain(i18n::Lang::all().map(i18n::Lang::code)).collect();

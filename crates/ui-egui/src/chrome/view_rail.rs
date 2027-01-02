@@ -32,6 +32,13 @@ pub(crate) fn show_top(app: &mut PdfCraftApp, ui: &mut Ui) {
     controls(app, ui, true);
 }
 
+/// One rail icon with its name on hover (2 Jan 2027): an icon alone tells a new
+/// reader nothing, so every rail button carries its command's translated name as
+/// its label, which the framework shows as the tooltip and the accessible name.
+fn rail_icon(ui: &mut Ui, icon: &'static str, command: &str) {
+    IconButton::command(IconId::new(icon), command).label(crate::commands::control_label(command)).show(ui);
+}
+
 fn controls(app: &mut PdfCraftApp, ui: &mut Ui, top: bool) {
     let Some((index, id)) = app.active_ids() else { return };
     let Some(doc) = app.session.get(id) else { return };
@@ -48,7 +55,7 @@ fn controls(app: &mut PdfCraftApp, ui: &mut Ui, top: bool) {
     if top {
         // Keep the way back in the visible start of the row even at a narrow window width.
         let icon = if rail_on_right { "panel_right" } else { "panel_left" };
-        IconButton::command(IconId::new(icon), "view.rail.in_rail").show(ui);
+        rail_icon(ui, icon, "view.rail.in_rail");
     }
 
     let (field_size, caption_size) = {
@@ -101,10 +108,10 @@ fn controls(app: &mut PdfCraftApp, ui: &mut Ui, top: bool) {
         ui.vertical_centered(|ui| Text::new(position).role(TypeRole::Caption).tooltip(of).show(ui));
     }
 
-    IconButton::command(IconId::new("chevron_left"), "view.previous_view").show(ui);
-    IconButton::command(IconId::new("chevron_right"), "view.next_view").show(ui);
-    IconButton::command(IconId::new("chevron_up"), "view.previous_page").show(ui);
-    IconButton::command(IconId::new("chevron_down"), "view.next_page").show(ui);
+    rail_icon(ui, "chevron_left", "view.previous_view");
+    rail_icon(ui, "chevron_right", "view.next_view");
+    rail_icon(ui, "chevron_up", "view.previous_page");
+    rail_icon(ui, "chevron_down", "view.next_page");
 
     // Raff: a small-font zoom field that fits the rail ("106.8%" overflowed the framework
     // field's box at label size, 27 Dec 2026). Same edit contract: type a percent, Enter applies.
@@ -125,6 +132,7 @@ fn controls(app: &mut PdfCraftApp, ui: &mut Ui, top: bool) {
             .vertical_align(egui::Align::Center)
             .margin(egui::Margin::symmetric(2, 2)),
     );
+    let resp = resp.on_hover_text(tl!("Zoom"));
     if resp.lost_focus() {
         if let Ok(pct) = draft.trim().trim_end_matches('%').trim().parse::<f64>() {
             if pct > 0.0 && pct.is_finite() {
@@ -139,11 +147,13 @@ fn controls(app: &mut PdfCraftApp, ui: &mut Ui, top: bool) {
         ui.ctx().data_mut(|d| d.insert_temp(zoom_id, draft));
     }
 
-    IconButton::command(IconId::new("zoom_in"), "view.zoom.in").show(ui);
-    IconButton::command(IconId::new("zoom_out"), "view.zoom.out").show(ui);
-    ToggleButton::command("view.full_screen").icon(IconId::new("monitor")).icon_only().show(ui);
-    IconButton::command(IconId::new("maximize_2"), "view.fit_toggle").label(crate::commands::control_label("view.fit_toggle")).show(ui);
-    IconButton::command(IconId::new("rotate_cw"), "view.rotate.cw").show(ui);
+    rail_icon(ui, "zoom_in", "view.zoom.in");
+    rail_icon(ui, "zoom_out", "view.zoom.out");
+    ToggleButton::command("view.full_screen").icon(IconId::new("monitor")).icon_only().label(crate::commands::control_label("view.full_screen")).show(ui);
+    // Focus mode beside full screen: hide every bar, page is the hero (F9, Esc back).
+    ToggleButton::command("view.focus_mode").icon(IconId::new("maximize")).icon_only().label(crate::commands::control_label("view.focus_mode")).show(ui);
+    rail_icon(ui, "maximize_2", "view.fit_toggle");
+    rail_icon(ui, "rotate_cw", "view.rotate.cw");
 
     // The rows' marks come from the commands' checked state (the catalog), not from here.
     let display_icon = if view.view.display == PageDisplay::Single { "file-text" } else { "columns-2" };
@@ -161,6 +171,7 @@ fn controls(app: &mut PdfCraftApp, ui: &mut Ui, top: bool) {
             "view.zoom.page_level",
             "view.fit_visible",
             "view.read_mode",
+            "view.focus_mode",
             "view.full_screen",
         ] {
             MenuItem::command(command).show(ui);
@@ -174,7 +185,7 @@ fn controls(app: &mut PdfCraftApp, ui: &mut Ui, top: bool) {
         let (row, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), row_height), egui::Sense::hover());
         let left = egui::Rect::from_min_max(row.min, egui::pos2(row.center().x, row.bottom()));
         let right = egui::Rect::from_min_max(egui::pos2(row.center().x, row.top()), row.max);
-        IconButton::command(IconId::new(icon), side_command).show_at(ui, left);
-        IconButton::command(IconId::new("rows-3"), "view.rail.top").show_at(ui, right);
+        IconButton::command(IconId::new(icon), side_command).label(crate::commands::control_label(side_command)).show_at(ui, left);
+        IconButton::command(IconId::new("rows-3"), "view.rail.top").label(crate::commands::control_label("view.rail.top")).show_at(ui, right);
     }
 }

@@ -58,6 +58,7 @@ impl PdfCraftApp {
             FrameInput::new(self.root_env(ctx)).commands(commands).host(self.host.clone())
         });
         self.last_frame_active = self.active_ids().map(|(_, id)| id);
+        self.stats_tick();
     }
 
     fn sync_host_locale(&mut self) {

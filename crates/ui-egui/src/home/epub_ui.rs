@@ -70,6 +70,24 @@ pub struct EpubReader {
     show_toc: bool,
     textures: HashMap<usize, Option<egui::TextureHandle>>,
     saved: (usize, f32),
+    /// "epub" / "cbz" / "mobi" / "txt": labels and honest limits follow it.
+    pub format: String,
+    panel: ReaderPanel,
+    dict_input: String,
+    search_input: String,
+    search_hits: Vec<(usize, String)>,
+    voice: String,
+    rate: f32,
+    engines: Option<Vec<crate::home::local::SpeechEngine>>,
+}
+
+/// Which local-reading panel stands under the reader header.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ReaderPanel {
+    None,
+    Dictionary,
+    Listen,
+    Search,
 }
 
 impl EpubReader {
@@ -80,6 +98,19 @@ impl EpubReader {
 
     fn chapter_count(&self) -> usize {
         self.linear().len().max(1)
+    }
+
+    /// Open one local-reading panel by name (automation/screenshots).
+    pub fn open_panel(&mut self, name: &str) {
+        self.panel = match name {
+            "dictionary" => ReaderPanel::Dictionary,
+            "listen" => ReaderPanel::Listen,
+            "search" => ReaderPanel::Search,
+            _ => ReaderPanel::None,
+        };
+        if self.panel == ReaderPanel::Listen && self.engines.is_none() {
+            self.engines = Some(crate::home::local::speech_engines());
+        }
     }
 
     fn go(&mut self, chapter: usize) {
@@ -264,7 +295,12 @@ impl PdfCraftApp {
 
     /// Open EPUB `bytes` (named by `path`, a real path or just a file name).
     pub fn open_epub_bytes(&mut self, path: &str, bytes: &[u8]) -> Result<(), String> {
-        let book = pdfcraft_epub::parse(bytes).map_err(|e| e.to_string())?;
+        let ext = std::path::Path::new(path)
+            .extension()
+            .map(|e| e.to_string_lossy().to_lowercase())
+            .unwrap_or_else(|| "epub".to_string());
+        let stem = std::path::Path::new(path).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+        let book = pdfcraft_epub::parse_book(bytes, &ext, &stem).map_err(|e| e.to_string())?;
         let (chapter, scroll, font_size) = {
             let mut lib = self.library.borrow_mut();
             lib.load();
@@ -287,6 +323,14 @@ impl PdfCraftApp {
             show_toc: true,
             textures: HashMap::new(),
             saved: (chapter, scroll),
+            format: ext,
+            panel: ReaderPanel::None,
+            dict_input: String::new(),
+            search_input: String::new(),
+            search_hits: Vec::new(),
+            voice: String::new(),
+            rate: 1.0,
+            engines: None,
         };
         reader.chapter = chapter.min(reader.chapter_count() - 1);
         reader.saved = (reader.chapter, scroll);
@@ -442,6 +486,11 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
 
     let mut back = false;
     let mut convert: Option<EpubConvert> = None;
+    let mut dict_word: Option<String> = None;
+    let mut speak_chapter = false;
+    let mut stop_speaking = false;
+    let is_comic = reader.format == "cbz";
+    let unit = if is_comic { crate::i18n::t("Page") } else { crate::i18n::t("Chapter") };
     let linear = reader.linear();
     let count = linear.len().max(1);
     let chapter_idx = linear.get(reader.chapter).copied().unwrap_or(0);
@@ -479,6 +528,18 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     }
     if btn(&mut head, crate::i18n::t("Contents")).clicked() {
         reader.show_toc = !reader.show_toc;
+    }
+    for (panel, label) in [
+        (ReaderPanel::Dictionary, crate::i18n::t("Dictionary")),
+        (ReaderPanel::Listen, crate::i18n::t("Listen")),
+        (ReaderPanel::Search, crate::i18n::t("Search in book")),
+    ] {
+        if btn(&mut head, label).clicked() {
+            reader.panel = if reader.panel == panel { ReaderPanel::None } else { panel };
+            if reader.panel == ReaderPanel::Listen && reader.engines.is_none() {
+                reader.engines = Some(crate::home::local::speech_engines());
+            }
+        }
     }
     let title_w = (full.width() * 0.30).clamp(160.0, 420.0);
     head.allocate_ui_with_layout(
@@ -520,11 +581,107 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
         if btn(ui, "A-").clicked() {
             reader.font_size = (reader.font_size - 1.0).max(13.0);
         }
-        ui.label(rich(format!("{} {} {} {}", crate::i18n::t("Chapter"), reader.chapter + 1, crate::i18n::t("of"), count), 13.0, pal.muted()));
+        ui.label(rich(format!("{} {} {} {}", unit, reader.chapter + 1, crate::i18n::t("of"), count), 13.0, pal.muted()));
     });
 
+    // Local-reading panel under the header: dictionary, listen, search.
+    let panel_h = if reader.panel == ReaderPanel::None { 0.0 } else { 76.0 };
+    if panel_h > 0.0 {
+        let panel_rect = egui::Rect::from_min_size(egui::pos2(full.left(), header.bottom()), egui::vec2(full.width(), panel_h));
+        ui.painter().rect_filled(panel_rect, 0.0, pal.card());
+        ui.painter().hline(panel_rect.x_range(), panel_rect.bottom(), egui::Stroke::new(1.0, pal.border()));
+        let mut panel = ui.new_child(
+            egui::UiBuilder::new()
+                .max_rect(panel_rect.shrink2(egui::vec2(24.0, 10.0)))
+                .layout(if ui_rtl { egui::Layout::right_to_left(egui::Align::Center) } else { egui::Layout::left_to_right(egui::Align::Center) })
+                .id_salt("reader-local-panel"),
+        );
+        panel.spacing_mut().item_spacing.x = 12.0;
+        match reader.panel {
+            ReaderPanel::Dictionary => {
+                panel.label(rich(crate::i18n::t("Tap a word in the chapter, or type one:").to_string(), 14.0, pal.text()));
+                panel.add(egui::TextEdit::singleline(&mut reader.dict_input).desired_width(220.0).hint_text(crate::i18n::t("Word")));
+                if btn(&mut panel, crate::i18n::t("Look up")).clicked() && !reader.dict_input.trim().is_empty() {
+                    dict_word = Some(reader.dict_input.clone());
+                }
+                panel.label(rich(
+                    format!("{} {}", crate::home::local::dictionary_size(), crate::i18n::t("words, offline")),
+                    12.0,
+                    pal.muted(),
+                ));
+            }
+            ReaderPanel::Listen => {
+                if is_comic {
+                    panel.label(rich(crate::i18n::t("This comic is pictures only, so there is no text to read aloud.").to_string(), 14.0, pal.muted()));
+                } else if reader.engines.as_ref().is_none_or(|e| e.is_empty()) {
+                    panel.label(rich(
+                        crate::i18n::t("No system voice found. Install speech-dispatcher or espeak-ng to hear books read aloud.").to_string(),
+                        14.0,
+                        pal.muted(),
+                    ));
+                } else {
+                    let engines = reader.engines.clone().unwrap_or_default();
+                    let engine = &engines[0];
+                    panel.label(rich(format!("{}: {}", crate::i18n::t("Voice"), engine.program), 13.0, pal.muted()));
+                    if !engine.voices.is_empty() {
+                        egui::ComboBox::from_id_salt("reader-voice")
+                            .selected_text(if reader.voice.is_empty() { crate::i18n::t("Default voice").to_string() } else { reader.voice.clone() })
+                            .width(180.0)
+                            .show_ui(&mut panel, |ui| {
+                                ui.selectable_value(&mut reader.voice, String::new(), crate::i18n::t("Default voice"));
+                                for voice in engine.voices.iter().take(80) {
+                                    ui.selectable_value(&mut reader.voice, voice.clone(), voice);
+                                }
+                            });
+                    }
+                    panel.label(rich(crate::i18n::t("Speed").to_string(), 13.0, pal.muted()));
+                    if btn(&mut panel, "−").clicked() {
+                        reader.rate = (reader.rate - 0.25).max(0.5);
+                    }
+                    panel.label(rich(format!("{:.2}×", reader.rate), 13.0, pal.text()));
+                    if btn(&mut panel, "+").clicked() {
+                        reader.rate = (reader.rate + 0.25).min(2.0);
+                    }
+                    if app.speaker.as_mut().is_some_and(|sp| sp.talking()) {
+                        if btn(&mut panel, crate::i18n::t("Stop")).clicked() {
+                            stop_speaking = true;
+                        }
+                    } else if btn(&mut panel, crate::i18n::t("Listen to this chapter")).clicked() {
+                        speak_chapter = true;
+                    }
+                }
+            }
+            ReaderPanel::Search => {
+                panel.add(egui::TextEdit::singleline(&mut reader.search_input).desired_width(280.0).hint_text(crate::i18n::t("Search in book")));
+                if btn(&mut panel, crate::i18n::t("Search")).clicked() {
+                    let needle = crate::home::library_ui::fold(reader.search_input.trim());
+                    reader.search_hits.clear();
+                    if needle.chars().count() >= 2 {
+                        for (no, &ci) in linear.iter().enumerate() {
+                            let text = reader.book.chapters[ci].blocks.iter().map(|b| b.text()).collect::<Vec<_>>().join("\n");
+                            if let Some(snippet) = crate::home::library_ui::snippet_around(&text, &needle) {
+                                reader.search_hits.push((no, snippet));
+                            }
+                        }
+                    }
+                }
+                panel.label(rich(
+                    format!("{} {}", reader.search_hits.len(), crate::i18n::t("chapters with matches")),
+                    13.0,
+                    pal.muted(),
+                ));
+                for (no, _) in reader.search_hits.clone().into_iter().take(12) {
+                    if btn(&mut panel, &format!("{} {}", unit, no + 1)).clicked() {
+                        reader.go(no);
+                    }
+                }
+            }
+            ReaderPanel::None => {}
+        }
+    }
+
     // Body: optional contents column + reading column.
-    let body = egui::Rect::from_min_max(egui::pos2(full.left(), header.bottom()), full.max);
+    let body = egui::Rect::from_min_max(egui::pos2(full.left(), header.bottom() + panel_h), full.max);
     let toc_w = if reader.show_toc && body.width() > 760.0 { 280.0 } else { 0.0 };
     let (toc_rect, read_rect) = if ui_rtl {
         (
@@ -590,6 +747,8 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     let size = reader.font_size;
     let blocks: Vec<Block> = reader.book.chapters.get(chapter_idx).map(|c| c.blocks.clone()).unwrap_or_default();
     let book_rtl = reader.book.metadata.rtl;
+    let dict_mode = reader.panel == ReaderPanel::Dictionary;
+    let mut tapped: Option<String> = None;
     let output = area.show(&mut read, |ui| {
         ui.add_space(26.0);
         ui.with_layout(egui::Layout::top_down(if book_rtl { egui::Align::Max } else { egui::Align::Min }), |ui| {
@@ -597,7 +756,33 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
         });
         ui.add_space(14.0);
         for block in &blocks {
-            draw_block(ui, &mut reader, block, size, &pal, book_rtl);
+            if dict_mode && !block.text().trim().is_empty() {
+                // Tap-a-word: each word is its own target while the dictionary
+                // panel is open; normal reading keeps the typeset paragraph.
+                let rtl_block = block.is_rtl() || book_rtl;
+                ui.with_layout(
+                    egui::Layout::top_down(if rtl_block { egui::Align::Max } else { egui::Align::Min }),
+                    |ui| {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.spacing_mut().item_spacing = egui::vec2(4.0, 6.0);
+                            for word in block.text().split_whitespace() {
+                                let resp = ui
+                                    .add(
+                                        egui::Button::new(rich(word.to_string(), size, pal.text()))
+                                            .fill(pal.chip())
+                                            .corner_radius(6.0),
+                                    )
+                                    .on_hover_cursor(egui::CursorIcon::PointingHand);
+                                if resp.clicked() {
+                                    tapped = Some(word.to_string());
+                                }
+                            }
+                        });
+                    },
+                );
+            } else {
+                draw_block(ui, &mut reader, block, size, &pal, book_rtl);
+            }
             ui.add_space(size * 0.55);
         }
         ui.add_space(40.0);
@@ -615,8 +800,10 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
             .id_salt("epub-footer"),
     );
     foot.spacing_mut().item_spacing.x = 12.0;
-    let prev_label = if ui_rtl { crate::i18n::t("Previous chapter").to_string() } else { format!("‹ {}", crate::i18n::t("Previous chapter")) };
-    let next_label = if ui_rtl { crate::i18n::t("Next chapter").to_string() } else { format!("{} ›", crate::i18n::t("Next chapter")) };
+    let prev_text = if is_comic { crate::i18n::t("Previous page") } else { crate::i18n::t("Previous chapter") };
+    let next_text = if is_comic { crate::i18n::t("Next page") } else { crate::i18n::t("Next chapter") };
+    let prev_label = if ui_rtl { prev_text.to_string() } else { format!("‹ {prev_text}") };
+    let next_label = if ui_rtl { next_text.to_string() } else { format!("{next_text} ›") };
     if foot
         .add_enabled(reader.chapter > 0, egui::Button::new(rich(prev_label, 14.0, pal.text())).fill(pal.card()).stroke(egui::Stroke::new(1.0, pal.border())).corner_radius(9.0).min_size(egui::vec2(0.0, 40.0)))
         .clicked()
@@ -635,6 +822,24 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
             reader.go(target);
         }
     });
+
+    if let Some(word) = tapped.or(dict_word) {
+        app.show_dictionary(&word);
+    }
+    if stop_speaking {
+        app.stop_speaking();
+    }
+    if speak_chapter {
+        let text = blocks.iter().map(|b| b.text()).filter(|t| !t.trim().is_empty()).collect::<Vec<_>>().join("\n");
+        let engines = reader.engines.clone().unwrap_or_default();
+        if let Some(engine) = engines.first() {
+            let arabic = reader.book.metadata.rtl || pdfcraft_epub::text_is_rtl(&text);
+            match crate::home::local::Speaker::speak(engine, &text, arabic, Some(&reader.voice), reader.rate) {
+                Ok(speaker) => app.speaker = Some(speaker),
+                Err(e) => app.notify_fmt("Couldn't start reading aloud: {e}", &[("e", &e)]),
+            }
+        }
+    }
 
     // Persist position when it moved enough, and always on the way out.
     if back || reader.saved.0 != reader.chapter || (reader.saved.1 - reader.scroll).abs() > 60.0 {

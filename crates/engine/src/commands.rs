@@ -281,6 +281,16 @@ pub const COMMANDS: &[CommandSpec] = &[
         )
     },
     c("view.read_mode", "Read mode", VIEW, Some(Shortcut { command: true, shift: false, mac_ctrl: true, key: "H" }), Document, "book-open"),
+    // Focus mode (2 Jan 2027): hide every bar and panel so the page is the hero;
+    // Esc or the floating exit chip brings them back. F9 sits beside F8 (interface).
+    c(
+        "view.focus_mode",
+        "Focus mode",
+        VIEW,
+        Some(Shortcut { command: false, shift: false, mac_ctrl: false, key: "F9" }),
+        Document,
+        "maximize",
+    ),
     // Split view (Acrobat's Window ▸ Split): the current document in two panes, or back to one;
     // a tab's right-click menu also splits right or down with any tab.
     c("view.split", "Split", VIEW, Some(Shortcut::cmd("\\")), Document, "columns-2"),
@@ -416,8 +426,8 @@ pub const COMMANDS: &[CommandSpec] = &[
     c("sign.fill.signature.remove", "Fill & Sign: remove saved signature", None, None, Nothing, "close"),
     c("sign.fill.initials.remove", "Fill & Sign: remove saved initials", None, None, Nothing, "close"),
     c("sign.fill.initials.change", "Fill & Sign: change initials", None, None, Nothing, "signature"),
-    c("export.image", "Export to image…", FILE, None, Copying, "image"),
-    c("export.pages_as_images", "Extract pages as images…", FILE, None, Copying, "image"),
+    c("export.image", "All pages as images…", FILE, None, Copying, "image"),
+    c("export.pages_as_images", "Chosen pages as images…", FILE, None, Copying, "image"),
     c("optimize.reduce", "Reduce file size…", FILE, None, Document, "file-down"),
     c("optimize.advanced", "Optimize PDF…", FILE, None, Document, "settings-2"),
     c("optimize.audit", "Audit space usage…", None, None, Document, "gauge"),
@@ -446,7 +456,7 @@ pub const COMMANDS: &[CommandSpec] = &[
     c("a11y.autotag_fields", "Tag form fields", None, None, Modification, "tag"),
     c("a11y.tags", "Tags panel", None, None, Document, "tag"),
     c("a11y.reading_order", "Fix reading order", None, None, Modification, "list_numbered"),
-    c("export.all_images", "Export embedded images…", FILE, None, Copying, "image"),
+    c("export.all_images", "Pictures inside the PDF…", FILE, None, Copying, "image"),
     c("edit.header_footer", "Add header & footer…", None, None, Modification, "heading"),
     c("edit.header_footer.update", "Update header & footer…", None, None, Marks(crate::MarkKind::HeaderFooter), "heading"),
     c("edit.header_footer.remove", "Remove header & footer", None, None, Marks(crate::MarkKind::HeaderFooter), "heading"),

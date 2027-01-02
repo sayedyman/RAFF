@@ -1249,8 +1249,8 @@ struct BodyOut {
     turn: Option<bool>,
     /// The Snapshot bar's choice.
     area_choice: Option<crate::zoom_snap::AreaChoice>,
-    /// The selection bar's Copy.
-    copy_selected: bool,
+    /// The selection bar's Copy/Dictionary/Listen.
+    copy_selected: selection::SelectionOutcome,
     /// What the Camera image controls asked the app for.
     action: Option<ViewAction>,
     /// The comment under the pointer (page, index): its pop-up's connector shows while it is.
@@ -2483,7 +2483,7 @@ struct FrameRequests {
     image_action: Option<crate::edit_text_ui::ImageAction>,
     page_action: Option<PageMenuAction>,
     form_notice: Option<crate::forms_ui::FormNotice>,
-    copy_selected: bool,
+    copy_selected: selection::SelectionOutcome,
     /// A colour picked for every selected comment (Colour in the page's menu).
     recolour: Option<pdfcraft_engine::Rgb>,
     link_open: Option<LinkOpen>,
@@ -2749,8 +2749,19 @@ fn apply_frame_requests(app: &mut PdfCraftApp, ctx: &egui::Context, index: usize
     if let Some((name, identity, action)) = app.views[index].session.forms.button.take() {
         run_button(app, ctx, index, &name, identity, action);
     }
-    if copy_selected {
-        app.execute(ctx, "edit.copy");
+    match copy_selected {
+        selection::SelectionOutcome::Copy => { app.execute(ctx, "edit.copy"); }
+        selection::SelectionOutcome::Dictionary => {
+            if let Some(text) = app.views.get(index).and_then(|v| v.selected_text()) {
+                app.show_dictionary(&text);
+            }
+        }
+        selection::SelectionOutcome::Listen => {
+            if let Some(text) = app.views.get(index).and_then(|v| v.selected_text()) {
+                app.speak_text(&text);
+            }
+        }
+        selection::SelectionOutcome::None => {}
     }
     let copy_comments = std::mem::take(&mut app.views[index].session.comments.copy_request);
     if copy_comments {

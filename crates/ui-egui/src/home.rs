@@ -32,6 +32,7 @@ pub(crate) fn interactive_button(ui:&mut egui::Ui,label:&str,size:egui::Vec2,fil
 }
 
 pub mod epub_ui;
+pub mod local;
 pub mod library_ui;
 
 /// Draw Home and dispatch what it asked for.
@@ -145,6 +146,22 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
             library_ui::LibAsked::UnpinFolder(path) => app.unpin_folder(&path),
             library_ui::LibAsked::Settings => app.open_preferences(),
             library_ui::LibAsked::SearchDevice => app.library_search_device(),
+            library_ui::LibAsked::OpenAt { path, reader, page } => {
+                if reader {
+                    match app.open_epub_path(&path) {
+                        Ok(()) => {
+                            if let Some(open) = &mut app.epub_reader {
+                                open.chapter = page.min(open.book.chapters.len().saturating_sub(1));
+                                open.scroll = 0.0;
+                            }
+                        }
+                        Err(e) => app.notify_fmt("Couldn't open {name}: {e}", &[("name", &path), ("e", &e)]),
+                    }
+                } else {
+                    app.library.borrow_mut().pending_jump = Some((path.clone(), page));
+                    app.open_recent(&path);
+                }
+            }
         }
     }
     // Settings / tool detail fill the main content area the sidebar layout reserved.

@@ -444,6 +444,8 @@ impl PdfCraftApp {
             pinned: Default::default(),
             library: Default::default(),
             epub_reader: None,
+            dict_card: None,
+            speaker: None,
             library_ctx: None,
             pinned_tools: Vec::new(),
             script_messages: std::collections::VecDeque::new(),
@@ -568,6 +570,8 @@ impl PdfCraftApp {
             export_draft: Default::default(),
             export_folders: Default::default(),
             export_status: None,
+            export_dir: None,
+            result_notice: None,
             signature: None,
             initials: None,
             sign_graphic: sign_ui::SignGraphic::Name,
@@ -957,7 +961,7 @@ impl PdfCraftApp {
         }
         self.apply_text_of_put_down_tool(ctx);
         self.process_pending_edits(ctx);
-        self.poll_export();
+        self.poll_export(ctx);
         self.auto_ocr_scanned_page(ctx);
         self.poll_ocr(ctx);
         self.poll_optimize();

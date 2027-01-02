@@ -592,6 +592,10 @@ pub struct PdfCraftApp {
     pub library: std::rc::Rc<std::cell::RefCell<crate::home::library_ui::Library>>,
     /// The EPUB open in the reader, shown in place of Home.
     pub epub_reader: Option<crate::home::epub_ui::EpubReader>,
+    /// Offline-dictionary card shown over the page (word, meaning lines).
+    pub dict_card: Option<(String, String)>,
+    /// Reading aloud with a system voice, while it runs.
+    pub speaker: Option<crate::home::local::Speaker>,
     /// Library folder scans running off the UI thread.
     pub(crate) library_jobs: Queue<(), Vec<crate::home::library_ui::Scanned>>,
     /// The egui context, kept so finished cover renders can become textures.
@@ -864,6 +868,10 @@ pub struct PdfCraftApp {
     pub(crate) export_folders: std::collections::HashMap<std::path::PathBuf, std::path::PathBuf>,
     /// A running export's progress.
     export_status: Option<std::sync::Arc<JobCount>>,
+    /// Where the running export writes, named on its progress card and its result.
+    pub(crate) export_dir: Option<std::path::PathBuf>,
+    /// The export result notice on screen and the folder its Open folder opens.
+    pub(crate) result_notice: Option<(craft::ui::runtime::toast::ToastId, std::path::PathBuf)>,
     pub(crate) export_jobs: export_ui::ExportJobs,
     /// The saved Fill & Sign signature and initials (drawn, typed or an image).
     pub signature: Option<craft::review::SavedSignature>,

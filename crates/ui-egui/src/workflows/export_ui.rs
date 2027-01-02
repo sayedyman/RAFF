@@ -207,20 +207,20 @@ pub(crate) fn open(app: &mut PdfCraftApp, ctx: &egui::Context, kind: ExportKind)
                 };
                 if kind == ExportKind::PagesAsImages {
                     (
-                        tl!("Extract pages as images"),
+                        tl!("Chosen pages as images"),
                         crate::i18n::fmt(
                             tl!("One {f} file per extracted page, named after the document and page."),
                             &[("f", f.label())],
                         ),
                     )
                 } else {
-                    (tl!("Export to Image"), crate::i18n::fmt(tl!("One {f} file per page, named after the document."), &[("f", f.label())]))
+                    (tl!("All pages as images"), crate::i18n::fmt(tl!("One {f} file per page, named after the document."), &[("f", f.label())]))
                 }
             }
             ExportKind::Text => (tl!("Export to Text"), tl!("Plain text in reading order; pages are separated by form feeds.").to_string()),
             ExportKind::AllImages => (
-                tl!("Export embedded images"),
-                tl!("Only the pictures embedded inside the PDF are exported, each once, named after the document and page. Text pages have no embedded pictures. To save the pages themselves as images, use Extract pages as images. JPEG images are saved unchanged; others as PNG.").to_string(),
+                tl!("Pictures inside the PDF"),
+                tl!("Only the pictures embedded inside the PDF are exported, each once, named after the document and page. Text pages have no embedded pictures. To save the pages themselves as images, use Chosen pages as images. JPEG images are saved unchanged; others as PNG.").to_string(),
             ),
         };
         ParamDialog::new(kind.key(), title, params(kind, count, current, &selected, fields))
@@ -308,12 +308,13 @@ fn run(task: ExportTask<'_>, mut sink: impl FnMut(&str, Vec<u8>) -> Result<(), S
             if let Err(e) = sink(&pdfcraft_engine::export::image_file_name(&stem, img, k + 1, src.pages, out.images.len()), img.data.clone()) {
                 return crate::i18n::fmt(tl!("Export stopped: {e}"), &[("e", &e.to_string())]);
             }
+            status.set(k + 1, out.images.len().max(1));
         }
         let n = out.images.len();
         // Zero is not a success to report bare: a text document has no embedded
         // pictures, and the person most likely wanted the pages themselves.
         let mut msg = if n == 0 {
-            crate::i18n::fmt(tl!("No embedded images in these pages. To save the pages themselves as images, use Extract pages as images."), &[])
+            crate::i18n::fmt(tl!("No embedded images in these pages. To save the pages themselves as images, use Chosen pages as images."), &[])
         } else if n == 1 {
             crate::i18n::fmt(tl!("Exported 1 image"), &[])
         } else {
@@ -487,6 +488,8 @@ impl PdfCraftApp {
 
         let lang = crate::i18n::current();
         let shown = dir.display().to_string();
+        let pages_len = pages.len();
+        let result_dir = dir.clone();
         self.export_jobs.submit(id, Priority::VISIBLE, move |_| {
             let sink = |name: &str, bytes: Vec<u8>| {
                 host.files().write(&dir.join(name), &bytes, WriteIntent::SaveAs).map(|_| ()).map_err(|e| format!("{name}: {e}"))
@@ -495,11 +498,35 @@ impl PdfCraftApp {
 
             if shown.is_empty() { msg } else { crate::i18n::fmt(tl!("{msg} to {dir}"), &[("msg", &msg), ("dir", &shown)]) }
         });
+        // The progress card stands from the moment the export starts (2 Jan 2027),
+        // even for one page, and names where the result is going; before, a short
+        // or single-page export showed nothing until it was done.
+        let total = pages_len.max(1);
+        count.set(0, total);
+        self.export_dir = if result_dir.as_os_str().is_empty() { None } else { Some(result_dir) };
         self.export_status = Some(count);
+        notices::set_progress(
+            self,
+            ProgressKey::Export,
+            ProgressNotice { label: self.export_progress_label(0, total), fraction: 0.0, cancellable: false },
+        );
     }
 
-    /// Show export progress, and the result once it is done.
-    pub(crate) fn poll_export(&mut self) {
+    /// The export card's line: how far, and where the files land.
+    fn export_progress_label(&self, done: usize, total: usize) -> String {
+        match &self.export_dir {
+            Some(dir) => crate::i18n::fmt(
+                tl!("Exporting… {d} of {t} to {dir}"),
+                &[("d", &done.to_string()), ("t", &total.to_string()), ("dir", &dir.display().to_string())],
+            ),
+            None => crate::i18n::fmt(tl!("Exporting… {d} of {t}"), &[("d", &done.to_string()), ("t", &total.to_string())]),
+        }
+    }
+
+    /// Show export progress, and the result once it is done: the result notice
+    /// names the folder and offers to open it, so where the files went is never
+    /// a guessing game (2 Jan 2027).
+    pub(crate) fn poll_export(&mut self, ctx: &egui::Context) {
         // Without lanes the owner runs the job, one per pass.
         #[cfg(target_arch = "wasm32")]
         self.export_jobs.run_inline(1);
@@ -507,14 +534,28 @@ impl PdfCraftApp {
         if let Some(finished) = self.export_jobs.try_recv() {
             self.export_status = None;
             notices::end_progress(self, ProgressKey::Export);
-            self.notify(finished.result);
+            let dir = self.export_dir.take();
+            match dir {
+                Some(dir)
+                    if !finished.result.contains(tl!("Export stopped")) && !finished.result.contains(tl!("No embedded images")) =>
+                {
+                    let notice = craft::ui::notices::PostedNotice::new(finished.result).action(tl!("Open folder").to_owned());
+                    if let Some(id) = self.notices.post(ctx, &notice, &[]) {
+                        self.result_notice = Some((id, dir));
+                    }
+                }
+                _ => self.notify(finished.result),
+            }
             return;
         }
         let Some((done, total)) = count.take_change() else { return };
-        if total > 1 {
-            let label = crate::i18n::fmt(tl!("Exporting… {d} of {t}"), &[("d", &done.to_string()), ("t", &total.to_string())]);
-            notices::set_progress(self, ProgressKey::Export, ProgressNotice { label, fraction: done as f32 / total as f32, cancellable: false });
-        }
+        let total = total.max(1);
+        let label = self.export_progress_label(done, total);
+        notices::set_progress(
+            self,
+            ProgressKey::Export,
+            ProgressNotice { label, fraction: done as f32 / total as f32, cancellable: false },
+        );
     }
 }
 

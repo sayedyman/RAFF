@@ -498,6 +498,18 @@ enum SelectionAction {
     Markup(comments::CommentTool),
     Replace,
     Copy,
+    Dictionary,
+    Listen,
+}
+
+/// What the selection bar asks the app to do with the selected text.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum SelectionOutcome {
+    #[default]
+    None,
+    Copy,
+    Dictionary,
+    Listen,
 }
 
 /// Edits that each add a page's part of something marked on a text selection, as one undo step:
@@ -550,30 +562,30 @@ pub(super) fn selection_bar(
     prefs: &comments::CommentPrefs,
     can_comment: bool,
     can_copy: bool,
-) -> bool {
+) -> SelectionOutcome {
     // An inline note draft may stay open after focus returns to the page.
     if body.pass.is_some_and(|p| p.press.phase.button_down()) || ui.ctx().text_edit_focused() || session.comments.composer.is_some() {
-        return false;
+        return SelectionOutcome::None;
     }
     let Some(selection) = session.text.selection else {
         session.actions_dismissed = None;
-        return false;
+        return SelectionOutcome::None;
     };
     if session.actions_dismissed == Some(selection) {
-        return false;
+        return SelectionOutcome::None;
     }
     let sizes = page_sizes(info);
     let anchor = {
         let texts = session.doc_texts(rotation, &sizes);
         if selection.text(&texts).is_none_or(|t| t.is_empty()) {
-            return false;
+            return SelectionOutcome::None;
         }
-        let Some((page, last)) = bar_anchor(&selection, &texts) else { return false };
-        let Some(placed) = body.pages.iter().find(|p| p.page == page) else { return false };
+        let Some((page, last)) = bar_anchor(&selection, &texts) else { return SelectionOutcome::None };
+        let Some(placed) = body.pages.iter().find(|p| p.page == page) else { return SelectionOutcome::None };
         let corners = [Point::new(last.x0, last.y0), Point::new(last.x1, last.y0), Point::new(last.x1, last.y1), Point::new(last.x0, last.y1)];
         let screen = corners.map(|c| placed.to_screen(c));
         if !body.rect.intersects(egui::Rect::from_points(&screen)) {
-            return false;
+            return SelectionOutcome::None;
         }
         screen.map(|p| body.view.to_doc(p)).to_vec()
     };
@@ -597,21 +609,39 @@ pub(super) fn selection_bar(
         if IconButton::new(IconId::new("copy")).label(tl!("Copy")).enabled(can_copy).show(ui).clicked() {
             chosen = Some(SelectionAction::Copy);
         }
+        // Raff local reading: the offline dictionary and the device's voices.
+        if IconButton::new(IconId::new("library")).label(tl!("Dictionary")).enabled(can_copy).show(ui).clicked() {
+            chosen = Some(SelectionAction::Dictionary);
+        }
+        if IconButton::new(IconId::new("accessibility")).label(tl!("Listen")).enabled(can_copy).show(ui).clicked() {
+            chosen = Some(SelectionAction::Listen);
+        }
     });
-    let Some(action) = chosen else { return false };
-    if let SelectionAction::Copy = action {
-        // Copying closes the bar but keeps the words selected, for ⌘C or a second action.
-        session.actions_dismissed = Some(selection);
-        return true;
+    let Some(action) = chosen else { return SelectionOutcome::None };
+    match action {
+        SelectionAction::Copy => {
+            // Copying closes the bar but keeps the words selected, for ⌘C or a second action.
+            session.actions_dismissed = Some(selection);
+            return SelectionOutcome::Copy;
+        }
+        SelectionAction::Dictionary => {
+            session.actions_dismissed = Some(selection);
+            return SelectionOutcome::Dictionary;
+        }
+        SelectionAction::Listen => {
+            session.actions_dismissed = Some(selection);
+            return SelectionOutcome::Listen;
+        }
+        _ => {}
     }
     let marks = session.selection_quads(info, rotation);
     if marks.is_empty() {
-        return false;
+        return SelectionOutcome::None;
     }
     match action {
         SelectionAction::Note | SelectionAction::Replace => {
             // Disabled across pages (above).
-            let Ok([(page, quads)]) = <[_; 1]>::try_from(marks) else { return false };
+            let Ok([(page, quads)]) = <[_; 1]>::try_from(marks) else { return SelectionOutcome::None };
             let last = quads.last().copied().unwrap_or_default();
             let at = [last[2].max(last[6]), last[1].max(last[3])];
             session.clear_selection();
@@ -625,7 +655,7 @@ pub(super) fn selection_bar(
         }
         SelectionAction::Markup(tool) => {
             // Every markup button carries a markup tool; anything else adds nothing.
-            let Some(kind) = tool.markup() else { return false };
+            let Some(kind) = tool.markup() else { return SelectionOutcome::None };
             session.clear_selection();
             let edits = marks.into_iter().map(|(page, quads)| {
                 Edit::AddAnnotation(pdfcraft_engine::NewAnnotation {
@@ -638,10 +668,10 @@ pub(super) fn selection_bar(
             });
             session.pending_edit = session.selection_marks_edit(edits.collect(), head_page_of(&selection));
         }
-        // Copy is dispatched through the app after the view borrow ends.
-        SelectionAction::Copy => {}
+        // Copy/Dictionary/Listen are dispatched through the app after the view borrow ends.
+        SelectionAction::Copy | SelectionAction::Dictionary | SelectionAction::Listen => {}
     }
-    false
+    SelectionOutcome::None
 }
 
 #[cfg(test)]

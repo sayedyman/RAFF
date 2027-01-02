@@ -37,6 +37,9 @@ impl PdfCraftApp {
             && view.escape_closes_find()
         {
             view.find = None;
+        } else if self.focus_mode() {
+            // Focus mode hides every bar: Esc is its way back (2 Jan 2027).
+            self.toggle_focus_mode();
         } else if self.full_screen() && self.full_screen_escape_exits && self.combine_tab.preview.is_none() {
             self.set_full_screen(false);
         } else if !matches!(self.quick_tool, QuickTool::Select | QuickTool::Hand) && self.combine_tab.preview.is_none() {

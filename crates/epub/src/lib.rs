@@ -21,12 +21,14 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
 mod export_model;
+mod formats;
 mod parse;
 mod pdf;
 mod write;
 mod xhtml;
 
 pub use export_model::{plain_text, to_export_pages};
+pub use formats::{BOOK_EXTENSIONS, decode_text, is_book_extension, parse_book, parse_cbz, parse_mobi, parse_txt};
 pub use parse::parse;
 pub use pdf::{PdfOptions, PdfOutput, book_to_pdf};
 pub use write::{WriteOptions, book_to_epub, pages_to_book, pages_to_epub};

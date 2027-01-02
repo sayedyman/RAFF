@@ -167,6 +167,93 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     }
     #[cfg(not(target_arch = "wasm32"))]
     show_opening(app, ui);
+    show_dict_card(app, ui);
+    show_speaker_bar(app, ui);
+}
+
+/// The offline-dictionary card: the word, its meaning, Close and Listen.
+fn show_dict_card(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
+    let Some((word, meaning)) = app.dict_card.clone() else { return };
+    let ctx = ui.ctx().clone();
+    let screen = ctx.content_rect();
+    let mut close = false;
+    let mut listen = false;
+    egui::Area::new(egui::Id::unique("raff-dict-card"))
+        .order(egui::Order::Foreground)
+        .pivot(egui::Align2::CENTER_BOTTOM)
+        .fixed_pos(screen.center_bottom() - egui::vec2(0.0, 36.0))
+        .show(&ctx, |ui| {
+            egui::Frame::new()
+                .fill(egui::Color32::from_rgb(0x17, 0x17, 0x17))
+                .stroke(egui::Stroke::new(1.0, egui::Color32::from_rgb(0x87, 0x96, 0x6A)))
+                .corner_radius(14.0)
+                .inner_margin(egui::Margin::same(18))
+                .show(ui, |ui| {
+                    ui.set_width(340.0);
+                    ui.vertical_centered(|ui| {
+                        ui.label(egui::RichText::new(&word).size(26.0).strong().color(egui::Color32::from_rgb(0xF0, 0xEE, 0xE8)));
+                        ui.add_space(4.0);
+                        ui.label(egui::RichText::new(crate::i18n::t("Dictionary")).size(12.0).color(egui::Color32::from_rgb(0xA0, 0x9F, 0x98)));
+                        ui.add_space(8.0);
+                        ui.label(egui::RichText::new(&meaning).size(20.0).color(egui::Color32::from_rgb(0xB8, 0xEA, 0x27)));
+                    });
+                    ui.add_space(12.0);
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 10.0;
+                        if ui.button(crate::i18n::t("Listen")).clicked() {
+                            listen = true;
+                        }
+                        if ui.button(crate::i18n::t("Close")).clicked() {
+                            close = true;
+                        }
+                    });
+                });
+        });
+    if listen {
+        app.speak_text(&word);
+    }
+    if close {
+        app.dict_card = None;
+    }
+}
+
+/// While a system voice is reading: a small bar with Stop.
+fn show_speaker_bar(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
+    let talking = app.speaker.as_mut().is_some_and(|s| s.talking());
+    if !talking {
+        if app.speaker.is_some() {
+            app.speaker = None;
+        }
+        return;
+    }
+    let ctx = ui.ctx().clone();
+    let screen = ctx.content_rect();
+    let mut stop = false;
+    egui::Area::new(egui::Id::unique("raff-speaker-bar"))
+        .order(egui::Order::Foreground)
+        .pivot(egui::Align2::CENTER_TOP)
+        .fixed_pos(screen.center_top() + egui::vec2(0.0, 18.0))
+        .show(&ctx, |ui| {
+            egui::Frame::new()
+                .fill(egui::Color32::from_rgb(0x17, 0x17, 0x17))
+                .stroke(egui::Stroke::new(1.0, egui::Color32::from_rgb(0x87, 0x96, 0x6A)))
+                .corner_radius(12.0)
+                .inner_margin(egui::Margin::same(12))
+                .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 12.0;
+                        ui.spinner();
+                        ui.label(egui::RichText::new(crate::i18n::t("Reading aloud…")).size(14.0));
+                        if ui.button(crate::i18n::t("Stop")).clicked() {
+                            stop = true;
+                        }
+                    });
+                });
+        });
+    ctx.request_repaint_after(std::time::Duration::from_millis(250));
+    if stop {
+        app.stop_speaking();
+    }
 }
 
 /// Shows the pending native document, above the toast stack.
@@ -204,6 +291,14 @@ fn ended_id(end: &NoticeEnd) -> Option<ToastId> {
 /// Forgets the card that ended; its action is the job's Cancel.
 fn route(app: &mut PdfCraftApp, end: &NoticeEnd) {
     let Some(id) = ended_id(end) else { return };
+    // An export result's Open folder: show where the files landed (2 Jan 2027).
+    if app.result_notice.as_ref().is_some_and(|(notice, _)| *notice == id) {
+        let (_, dir) = app.result_notice.take().expect("checked above");
+        if matches!(end, NoticeEnd::Action(_)) {
+            crate::menus::tab_context::reveal_on_jobs(app, dir);
+        }
+        return;
+    }
     let Some(key) = app.progress_cards.iter().find(|(_, card)| **card == id).map(|(key, _)| *key) else { return };
     app.progress_cards.remove(&key);
     if !matches!(end, NoticeEnd::Action(_)) {

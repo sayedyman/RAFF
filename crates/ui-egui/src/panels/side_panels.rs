@@ -901,7 +901,9 @@ pub fn dock(app: &mut PdfCraftApp, ui: &mut Ui) {
     // in its tab (ISO 32000-2 Table 147); the tab strip stays, and F8 brings the rest back (`viewer_prefs`).
     let bare = app.full_screen_document() || app.hidden_interface().window_ui;
     let organizing = app.active_ids().and_then(|(index, _)| app.views.get(index)).is_some_and(|view| view.organize);
-    let toolbar = active && !app.hotbar_hidden() && !organizing && !expanded;
+    // Focus mode hides the floating quick toolbar too: every bar goes, the page
+    // is the hero (2 Jan 2027). A document asking to hide window UI keeps it, as before.
+    let toolbar = active && !app.hotbar_hidden() && !organizing && !expanded && !app.focus_mode();
     let anchor = rail_anchor(app);
     forget_a_placed_toolbar(app);
     keep_toolbar_in_the_margin(app);

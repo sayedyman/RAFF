@@ -124,7 +124,10 @@ impl PdfCraftApp {
         // Files opened before the first frame (the ones named at startup) are drawn once, in the
         // interface language, rather than in English and again when the frame applies it.
         self.apply_status_captions(i18n::Lang::from_pref(&self.language));
-        if std::path::Path::new(name).extension().is_some_and(|e| e.eq_ignore_ascii_case("epub")) {
+        if std::path::Path::new(name)
+            .extension()
+            .is_some_and(|e| pdfcraft_epub::is_book_extension(&e.to_string_lossy()))
+        {
             return self.open_epub_bytes(path.as_deref().unwrap_or(name), &bytes);
         }
         // Images and text files become new, unsaved PDFs (Create a PDF).
@@ -1026,7 +1029,10 @@ impl PdfCraftApp {
         if let Err(refused) = crate::agent_scope::check(std::path::Path::new(path), crate::agent_scope::FileUse::Read) {
             return OpenOutcome::Failed(refused);
         }
-        if std::path::Path::new(path).extension().is_some_and(|e| e.eq_ignore_ascii_case("epub")) {
+        if std::path::Path::new(path)
+            .extension()
+            .is_some_and(|e| pdfcraft_epub::is_book_extension(&e.to_string_lossy()))
+        {
             self.startup_superseded = true;
             return match self.open_epub_path(path) {
                 Ok(()) => OpenOutcome::Focused,
@@ -1176,7 +1182,14 @@ impl PdfCraftApp {
     /// No "All files" in the browser or on macOS, whose panel merges every type into one list
     /// rather than offering a choice.
     pub(crate) fn open_filters() -> Vec<FileFilter> {
-        let mut filters = vec![FileFilter::new("PDF", &["pdf"]), FileFilter::new("EPUB", &["epub"]), FileFilter::new(tl!("Images").to_string(), &pdfcraft_engine::IMAGE_EXTENSIONS)];
+        let mut filters = vec![
+            FileFilter::new("PDF", &["pdf"]),
+            FileFilter::new("EPUB", &["epub"]),
+            FileFilter::new("CBZ", &["cbz"]),
+            FileFilter::new("MOBI", &["mobi", "azw", "azw3"]),
+            FileFilter::new("TXT", &["txt"]),
+            FileFilter::new(tl!("Images").to_string(), &pdfcraft_engine::IMAGE_EXTENSIONS),
+        ];
         #[cfg(not(target_arch = "wasm32"))]
         filters.push(FileFilter::new(tl!("Office documents").to_string(), pdfcraft_engine::OFFICE_EXTENSIONS));
         filters.push(FileFilter::new(tl!("Text").to_string(), &pdfcraft_engine::TEXT_EXTENSIONS));

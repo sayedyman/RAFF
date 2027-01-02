@@ -16,7 +16,7 @@ use craft::ui::primitives::IconSpec;
 use craft::ui::style::DataColor;
 use egui::Color32;
 
-use super::edit::{actions_menu, edit_panel, stamp_palette};
+use super::edit::{edit_panel, stamp_palette};
 use super::{Availability, LeftPanel, PdfCraftApp, TOOL_GROUPS, ToolGroup, ToolItem, catalog};
 use crate::RightPanel;
 
@@ -264,6 +264,10 @@ fn all_tools_body(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
 enum Line {
     Heading(&'static str),
     Item(&'static ToolItem),
+    /// One clear option of a grouped entry (Images: chosen pages / all pages /
+    /// pictures inside the PDF), shown under the entry's own heading so the
+    /// choices are visible instead of hiding in a menu (2 Jan 2027).
+    Option(&'static ToolItem, &'static str),
 }
 
 /// One item row: its icon, label and the availability chip, if it has one.
@@ -273,6 +277,13 @@ fn item_row(g: &'static ToolGroup, item: &'static ToolItem) -> ListRow<'static> 
         row = row.trailing_field(Badge::new(chip).variant(Variant::look(Emphasis::Soft, Tone::Neutral)), |_| {});
     }
     row.hue(data_hue(g), HueTarget::Icon)
+}
+
+/// One option row under a grouped entry: the command's own clear name.
+fn option_row(g: &'static ToolGroup, item: &'static ToolItem, command: &'static str) -> ListRow<'static> {
+    let label = pdfcraft_engine::commands::command(command)
+        .map_or_else(|| tl!(item.label).to_owned(), |spec| crate::i18n::menu_label(spec.id, spec.label));
+    ListRow::new(label).space_above(true).icon(IconSpec::svg(IconId::new(item.icon))).hue(data_hue(g), HueTarget::Icon)
 }
 
 /// The chip beside a tool in a tool group: none, as every listed tool works.
@@ -325,7 +336,14 @@ fn tool_detail(app: &mut PdfCraftApp, ui: &mut egui::Ui, g: &'static ToolGroup) 
             if g.id == "fill_sign" && (item.command.starts_with("sign.fill.signature") || item.command.starts_with("sign.fill.initials")) {
                 continue;
             }
-            lines.push(Line::Item(item));
+            if item.actions.is_empty() {
+                lines.push(Line::Item(item));
+            } else {
+                lines.push(Line::Heading(item.label));
+                for command in item.actions {
+                    lines.push(Line::Option(item, command));
+                }
+            }
         }
     }
     let mut list = List::<usize>::new(tl!(g.label).to_owned());
@@ -338,28 +356,18 @@ fn tool_detail(app: &mut PdfCraftApp, ui: &mut egui::Ui, g: &'static ToolGroup) 
         &mut |at, _| match lines.get(*at) {
             Some(Line::Heading(title)) => ListRow::new(tl!(title).to_owned()).heading().ink(RowInk::Dimmed),
             Some(Line::Item(item)) => item_row(g, item),
+            Some(Line::Option(item, command)) => option_row(g, item, command),
             None => ListRow::spacer(),
         },
     );
-    let opener = out.response.clone();
-    let mut menu = None;
     for event in out.events {
-        if let CollectionEvent::Activate(at) = event
-            && let Some(Line::Item(item)) = lines.get(at)
-        {
-            if item.actions.is_empty() {
-                run = Some(item.command);
-            } else {
-                menu = Some(*item);
+        if let CollectionEvent::Activate(at) = event {
+            match lines.get(at) {
+                Some(Line::Item(item)) => run = Some(item.command),
+                Some(Line::Option(_, command)) => run = Some(command),
+                _ => {}
             }
         }
-    }
-    // An entry with further commands opens a menu from its row.
-    // PLAN: assumed actions_menu(app, ui, opener: &Response, item: &'static ToolItem) -> Option<&'static str> (pdf-edit-w6); it keeps its own open state.
-    if let Some(item) = menu
-        && let Some(cmd) = actions_menu(app, ui, &opener, item)
-    {
-        run = Some(cmd);
     }
     if g.id == "fill_sign" {
         caption_row(ui, tl!("Sign yourself"), true);

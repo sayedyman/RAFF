@@ -81,9 +81,10 @@ pub static TOOL_GROUPS: &[ToolGroup] = &[
                 item("Microsoft Word (.docx)", "file-text", "export.docx", Ready),
                 item("Spreadsheet (.xlsx)", "grid", "export.xlsx", Ready),
                 item("Presentation (.pptx)", "presentation", "export.pptx", Ready),
-                item("Image (PNG)", "image", "export.image", Ready),
-                item("Extract pages as images", "image", "export.pages_as_images", Ready),
-                item("Export embedded images", "image", "export.all_images", Ready),
+                // One Images tool with clear options (2 Jan 2027): three near-identical
+                // entries (Image (PNG) / Extract pages as images / Export embedded
+                // images) confused people about which one saves the pages themselves.
+                menu_item("Images", "image", &["export.pages_as_images", "export.image", "export.all_images"]),
                 item("HTML web page", "file-symlink", "export.html", Ready),
                 item("Rich Text Format (.rtf)", "file-text", "export.rtf", Ready),
                 item("Text (plain)", "type", "export.text", Ready),
@@ -597,10 +598,19 @@ mod tests {
             let at = items.iter().position(|(_, c)| *c == extract).expect("extract entry");
             assert_eq!(items.get(at + 1), Some(&("Extract pages as images", "export.pages_as_images")), "{id}: right after Extract");
         }
-        let convert = commands_of("export");
-        assert!(convert.contains(&("Extract pages as images", "export.pages_as_images")), "still in Convert");
-        assert!(convert.contains(&("Export embedded images", "export.all_images")), "embedded, not all");
-        assert!(convert.iter().all(|(label, _)| *label != "Export all images"), "the old name is gone");
+        // In Convert (Export a PDF) the image tools are ONE Images entry whose menu
+        // holds the three clear options (2 Jan 2027), not three near-identical rows.
+        let convert = group("export").expect("export tool group");
+        let image_rows: Vec<_> = convert
+            .sections
+            .iter()
+            .flat_map(|s| s.items.iter())
+            .filter(|i| i.command.starts_with("export.") && i.command.contains("image"))
+            .collect();
+        assert_eq!(image_rows.len(), 1, "one Images tool in Convert: {:?}", image_rows.iter().map(|i| i.label).collect::<Vec<_>>());
+        assert_eq!(image_rows[0].label, "Images");
+        assert_eq!(image_rows[0].actions, ["export.pages_as_images", "export.image", "export.all_images"]);
+        assert!(convert.sections.iter().flat_map(|s| s.items.iter()).all(|i| i.label != "Export all images"), "the old name is gone");
     }
 
     #[test]

@@ -112,6 +112,9 @@ struct LibraryFile {
     welcomed_v2: bool,
     #[serde(default)]
     welcomed_v3: bool,
+    /// Local reading statistics (this device only, never sent anywhere).
+    #[serde(default)]
+    stats: crate::home::local::ReadingStats,
 }
 
 /// A book found in the library folder.
@@ -121,9 +124,25 @@ pub struct Book {
     pub title: String,
     pub author: Option<String>,
     pub pages: usize,
+    /// Opens in the book reader (EPUB/CBZ/MOBI/TXT), not the PDF editor.
     pub epub: bool,
+    /// "PDF" / "EPUB" / "CBZ" / "MOBI" / "TXT" for the card; empty in old caches.
+    #[serde(default)]
+    pub format: String,
     /// File modification time (Unix seconds), for Recently added; 0 when unknown.
     pub mtime: i64,
+}
+
+impl Book {
+    pub fn format_label(&self) -> &str {
+        if !self.format.is_empty() {
+            &self.format
+        } else if self.epub {
+            "EPUB"
+        } else {
+            "PDF"
+        }
+    }
 }
 
 /// One scanned book plus its rendered cover, from the scan job.
@@ -146,6 +165,19 @@ pub enum LibAsked {
     UnpinFolder(String),
     Settings,
     SearchDevice,
+    /// Open a book at a page/chapter (a full-text search result).
+    OpenAt { path: String, reader: bool, page: usize },
+}
+
+/// One full-text hit inside a library book.
+#[derive(Clone, Debug)]
+pub struct SearchHit {
+    pub path: String,
+    pub title: String,
+    pub reader: bool,
+    /// 0-based PDF page or book-reader chapter.
+    pub page: usize,
+    pub snippet: String,
 }
 
 /// All Books ordering (IA: search, sort, filter).
@@ -186,6 +218,11 @@ pub struct Library {
     pub expanded_section: Option<&'static str>,
     /// Tools view limited to one category label, from the Tools sub-items.
     pub tools_category: Option<&'static str>,
+    /// Search text on the Tools page itself (2 Jan 2027).
+    pub tools_search: String,
+    /// Whether Settings' Advanced group (Fill & Sign, JavaScript, AI Integrations)
+    /// is expanded; it starts closed so reading settings come first.
+    pub settings_advanced_open: bool,
     /// A tool whose detail panel fills the main area (no document open).
     pub tool_detail: Option<&'static str>,
     /// The main content rect from the last `show`, where Home draws the Settings page.
@@ -203,6 +240,22 @@ pub struct Library {
     pub welcomed: bool,
     pub welcomed_v2: bool,
     pub welcomed_v3: bool,
+    /// Reading statistics view / search-inside-all-books view.
+    pub show_stats: bool,
+    pub show_search_all: bool,
+    pub stats: crate::home::local::ReadingStats,
+    /// Last statistics tick and the (book, page) it saw, for time + page counts.
+    pub stats_tick: Option<std::time::Instant>,
+    pub stats_seen: Option<(String, usize)>,
+    pub stats_unsaved_seconds: u64,
+    /// Full-text search across the library.
+    pub search_all_query: String,
+    pub search_all_results: Vec<SearchHit>,
+    pub search_all_searching: bool,
+    pub search_all_done_for: String,
+    pub search_all_rx: Option<std::sync::mpsc::Receiver<(String, Vec<SearchHit>)>>,
+    /// A search result's PDF page to jump to once its tab exists.
+    pub pending_jump: Option<(String, usize)>,
 }
 
 fn config_file() -> Option<PathBuf> {
@@ -242,13 +295,14 @@ impl Library {
             self.welcomed = saved.welcomed;
             self.welcomed_v2 = saved.welcomed_v2;
             self.welcomed_v3 = saved.welcomed_v3;
+            self.stats = saved.stats;
             self.save();
         }
     }
 
     pub fn save(&self) {
         let Some(file) = config_file() else { return };
-        let saved = LibraryFile { folder: self.folder.clone(), books: self.meta.clone(), cached_books: self.books.clone(), imported: self.imported.clone(), welcomed: self.welcomed, welcomed_v2: self.welcomed_v2, welcomed_v3: self.welcomed_v3 };
+        let saved = LibraryFile { folder: self.folder.clone(), books: self.meta.clone(), cached_books: self.books.clone(), imported: self.imported.clone(), welcomed: self.welcomed, welcomed_v2: self.welcomed_v2, welcomed_v3: self.welcomed_v3, stats: self.stats.clone() };
         if let Ok(text) = serde_json::to_string_pretty(&saved) {
             if let Some(parent) = file.parent() {
                 let _ = std::fs::create_dir_all(parent);
@@ -305,12 +359,21 @@ impl Library {
     }
 }
 
+/// Whether a path is a book Raff's library holds: PDF plus every format the
+/// book reader opens (EPUB, CBZ, MOBI/AZW, TXT).
+pub fn is_library_book(path: &Path) -> bool {
+    path.extension().is_some_and(|e| {
+        let ext = e.to_string_lossy();
+        ext.eq_ignore_ascii_case("pdf") || pdfcraft_epub::is_book_extension(&ext)
+    })
+}
+
 /// The imported paths after adding `picked`: PDF/EPUB only, no duplicates, order kept.
 /// Importing touches only this list; the library folder is never part of it.
 fn add_imported(imported: &[String], picked: &[PathBuf]) -> Vec<String> {
     let mut out = imported.to_vec();
     for path in picked {
-        let is_book = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf") || e.eq_ignore_ascii_case("epub"));
+        let is_book = is_library_book(path);
         let text = path.to_string_lossy().into_owned();
         if is_book && !out.contains(&text) {
             out.push(text);
@@ -337,7 +400,7 @@ fn scan(folder: Option<&str>, imported: &[String], cached: &[Book]) -> Vec<Scann
             let path = entry.path();
             if path.is_dir() {
                 stack.push(path);
-            } else if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf") || e.eq_ignore_ascii_case("epub")) {
+            } else if is_library_book(&path) {
                 paths.push(path);
             }
         }
@@ -398,10 +461,11 @@ fn scan_one(path: &Path) -> Scanned {
         .map_or(0, |d| d.as_secs() as i64);
     let path_str = path.to_string_lossy().into_owned();
     let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| path_str.clone());
-    let epub = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("epub"));
-    if epub {
-        // Real metadata: title, author, chapter count as pages, cover image.
-        let parsed = std::fs::read(path).ok().and_then(|bytes| pdfcraft_epub::parse(&bytes).ok());
+    let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    let format = ext.to_uppercase();
+    if pdfcraft_epub::is_book_extension(&ext) {
+        // Real metadata: title, author, chapter/page count, cover image.
+        let parsed = std::fs::read(path).ok().and_then(|bytes| pdfcraft_epub::parse_book(&bytes, &ext, &stem).ok());
         return match parsed {
             Some(book) => {
                 let title = if book.metadata.title.trim().is_empty() { stem } else { book.metadata.title.trim().to_string() };
@@ -411,13 +475,13 @@ fn scan_one(path: &Path) -> Scanned {
                 if let Some((w, h, rgba)) = &cover {
                     save_cover_cache(&path_str, *w, *h, rgba);
                 }
-                Scanned { book: Book { path: path_str, title, author, pages: chapters, epub: true, mtime }, cover }
+                Scanned { book: Book { path: path_str, title, author, pages: chapters, epub: true, format, mtime }, cover }
             }
-            None => Scanned { book: Book { path: path_str, title: stem, author: None, pages: 0, epub: true, mtime }, cover: None },
+            None => Scanned { book: Book { path: path_str, title: stem, author: None, pages: 0, epub: true, format, mtime }, cover: None },
         };
     }
     let Ok(bytes) = std::fs::read(path) else {
-        return Scanned { book: Book { path: path_str, title: stem, author: None, pages: 0, epub: false, mtime }, cover: None };
+        return Scanned { book: Book { path: path_str, title: stem, author: None, pages: 0, epub: false, format: "PDF".into(), mtime }, cover: None };
     };
     let bytes = Arc::new(bytes);
     let info = pdfcraft_render::inspect(bytes.clone(), None).ok();
@@ -448,7 +512,7 @@ fn scan_one(path: &Path) -> Scanned {
     } else {
         None
     };
-    Scanned { book: Book { path: path_str, title, author, pages, epub: false, mtime }, cover }
+    Scanned { book: Book { path: path_str, title, author, pages, epub: false, format: "PDF".into(), mtime }, cover }
 }
 
 impl PdfCraftApp {
@@ -502,7 +566,7 @@ impl PdfCraftApp {
                         if !hidden {
                             stack.push(path);
                         }
-                    } else if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf") || e.eq_ignore_ascii_case("epub")) {
+                    } else if is_library_book(&path) {
                         found.push(scan_one(&path).book);
                     }
                 }
@@ -576,7 +640,10 @@ impl PdfCraftApp {
             PickRequest::open_many("raff-import")
                 .title(tl!("Import Books").to_string())
                 .filter("PDF", &["pdf"])
-                .filter("EPUB", &["epub"]),
+                .filter("EPUB", &["epub"])
+                .filter("CBZ", &["cbz"])
+                .filter("MOBI", &["mobi", "azw", "azw3"])
+                .filter("TXT", &["txt"]),
             None,
             |app, _, picked| {
                 let Picked::Paths(paths) = picked else { return };
@@ -598,6 +665,15 @@ impl PdfCraftApp {
         );
         #[cfg(target_arch = "wasm32")]
         self.notify_tr("The library needs the desktop app");
+    }
+
+    /// Run the search-inside-all-books now (the view's Search button, automation).
+    pub fn library_search_all_now(&mut self) {
+        let mut lib = self.library.borrow_mut();
+        lib.load();
+        if lib.search_all_query.trim().chars().count() >= 2 && !lib.search_all_searching {
+            start_search_all(&mut lib);
+        }
     }
 
     /// Rescan the library folder now (Settings > Library Folder).
@@ -809,19 +885,39 @@ fn settings_sidebar(lib: &mut Library, side: &mut egui::Ui, collapsed: bool) {
         side.add_space(6.0);
     }
     let current = if lib.settings_page.is_empty() { "general".to_string() } else { lib.settings_page.clone() };
-    let items: [(&str, &str, &str); 8] = [
+    let items: [(&str, &str, &str); 5] = [
         ("library-folder", "folder", tl!("Library Folder")),
         ("general", "settings", tl!("General and Interface")),
         ("appearance", "palette", tl!("Appearance")),
         ("documents", "file-text", tl!("Documents and View")),
         ("comment", "message-square-text", tl!("Comments")),
-        ("fill", "signature", tl!("Fill and Sign")),
-        ("javascript", "braces", tl!("JavaScript")),
-        ("integrations", "sparkles", tl!("AI Integrations")),
     ];
     for (id, icon, label) in items {
         if side_item(side, icon, label, current == id, collapsed) {
             lib.settings_page = id.to_string();
+        }
+    }
+    // Editor settings a reader rarely needs sit under Advanced, closed at first
+    // (2 Jan 2027), so they stop weighing the same as reading settings. Opening
+    // one of them (from search or a link) expands the group around it.
+    let advanced: [(&str, &str, &str); 3] = [
+        ("fill", "signature", tl!("Fill and Sign")),
+        ("javascript", "braces", tl!("JavaScript")),
+        ("integrations", "sparkles", tl!("AI Integrations")),
+    ];
+    let advanced_current = advanced.iter().any(|(id, ..)| current == *id);
+    if advanced_current {
+        lib.settings_advanced_open = true;
+    }
+    side.add_space(10.0);
+    if side_item(side, if lib.settings_advanced_open { "chevron_down" } else { "chevron_right" }, tl!("Advanced"), advanced_current, collapsed) {
+        lib.settings_advanced_open = !lib.settings_advanced_open;
+    }
+    if lib.settings_advanced_open {
+        for (id, icon, label) in advanced {
+            if side_item(side, icon, label, current == id, collapsed) {
+                lib.settings_page = id.to_string();
+            }
         }
     }
     let remaining = side.available_height();
@@ -902,13 +998,15 @@ pub fn show(lib: &mut Library, ui: &mut egui::Ui, progress_map: &HashMap<String,
             section_label(&mut side, tl!("MAIN"));
             side.add_space(6.0);
         }
-        let in_library = !lib.show_tools && !lib.show_settings;
+        let in_library = !lib.show_tools && !lib.show_settings && !lib.show_stats && !lib.show_search_all;
         let library_open = lib.expanded_section == Some("library") && in_library && !lib.show_favorites;
         if side_item(&mut side, "home", tl!("My Library"), in_library && !lib.show_recent && !lib.show_favorites && lib.filter_status != Some(Status::Reading), collapsed) {
             lib.show_tools = false;
             lib.show_settings = false;
             lib.show_recent = false;
             lib.show_favorites = false;
+            lib.show_stats = false;
+            lib.show_search_all = false;
             lib.tool_detail = None;
             // Second click closes the submenu (Sayed, 28 Dec 2026).
             lib.expanded_section = if library_open { None } else { Some("library") };
@@ -937,11 +1035,31 @@ pub fn show(lib: &mut Library, ui: &mut egui::Ui, progress_map: &HashMap<String,
                 lib.filter_tag.clear();
             }
         }
+        if side_item(&mut side, "search", tl!("Search in all books"), lib.show_search_all, collapsed) {
+            lib.show_tools = false;
+            lib.show_settings = false;
+            lib.show_recent = false;
+            lib.show_favorites = false;
+            lib.show_stats = false;
+            lib.show_search_all = true;
+            lib.tool_detail = None;
+        }
+        if side_item(&mut side, "clock", tl!("Reading statistics"), lib.show_stats, collapsed) {
+            lib.show_tools = false;
+            lib.show_settings = false;
+            lib.show_recent = false;
+            lib.show_favorites = false;
+            lib.show_search_all = false;
+            lib.show_stats = true;
+            lib.tool_detail = None;
+        }
         if side_item(&mut side, "bookmark", tl!("Favorites"), in_library && lib.show_favorites, collapsed) {
             lib.show_tools = false;
             lib.show_settings = false;
             lib.show_recent = false;
             lib.show_favorites = true;
+            lib.show_stats = false;
+            lib.show_search_all = false;
             lib.tool_detail = None;
             lib.filter_status = None;
             lib.filter_tag.clear();
@@ -951,6 +1069,8 @@ pub fn show(lib: &mut Library, ui: &mut egui::Ui, progress_map: &HashMap<String,
             lib.show_settings = false;
             lib.show_recent = false;
             lib.show_favorites = false;
+            lib.show_stats = false;
+            lib.show_search_all = false;
             lib.tool_detail = None;
             lib.tools_category = None;
             lib.expanded_section = if lib.expanded_section == Some("tools") && lib.show_tools { None } else { Some("tools") };
@@ -1015,6 +1135,8 @@ pub fn show(lib: &mut Library, ui: &mut egui::Ui, progress_map: &HashMap<String,
     }
     let scroll_key = (
         lib.show_tools,
+        lib.show_stats,
+        lib.show_search_all,
         lib.show_favorites,
         lib.show_recent,
         lib.filter_status.map(|s| s.label()),
@@ -1028,6 +1150,10 @@ pub fn show(lib: &mut Library, ui: &mut egui::Ui, progress_map: &HashMap<String,
             ui.set_width(content_w);
             if lib.show_tools {
                 tools_view(lib, ui, data, asked);
+            } else if lib.show_stats {
+                stats_view(lib, ui);
+            } else if lib.show_search_all {
+                search_all_view(lib, ui, asked);
             } else {
                 library_view(lib, ui, progress_map, data, asked);
             }
@@ -1500,7 +1626,7 @@ fn hero_card(lib: &Library, ui: &mut egui::Ui, book: &Book, page: usize, frac: f
         None => {
             inner.allocate_ui_with_layout(egui::vec2(117.0, 156.0), egui::Layout::centered_and_justified(egui::Direction::LeftToRight), |ui| {
                 ui.painter().rect_filled(ui.max_rect(), 8.0, pal::chip());
-                ui.label(text(if book.epub { "EPUB" } else { "PDF" }.to_string(), 16.0, pal::muted()));
+                ui.label(text(book.format_label().to_string(), 16.0, pal::muted()));
             });
         }
     }
@@ -1610,7 +1736,7 @@ fn continue_card(lib: &Library, ui: &mut egui::Ui, book: &Book, frac: f32, width
         }
         None => {
             painter.rect_filled(cover, 4.0, pal::chip());
-            painter.text(cover.center(), egui::Align2::CENTER_CENTER, if book.epub { "EPUB" } else { "PDF" }, egui::FontId::proportional(12.0), pal::muted());
+            painter.text(cover.center(), egui::Align2::CENTER_CENTER, book.format_label(), egui::FontId::proportional(12.0), pal::muted());
         }
     }
     let text_w = (width - 104.0).max(120.0);
@@ -1676,6 +1802,51 @@ fn card(lib: &mut Library, ui: &mut egui::Ui, book: &Book, frac: Option<f32>, wi
     // author/pages line, slim progress when started, one action row. No reserved empty
     // bands; every card the same height so the grid stays even.
     let (rect, resp) = ui.allocate_exact_size(egui::vec2(width + 28.0, 306.0), egui::Sense::click());
+    // Calmer card (2 Jan 2027): cover, title and progress are the card; status and
+    // tags controls appear on hover (or in the right-click menu below), instead of
+    // every card carrying a management row. Pointer-in-rect, not resp.hovered(),
+    // so moving onto the controls themselves keeps them standing.
+    let pointer_in_card = ui.ctx().pointer_hover_pos().is_some_and(|p| rect.contains(p));
+    let show_actions = pointer_in_card || lib.editing.as_deref() == Some(book.path.as_str());
+    let mut menu_status: Option<Option<Status>> = None;
+    let mut menu_tags = false;
+    let mut menu_favorite = false;
+    let status_now = lib.status_of(&book.path, frac);
+    let favorite_now = lib.meta.get(&book.path).is_some_and(|m| m.favorite);
+    resp.context_menu(|ui| {
+        ui.label(strong(tl!("Book options").to_string(), 13.0));
+        for st in [Status::Reading, Status::Finished, Status::UpNext] {
+            if ui.selectable_label(status_now == Some(st), tl!(st.label())).clicked() {
+                menu_status = Some(Some(st));
+                ui.close();
+            }
+        }
+        if ui.selectable_label(status_now.is_none(), tl!("No status")).clicked() {
+            menu_status = Some(None);
+            ui.close();
+        }
+        ui.separator();
+        if ui.button(tl!("+ Tags")).clicked() {
+            menu_tags = true;
+            ui.close();
+        }
+        if ui.button(if favorite_now { tl!("Remove from Favorites") } else { tl!("Add to Favorites") }).clicked() {
+            menu_favorite = true;
+            ui.close();
+        }
+    });
+    if let Some(status) = menu_status {
+        lib.meta_mut(&book.path).status = status;
+        lib.save();
+    }
+    if menu_tags {
+        lib.tag_draft.clear();
+        lib.editing = Some(book.path.clone());
+    }
+    if menu_favorite {
+        lib.meta_mut(&book.path).favorite = !favorite_now;
+        lib.save();
+    }
     let hot = ui.ctx().animate_bool_with_time(resp.id.with("card-hover"), resp.hovered(), 0.12);
     let fill = pal::card().lerp_to_gamma(pal::card_hover(), hot);
     ui.painter().rect_filled(rect, 14.0, fill);
@@ -1696,7 +1867,7 @@ fn card(lib: &mut Library, ui: &mut egui::Ui, book: &Book, frac: Option<f32>, wi
         None => {
             ui.allocate_ui_with_layout(egui::vec2(102.0, 136.0), egui::Layout::centered_and_justified(egui::Direction::LeftToRight), |ui| {
                 ui.painter().rect_filled(ui.max_rect(), 8.0, pal::chip());
-                ui.label(text(if book.epub { "EPUB" } else { "PDF" }.to_string(), 16.0, pal::muted()));
+                ui.label(text(book.format_label().to_string(), 16.0, pal::muted()));
             });
         }
     });
@@ -1707,8 +1878,8 @@ fn card(lib: &mut Library, ui: &mut egui::Ui, book: &Book, frac: Option<f32>, wi
         ui.add(egui::Label::new(strong(book.title.clone(), 14.0)).truncate().selectable(false));
     });
     let meta_line = if book.pages > 0 {
-        format!("{} {} \u{b7} {}", book.pages, tl!("pages"), if book.epub { "EPUB" } else { "PDF" })
-    } else if book.epub { "EPUB".to_string() } else { "PDF".to_string() };
+        format!("{} {} \u{b7} {}", book.pages, tl!("pages"), book.format_label())
+    } else { book.format_label().to_string() };
     ui.allocate_ui_with_layout(egui::vec2(width, 18.0), egui::Layout::top_down(egui::Align::Min), |ui| {
         ui.set_clip_rect(ui.clip_rect().intersect(ui.max_rect()));
         ui.add(egui::Label::new(text(meta_line, 12.0, pal::muted())).truncate().selectable(false));
@@ -1723,6 +1894,26 @@ fn card(lib: &mut Library, ui: &mut egui::Ui, book: &Book, frac: Option<f32>, wi
         let page = (f * book.pages as f32).round() as usize;
         ui.label(text(format!("{} {} {} {} \u{b7} {}%", tl!("Page"), page, tl!("of"), book.pages, (f * 100.0).round() as u32), 11.0, pal::muted()));
     });
+    if !show_actions {
+        // At rest the row is quiet: only a status or tags the reader actually set,
+        // as plain muted text, never controls. The 40px band stays reserved so
+        // hovering never moves the grid.
+        let status = lib.status_of(&book.path, frac);
+        let tags = lib.meta.get(&book.path).map(|m| m.tags.clone()).unwrap_or_default();
+        ui.allocate_ui_with_layout(egui::vec2(width, 40.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+            let mut parts: Vec<String> = Vec::new();
+            if let Some(s) = status {
+                parts.push(tl!(s.label()).to_string());
+            }
+            if !tags.is_empty() {
+                parts.push(tags.join(" · "));
+            }
+            if !parts.is_empty() {
+                ui.add(egui::Label::new(text(parts.join("  ·  "), 12.0, pal::muted())).truncate().selectable(false));
+            }
+        });
+    }
+    if show_actions {
     ui.allocate_ui_with_layout(egui::vec2(width, 40.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
         ui.spacing_mut().item_spacing.x = 8.0;
         let status = lib.status_of(&book.path, frac);
@@ -1757,6 +1948,7 @@ fn card(lib: &mut Library, ui: &mut egui::Ui, book: &Book, frac: Option<f32>, wi
             lib.editing = Some(book.path.clone());
         }
     });
+    }
     // Favorite bookmark ON the card, top-right, one click toggles (Sayed, 27 Dec 2026).
     let fav = lib.meta.get(&book.path).is_some_and(|m| m.favorite);
     let mark_rect = egui::Rect::from_min_size(egui::pos2(rect.right() - 46.0, rect.top() + 10.0), egui::vec2(36.0, 36.0));
@@ -1783,6 +1975,28 @@ fn card(lib: &mut Library, ui: &mut egui::Ui, book: &Book, frac: Option<f32>, wi
     } else if resp.clicked() {
         open_book(book, asked);
     }
+}
+
+/// Whether a tool matches the Tools-page search `query` (already lowercased), by
+/// its own name, its category, an item inside it, or a menu option's command name,
+/// in English or the interface language. The note names the matched items, so the
+/// card can say why it stands there; `None` note means the tool itself matched.
+fn tool_search_match(query: &str, category: &str, g: &'static pdfcraft_engine::catalog::ToolGroup) -> Option<Option<String>> {
+    let hit = |label: &str| label.to_lowercase().contains(query) || tl!(label).to_lowercase().contains(query);
+    if hit(g.label) || hit(category) {
+        return Some(None);
+    }
+    let mut matched: Vec<String> = Vec::new();
+    for item in g.sections.iter().flat_map(|s| s.items.iter()) {
+        let by_command = item.actions.iter().any(|id| {
+            pdfcraft_engine::commands::command(id)
+                .is_some_and(|spec| hit(spec.label) || crate::i18n::menu_label(spec.id, spec.label).to_lowercase().contains(query))
+        });
+        if hit(item.label) || by_command {
+            matched.push(tl!(item.label).to_string());
+        }
+    }
+    (!matched.is_empty()).then(|| Some(matched.into_iter().take(2).collect::<Vec<_>>().join(" · ")))
 }
 
 fn tools_view(lib: &mut Library, ui: &mut egui::Ui, data: &HomeData, asked: &mut Vec<LibAsked>) {
@@ -1813,7 +2027,25 @@ fn tools_view(lib: &mut Library, ui: &mut egui::Ui, data: &HomeData, asked: &mut
     if actions_ui.add(egui::Button::new(text(tl!("Open file").to_string(), 14.0, pal::accent_text()).strong()).fill(pal::accent()).corner_radius(8.0).min_size(egui::vec2(140.0, 40.0))).clicked() {
         asked.push(LibAsked::OpenFile);
     }
-    if !data.pinned_tools.is_empty() {
+    // Prominent search on the Tools page itself (2 Jan 2027): the catalogue is
+    // large, and search used to live only inside an open book (Ctrl+K). Same
+    // prominent framework field as the library search, so typing never fires
+    // single-letter shortcuts.
+    ui.add_space(16.0);
+    ui.allocate_ui_with_layout(
+        egui::vec2(ui.available_width(), 54.0),
+        egui::Layout::left_to_right(egui::Align::Center),
+        |ui| {
+            TextField::search(tl!("Search tools…"), Bind::bound(&mut lib.tools_search))
+                .placeholder(tl!("Search tools…"))
+                .role(craft::theme::TypeRole::BodyLarge)
+                .sizing(Sizing::Fill)
+                .show(ui);
+        },
+    );
+    let query = lib.tools_search.trim().to_lowercase();
+    let searching = !query.is_empty();
+    if !searching && !data.pinned_tools.is_empty() {
         ui.add_space(24.0);
         ui.label(strong(tl!("Pinned Tools").to_string(), 17.0));
         ui.add_space(10.0);
@@ -1825,33 +2057,53 @@ fn tools_view(lib: &mut Library, ui: &mut egui::Ui, data: &HomeData, asked: &mut
                 ui.spacing_mut().item_spacing = egui::vec2(16.0, 16.0);
                 for id in row {
                     if let Some(g) = pdfcraft_engine::catalog::group(id) {
-                        ui.push_id(("pinned-tool", g.id), |ui| tool_card(ui, g, true, card_w, asked));
+                        ui.push_id(("pinned-tool", g.id), |ui| tool_card(ui, g, true, card_w, None, asked));
                     }
                 }
             });
             ui.add_space(16.0);
         }
     }
+    let mut any_tool_shown = false;
     for category in pdfcraft_engine::catalog::TOOL_CATEGORIES.iter().filter(|c| lib.tools_category.is_none_or(|picked| picked == c.label)) {
+        // While searching, only matching tools stand, under their category; a
+        // category with no match does not leave an empty heading behind.
+        let shown: Vec<(&'static pdfcraft_engine::catalog::ToolGroup, Option<String>)> = category
+            .groups
+            .iter()
+            .filter_map(|id| pdfcraft_engine::catalog::group(id))
+            .filter_map(|g| {
+                if !searching {
+                    return Some((g, None));
+                }
+                tool_search_match(&query, category.label, g).map(|note| (g, note))
+            })
+            .collect();
+        if shown.is_empty() {
+            continue;
+        }
+        any_tool_shown = true;
         ui.add_space(24.0);
         ui.label(strong(tl!(category.label).to_string(), 17.0));
         ui.add_space(10.0);
         let card_w = tool_card_width(ui);
         let cols = (((ui.available_width() - 18.0) + 16.0) / (card_w + 32.0 + 16.0)).floor().max(1.0) as usize;
-        for row in category.groups.chunks(cols) {
+        for row in shown.chunks(cols) {
             let row_w = ui.available_width();
             ui.allocate_ui_with_layout(egui::vec2(row_w, 112.0), if rtl() { egui::Layout::right_to_left(egui::Align::Min) } else { egui::Layout::left_to_right(egui::Align::Min) }, |ui| {
                 ui.spacing_mut().item_spacing = egui::vec2(16.0, 16.0);
-                for id in row {
-                    if let Some(g) = pdfcraft_engine::catalog::group(id) {
-                        ui.push_id(("tool", g.id), |ui| tool_card(ui, g, false, card_w, asked));
-                    }
+                for (g, note) in row {
+                    ui.push_id(("tool", g.id), |ui| tool_card(ui, g, false, card_w, note.as_deref(), asked));
                 }
             });
             ui.add_space(16.0);
         }
     }
-    if !data.recent.is_empty() {
+    if searching && !any_tool_shown {
+        ui.add_space(24.0);
+        ui.label(text(tl!("No tools match your search.").to_string(), 14.0, pal::muted()));
+    }
+    if !searching && !data.recent.is_empty() {
         ui.add_space(24.0);
         ui.label(strong(tl!("Recent").to_string(), 17.0));
         ui.add_space(8.0);
@@ -1864,7 +2116,7 @@ fn tools_view(lib: &mut Library, ui: &mut egui::Ui, data: &HomeData, asked: &mut
             });
         }
     }
-    for (folder, files) in &data.folders {
+    for (folder, files) in if searching { &[][..] } else { &data.folders[..] } {
         ui.add_space(24.0);
         ui.horizontal(|ui| {
             ui.label(strong(folder.clone(), 15.0));
@@ -1896,7 +2148,7 @@ fn tool_card_width(ui: &egui::Ui) -> f32 {
     ((avail - (cols - 1.0) * gap) / cols - frame_extra).clamp(140.0, 220.0)
 }
 
-fn tool_card(ui: &mut egui::Ui, g: &'static pdfcraft_engine::catalog::ToolGroup, unpinnable: bool, width: f32, asked: &mut Vec<LibAsked>) {
+fn tool_card(ui: &mut egui::Ui, g: &'static pdfcraft_engine::catalog::ToolGroup, unpinnable: bool, width: f32, note: Option<&str>, asked: &mut Vec<LibAsked>) {
     // Whole card selects the tool (Unpin chip inside keeps its click); uniform height.
     let (rect, resp) = ui.allocate_exact_size(egui::vec2(width + 32.0, if unpinnable { 168.0 } else { 112.0 }), egui::Sense::click());
     let fill = if resp.hovered() { pal::card_hover() } else { pal::card() };
@@ -1919,7 +2171,10 @@ fn tool_card(ui: &mut egui::Ui, g: &'static pdfcraft_engine::catalog::ToolGroup,
         ui.with_layout(egui::Layout::top_down(if rtl() { egui::Align::Max } else { egui::Align::Min }), |ui| {
             ui.set_width(width - 52.0);
             ui.add(egui::Label::new(strong(tl!(g.label).to_string(), 15.0)).truncate());
-            let description = g.sections.first().map(|s| s.items.iter().take(3).map(|i| tl!(i.label)).collect::<Vec<_>>().join(" · ")).unwrap_or_default();
+            // While searching, the card says what matched; otherwise its first items.
+            let description = note.map(str::to_string).unwrap_or_else(|| {
+                g.sections.first().map(|s| s.items.iter().take(3).map(|i| tl!(i.label)).collect::<Vec<_>>().join(" · ")).unwrap_or_default()
+            });
             if !description.is_empty() {
                 ui.add(egui::Label::new(text(description, 12.0, pal::muted())).wrap());
             }
@@ -1943,9 +2198,384 @@ fn tool_card(ui: &mut egui::Ui, g: &'static pdfcraft_engine::catalog::ToolGroup,
     }
 }
 
+
+// ------------------------------------------------------------ local features
+
+/// Reading statistics page: today, totals, streak, the last week, and the
+/// books that took the most time. All of it is this device's own numbers.
+fn stats_view(lib: &mut Library, ui: &mut egui::Ui) {
+    ui.label(strong(tl!("Reading statistics").to_string(), 28.0));
+    ui.add_space(4.0);
+    ui.label(text(
+        tl!("Kept only on this device, in your library file. Nothing is sent anywhere.").to_string(),
+        13.0,
+        pal::muted(),
+    ));
+    ui.add_space(20.0);
+    let stats = &lib.stats;
+    let today = stats.today();
+    let cards: [(String, String); 4] = [
+        (tl!("Today").to_string(), crate::home::local::human_duration(today.seconds)),
+        (tl!("Pages today").to_string(), today.pages.to_string()),
+        (tl!("Day streak").to_string(), stats.streak().to_string()),
+        (tl!("Total reading time").to_string(), crate::home::local::human_duration(stats.total_seconds())),
+    ];
+    let avail = ui.available_width();
+    let cols = if avail > 760.0 { 4 } else { 2 };
+    let card_w = (avail - (cols as f32 - 1.0) * 16.0) / cols as f32;
+    for row in cards.chunks(cols) {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing = egui::vec2(16.0, 16.0);
+            for (label, value) in row {
+                let (rect, _) = ui.allocate_exact_size(egui::vec2(card_w, 104.0), egui::Sense::hover());
+                ui.painter().rect_filled(rect, 14.0, pal::card());
+                ui.painter().rect_stroke(rect, 14.0, egui::Stroke::new(1.0, pal::border()), egui::StrokeKind::Inside);
+                let mut inner = ui.new_child(
+                    egui::UiBuilder::new()
+                        .max_rect(rect.shrink(18.0))
+                        .layout(egui::Layout::top_down(if rtl() { egui::Align::Max } else { egui::Align::Min })),
+                );
+                inner.label(text(label.clone(), 13.0, pal::muted()));
+                inner.add_space(6.0);
+                inner.label(text(value.clone(), 28.0, pal::text()).strong());
+            }
+        });
+        ui.add_space(16.0);
+    }
+    ui.label(text(
+        format!(
+            "{} {} · {} {} · {} {}",
+            tl!("Total pages"),
+            stats.total_pages(),
+            tl!("Sessions"),
+            stats.sessions,
+            tl!("Books in library"),
+            lib.books.len()
+        ),
+        13.0,
+        pal::muted(),
+    ));
+    ui.add_space(24.0);
+    ui.label(strong(tl!("Last 7 days").to_string(), 17.0));
+    ui.add_space(10.0);
+    let days = stats.last_days(7);
+    let peak = days.iter().map(|(_, d)| d.seconds).max().unwrap_or(0).max(1);
+    for (key, day) in &days {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 12.0;
+            ui.allocate_ui_with_layout(egui::vec2(96.0, 22.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                ui.label(text(key.clone(), 12.0, pal::muted()));
+            });
+            let bar_w = (ui.available_width() - 220.0).clamp(80.0, 520.0);
+            let (rect, _) = ui.allocate_exact_size(egui::vec2(bar_w, 14.0), egui::Sense::hover());
+            ui.painter().rect_filled(rect, 4.0, pal::border());
+            let mut fill = rect;
+            fill.set_width(rect.width() * (day.seconds as f32 / peak as f32));
+            if rtl() {
+                fill = egui::Rect::from_min_size(egui::pos2(rect.right() - fill.width(), rect.top()), fill.size());
+            }
+            ui.painter().rect_filled(fill, 4.0, pal::accent());
+            ui.label(text(
+                format!("{} · {} {}", crate::home::local::human_duration(day.seconds), day.pages, tl!("pages")),
+                12.0,
+                pal::muted(),
+            ));
+        });
+        ui.add_space(6.0);
+    }
+    let mut top: Vec<(&String, &u64)> = stats.book_seconds.iter().collect();
+    top.sort_by(|a, b| b.1.cmp(a.1));
+    if !top.is_empty() {
+        ui.add_space(18.0);
+        ui.label(strong(tl!("Most read").to_string(), 17.0));
+        ui.add_space(8.0);
+        for (path, seconds) in top.into_iter().take(8) {
+            let title = lib
+                .books
+                .iter()
+                .find(|b| &b.path == path)
+                .map(|b| b.title.clone())
+                .unwrap_or_else(|| {
+                    std::path::Path::new(path).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| path.clone())
+                });
+            ui.horizontal(|ui| {
+                ui.label(text(title, 14.0, pal::text()));
+                ui.label(text(crate::home::local::human_duration(*seconds), 13.0, pal::accent()));
+            });
+            ui.add_space(4.0);
+        }
+    }
+    if stats.total_seconds() == 0 {
+        ui.add_space(12.0);
+        ui.label(text(tl!("Open a book and read a little; your time and pages will show here.").to_string(), 14.0, pal::muted()));
+    }
+}
+
+/// Search inside every library book at once: the query, a clear progress
+/// state while the books are read, and results that open at the hit.
+fn search_all_view(lib: &mut Library, ui: &mut egui::Ui, asked: &mut Vec<LibAsked>) {
+    // A finished search lands here.
+    if let Some(rx) = &lib.search_all_rx {
+        if let Ok((query, hits)) = rx.try_recv() {
+            lib.search_all_results = hits;
+            lib.search_all_done_for = query;
+            lib.search_all_searching = false;
+            lib.search_all_rx = None;
+        }
+    }
+    ui.label(strong(tl!("Search in all books").to_string(), 28.0));
+    ui.add_space(4.0);
+    ui.label(text(
+        format!("{} {}", tl!("Searches the full text of every book in your library, on this device."), lib.books.len()),
+        13.0,
+        pal::muted(),
+    ));
+    ui.add_space(16.0);
+    let mut run = false;
+    ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 54.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+        ui.spacing_mut().item_spacing.x = 12.0;
+        let field_w = (ui.available_width() - 150.0).max(200.0);
+        ui.allocate_ui_with_layout(egui::vec2(field_w, 54.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+            TextField::search(tl!("Search inside all books…"), Bind::bound(&mut lib.search_all_query))
+                .placeholder(tl!("Search inside all books…"))
+                .role(craft::theme::TypeRole::BodyLarge)
+                .sizing(Sizing::Fill)
+                .show(ui);
+        });
+        if ui
+            .add(
+                egui::Button::new(text(tl!("Search").to_string(), 15.0, pal::accent_text()).strong())
+                    .fill(pal::accent())
+                    .corner_radius(10.0)
+                    .min_size(egui::vec2(130.0, 48.0)),
+            )
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+            .clicked()
+        {
+            run = true;
+        }
+    });
+    if run && lib.search_all_query.trim().chars().count() >= 2 && !lib.search_all_searching {
+        start_search_all(lib);
+    }
+    ui.add_space(14.0);
+    if lib.search_all_searching {
+        ui.horizontal(|ui| {
+            ui.spinner();
+            ui.label(text(tl!("Searching inside your books…").to_string(), 14.0, pal::muted()));
+        });
+        ui.ctx().request_repaint_after(std::time::Duration::from_millis(120));
+        return;
+    }
+    if lib.search_all_done_for.is_empty() {
+        ui.label(text(tl!("Type a word or phrase and press Search.").to_string(), 14.0, pal::muted()));
+        return;
+    }
+    ui.label(text(
+        format!("{} {} «{}»", lib.search_all_results.len(), tl!("results for"), lib.search_all_done_for),
+        14.0,
+        pal::muted(),
+    ));
+    ui.add_space(10.0);
+    if lib.search_all_results.is_empty() {
+        ui.label(text(tl!("No book in your library contains that text.").to_string(), 14.0, pal::muted()));
+        return;
+    }
+    for hit in lib.search_all_results.clone() {
+        let width = ui.available_width();
+        let (rect, resp) = ui.allocate_exact_size(egui::vec2(width, 92.0), egui::Sense::click());
+        let fill = if resp.hovered() { pal::card_hover() } else { pal::card() };
+        ui.painter().rect_filled(rect, 12.0, fill);
+        ui.painter().rect_stroke(rect, 12.0, egui::Stroke::new(1.0, pal::border()), egui::StrokeKind::Inside);
+        let mut inner = ui.new_child(
+            egui::UiBuilder::new()
+                .max_rect(rect.shrink2(egui::vec2(18.0, 12.0)))
+                .layout(egui::Layout::top_down(if rtl() { egui::Align::Max } else { egui::Align::Min })),
+        );
+        inner.set_clip_rect(inner.clip_rect().intersect(rect.shrink(4.0)));
+        inner.with_layout(if rtl() { egui::Layout::right_to_left(egui::Align::Min) } else { egui::Layout::left_to_right(egui::Align::Min) }, |ui| {
+            ui.spacing_mut().item_spacing.x = 10.0;
+            ui.add(egui::Label::new(strong(hit.title.clone(), 15.0)).truncate());
+            ui.label(text(
+                format!("{} {}", if hit.reader { tl!("Chapter") } else { tl!("Page") }, hit.page + 1),
+                12.0,
+                pal::accent(),
+            ));
+        });
+        inner.add_space(4.0);
+        inner.add(egui::Label::new(text(hit.snippet.clone(), 13.0, pal::muted())).wrap());
+        if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+            asked.push(LibAsked::OpenAt { path: hit.path.clone(), reader: hit.reader, page: hit.page });
+        }
+        ui.add_space(10.0);
+    }
+}
+
+fn start_search_all(lib: &mut Library) {
+    let query = lib.search_all_query.trim().to_string();
+    let books = lib.books.clone();
+    let (tx, rx) = std::sync::mpsc::channel();
+    lib.search_all_searching = true;
+    lib.search_all_rx = Some(rx);
+    std::thread::spawn(move || {
+        let hits = search_books(&books, &query);
+        let _ = tx.send((query, hits));
+    });
+}
+
+/// Text folded for searching: case, Arabic diacritics/tatweel and the hamza
+/// forms a reader types interchangeably.
+pub(crate) fn fold(text: &str) -> String {
+    text.chars()
+        .filter(|c| !matches!(c, '\u{064B}'..='\u{0652}' | '\u{0640}' | '\u{0670}'))
+        .flat_map(|c| match c {
+            'أ' | 'إ' | 'آ' => vec!['ا'],
+            'ى' => vec!['ي'],
+            'ة' => vec!['ه'],
+            other => other.to_lowercase().collect(),
+        })
+        .collect()
+}
+
+pub(crate) fn snippet_around(text: &str, needle_folded: &str) -> Option<String> {
+    let folded = fold(text);
+    let at = folded.find(needle_folded)?;
+    // Map the folded byte offset back to a char window in the original; the
+    // fold keeps one char per char except case expansions, close enough for
+    // a snippet and never panics on a boundary.
+    let char_at = folded[..at].chars().count();
+    let chars: Vec<char> = text.chars().collect();
+    let start = char_at.saturating_sub(70);
+    let end = (char_at + needle_folded.chars().count() + 90).min(chars.len());
+    let mut snippet: String = chars[start..end].iter().collect();
+    snippet = snippet.split_whitespace().collect::<Vec<_>>().join(" ");
+    Some(format!("{}{}{}", if start > 0 { "…" } else { "" }, snippet, if end < chars.len() { "…" } else { "" }))
+}
+
+/// Full-text search over `books` (PDF page text; EPUB/CBZ/MOBI/TXT chapters).
+/// At most 20 hits per book and 200 in all, so one huge book cannot flood it.
+pub fn search_books(books: &[Book], query: &str) -> Vec<SearchHit> {
+    let needle = fold(query.trim());
+    if needle.chars().count() < 2 {
+        return Vec::new();
+    }
+    let mut hits = Vec::new();
+    for book in books {
+        if hits.len() >= 200 {
+            break;
+        }
+        let mut per_book = 0;
+        if book.epub {
+            let ext = std::path::Path::new(&book.path)
+                .extension()
+                .map(|e| e.to_string_lossy().to_lowercase())
+                .unwrap_or_default();
+            let Ok(bytes) = std::fs::read(&book.path) else { continue };
+            let Ok(parsed) = pdfcraft_epub::parse_book(&bytes, &ext, &book.title) else { continue };
+            let linear: Vec<usize> = parsed.chapters.iter().enumerate().filter(|(_, c)| c.linear).map(|(i, _)| i).collect();
+            for (chapter_no, &ci) in linear.iter().enumerate() {
+                if per_book >= 20 {
+                    break;
+                }
+                let text = parsed.chapters[ci].blocks.iter().map(|b| b.text()).collect::<Vec<_>>().join("\n");
+                if let Some(snippet) = snippet_around(&text, &needle) {
+                    hits.push(SearchHit { path: book.path.clone(), title: book.title.clone(), reader: true, page: chapter_no, snippet });
+                    per_book += 1;
+                }
+            }
+        } else {
+            let Ok(bytes) = std::fs::read(&book.path) else { continue };
+            let mut renderer =
+                pdfcraft_render::PageRenderer::new(Arc::new(bytes), pdfcraft_render::RenderConfig::default().on_screen());
+            for page in 0..renderer.page_count() {
+                if per_book >= 20 {
+                    break;
+                }
+                let Ok(text) = renderer.filtered_text(page, pdfcraft_render::text::TextFilter::default()) else { continue };
+                if let Some(snippet) = snippet_around(&text.plain_text(), &needle) {
+                    hits.push(SearchHit { path: book.path.clone(), title: book.title.clone(), reader: false, page, snippet });
+                    per_book += 1;
+                }
+            }
+        }
+    }
+    hits
+}
+
+impl PdfCraftApp {
+    /// One statistics tick (called every frame): time with a book open counts,
+    /// a page/chapter change counts a page, and the file is written at most
+    /// every ten seconds. Also lands a pending search-result page jump.
+    pub fn stats_tick(&mut self) {
+        let now = std::time::Instant::now();
+        let current: Option<(String, usize)> = if let Some(reader) = &self.epub_reader {
+            Some((reader.path.clone(), reader.chapter))
+        } else if let Some((index, id)) = self.active_ids() {
+            let path = self.session.get(id).and_then(|d| d.path.clone());
+            let page = self.views.get(index).map(|v| v.current()).unwrap_or(0);
+            path.map(|p| (p, page))
+        } else {
+            None
+        };
+        let mut lib = self.library.borrow_mut();
+        lib.load();
+        if let Some((path, page)) = &lib.pending_jump.clone() {
+            if let Some(index) = self.views.iter().position(|v| {
+                self.session.get(v.id).and_then(|d| d.path.as_deref()).is_some_and(|p| p == path)
+            }) {
+                if let Some(view) = self.views.get_mut(index) {
+                    view.go_to_page(*page);
+                }
+                lib.pending_jump = None;
+            }
+        }
+        let Some((path, page)) = current else {
+            lib.stats_tick = None;
+            lib.stats_seen = None;
+            return;
+        };
+        if lib.stats_seen.as_ref().is_some_and(|(seen_path, seen_page)| seen_path == &path && *seen_page != page) {
+            lib.stats.add_page();
+        }
+        if lib.stats_seen.as_ref().map(|(p, _)| p) != Some(&path) {
+            lib.stats.sessions += 1;
+        }
+        lib.stats_seen = Some((path.clone(), page));
+        let elapsed = lib.stats_tick.map(|t| now.duration_since(t).as_secs()).unwrap_or(0);
+        if elapsed > 0 {
+            // A frame gap over a minute is the app asleep/backgrounded, not reading.
+            let counted = elapsed.min(60);
+            lib.stats.add_seconds(Some(&path), counted);
+            lib.stats_unsaved_seconds += counted;
+            lib.stats_tick = Some(now);
+            if lib.stats_unsaved_seconds >= 10 {
+                lib.stats_unsaved_seconds = 0;
+                lib.save();
+            }
+        } else if lib.stats_tick.is_none() {
+            lib.stats_tick = Some(now);
+        }
+    }
+}
+
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tools_page_search_matches_names_items_and_image_options() {
+        let export = pdfcraft_engine::catalog::group("export").expect("export group");
+        // The tool's own name, and an item inside another tool.
+        assert_eq!(tool_search_match("export", "Create & Edit", export), Some(None));
+        let organize = pdfcraft_engine::catalog::group("organize").expect("organize group");
+        let by_item = tool_search_match("split", "Create & Edit", organize).expect("Split is inside Organize");
+        assert!(by_item.is_some_and(|note| note.contains("Split")));
+        // The grouped Images options are findable by their clear names.
+        let by_option = tool_search_match("pictures inside", "Create & Edit", export).expect("Pictures inside the PDF is an Images option");
+        assert!(by_option.is_some_and(|note| note.contains("Images")));
+        assert_eq!(tool_search_match("no such tool anywhere", "Create & Edit", export), None);
+    }
 
     #[test]
     fn status_cycles_through_none_and_the_queue() {
@@ -2032,11 +2662,11 @@ mod tests {
             PathBuf::from("/other/book.EPUB"),
         ];
         let imported = add_imported(&["/kept/old.pdf".to_string()], &picked);
-        assert_eq!(imported, ["/kept/old.pdf", "/elsewhere/novel.pdf", "/other/book.EPUB"]);
+        assert_eq!(imported, ["/kept/old.pdf", "/elsewhere/novel.pdf", "/elsewhere/notes.txt", "/other/book.EPUB"]);
         let file = LibraryFile { folder: Some("/books".into()), imported, ..Default::default() };
         let back: LibraryFile = serde_json::from_str(&serde_json::to_string(&file).unwrap_or_default()).unwrap_or_default();
         assert_eq!(back.folder.as_deref(), Some("/books"), "folder survives import + save/load");
-        assert_eq!(back.imported.len(), 3);
+        assert_eq!(back.imported.len(), 4);
     }
 
     #[test]
@@ -2051,5 +2681,27 @@ mod tests {
         assert_eq!(back.folder.as_deref(), Some("/books"));
         assert_eq!(back.books["/books/ux.pdf"].tags.len(), 2);
         assert!(back.books["/books/ux.pdf"].favorite);
+    }
+
+    #[test]
+    fn search_books_finds_text_inside_reader_formats() {
+        let dir = std::env::temp_dir().join(format!("raff-search-test-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let txt = dir.join("notes.txt");
+        std::fs::write(&txt, "Chapter 1\n\nThe brave reader opened the heavy door.\n\nChapter 2\n\nNothing about doors here.").unwrap();
+        let book = Book {
+            path: txt.to_string_lossy().into_owned(),
+            title: "Notes".into(),
+            author: None,
+            pages: 2,
+            epub: true,
+            format: "TXT".into(),
+            mtime: 0,
+        };
+        let hits = search_books(&[book], "BRAVE reader");
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].page, 0);
+        assert!(hits[0].snippet.contains("brave reader"), "{}", hits[0].snippet);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
