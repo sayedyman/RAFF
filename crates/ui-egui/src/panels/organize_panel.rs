@@ -131,6 +131,9 @@ pub(crate) fn panel(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
     let (w, h) = ((crop[2] - crop[0]).abs().max(1.0) as f64, (crop[3] - crop[1]).abs().max(1.0) as f64);
     let row = |icon, label, act, enabled, later, space| Line::Row { icon, label, act, enabled, later, space };
     let mut lines = vec![
+        // Beside the Extract icon above, named: the pages themselves as images
+        // (in Convert alone it could not be found, 2 Jan 2027).
+        row("image", "Extract pages as images", Some(Act::Command("export.pages_as_images")), true, false, false),
         // Production's Insert is one row that opens a menu of the three ways to insert.
         row("file-plus-2", "Insert", None, editable, false, false),
         row("replace", "Replace", Some(Act::View(ViewAction::ReplacePages)), editable, false, true),

@@ -33,7 +33,7 @@ impl EpubConvert {
         (EpubConvert::Spreadsheet, "Export to Spreadsheet"),
         (EpubConvert::Presentation, "Export to Presentation"),
         (EpubConvert::Image, "Export to Image"),
-        (EpubConvert::AllImages, "Export all images"),
+        (EpubConvert::AllImages, "Export embedded images"),
         (EpubConvert::Html, "Export to HTML"),
         (EpubConvert::Rtf, "Export to RTF"),
         (EpubConvert::Text, "Export to Text"),

@@ -50,15 +50,17 @@ fn export_dialogs_write_images_and_text() {
     jobs.run_all();
     h.run_steps(4);
     assert!(files.file(Path::new("/out/doc.txt")).is_some());
-    // Export all images: this document has none, and says so.
+    // Export embedded images: this text document has none, and says so plainly,
+    // pointing at Extract pages as images instead of a bare "Exported 0 images".
     assert!(h.execute("export.all_images"));
     h.run_steps(2);
-    h.get_by_role_and_label(egui::accesskit::Role::Dialog, "Export All Images");
+    h.get_by_role_and_label(egui::accesskit::Role::Dialog, "Export embedded images");
+    h.get_by_label_contains("Only the pictures embedded inside the PDF are exported");
     h.get_by_label("Export").click();
     h.run_steps(4);
     jobs.run_all();
     h.run_steps(4);
-    h.get_by_label_contains("Exported 0 images");
+    h.get_by_label_contains("No embedded images in these pages. To save the pages themselves as images, use Extract pages as images.");
     // #2208: ten images on one page are numbered to the image count's two digits, not the page
     // count's one.
     let ctx = h.ctx.clone();
@@ -225,6 +227,16 @@ fn extract_pages_as_images_takes_the_selection() {
     // The Arabic name is Raff's own translation, not the English fallback.
     if let Some(ar) = pdfcraft_ui_egui::i18n::Lang::from_code("ar") {
         assert_eq!(pdfcraft_ui_egui::i18n::tr(ar, "Extract pages as images"), "استخراج الصفحات كصور");
+        assert_eq!(pdfcraft_ui_egui::i18n::tr(ar, "Export embedded images"), "تصدير الصور المدمجة في الملف");
+        assert_eq!(pdfcraft_ui_egui::i18n::tr(ar, "Export embedded images…"), "تصدير الصور المدمجة في الملف…");
+        assert!(
+            pdfcraft_ui_egui::i18n::tr(
+                ar,
+                "No embedded images in these pages. To save the pages themselves as images, use Extract pages as images."
+            )
+            .contains("استخراج الصفحات كصور"),
+            "the zero-result message points at Extract pages as images in Arabic too"
+        );
     }
 
     let files = Arc::new(ScriptedFiles::answering((0..2).map(|_| Picked::Paths(vec!["/out".into()]))));

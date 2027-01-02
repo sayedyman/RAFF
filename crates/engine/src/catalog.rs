@@ -83,7 +83,7 @@ pub static TOOL_GROUPS: &[ToolGroup] = &[
                 item("Presentation (.pptx)", "presentation", "export.pptx", Ready),
                 item("Image (PNG)", "image", "export.image", Ready),
                 item("Extract pages as images", "image", "export.pages_as_images", Ready),
-                item("Export all images", "image", "export.all_images", Ready),
+                item("Export embedded images", "image", "export.all_images", Ready),
                 item("HTML web page", "file-symlink", "export.html", Ready),
                 item("Rich Text Format (.rtf)", "file-text", "export.rtf", Ready),
                 item("Text (plain)", "type", "export.text", Ready),
@@ -130,6 +130,7 @@ pub static TOOL_GROUPS: &[ToolGroup] = &[
                     item("Insert pages", "file-plus-2", "page.insert", Ready),
                     item("Delete pages", "trash-2", "page.delete", Ready),
                     item("Extract pages", "file-output", "page.extract", Ready),
+                    item("Extract pages as images", "image", "export.pages_as_images", Ready),
                     item("Organize pages", "layout_grid", "page.organize", Ready),
                 ],
             },
@@ -191,6 +192,7 @@ pub static TOOL_GROUPS: &[ToolGroup] = &[
                     item("Rotate", "rotate_cw", "page.rotate", Ready),
                     item("Delete", "trash-2", "page.delete", Ready),
                     item("Extract", "file-output", "page.extract", Ready),
+                    item("Extract pages as images", "image", "export.pages_as_images", Ready),
                     item("Insert", "file-plus-2", "page.insert", Ready),
                     item("Replace", "replace", "page.replace", Ready),
                     item("Split", "scissors", "page.split", Ready),
@@ -578,6 +580,27 @@ mod tests {
                 g.id
             );
         }
+    }
+
+    /// Extract pages as images is where a person looks for it: beside Extract pages in
+    /// Edit ▸ Modify page and beside Extract in Organize pages, as well as in Convert
+    /// (Export a PDF), where Export embedded images says it takes only the pictures
+    /// inside the file, not the pages themselves (2 Jan 2027: it was only in Convert
+    /// and could not be found, and "Export all images" read as pages-as-images).
+    #[test]
+    fn extract_pages_as_images_is_beside_extract_pages_and_in_convert() {
+        let commands_of = |id: &str| {
+            group(id).expect("tool group").sections.iter().flat_map(|s| s.items.iter()).map(|i| (i.label, i.command)).collect::<Vec<_>>()
+        };
+        for (id, extract) in [("edit", "page.extract"), ("organize", "page.extract")] {
+            let items = commands_of(id);
+            let at = items.iter().position(|(_, c)| *c == extract).expect("extract entry");
+            assert_eq!(items.get(at + 1), Some(&("Extract pages as images", "export.pages_as_images")), "{id}: right after Extract");
+        }
+        let convert = commands_of("export");
+        assert!(convert.contains(&("Extract pages as images", "export.pages_as_images")), "still in Convert");
+        assert!(convert.contains(&("Export embedded images", "export.all_images")), "embedded, not all");
+        assert!(convert.iter().all(|(label, _)| *label != "Export all images"), "the old name is gone");
     }
 
     #[test]

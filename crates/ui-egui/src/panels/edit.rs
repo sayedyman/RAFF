@@ -54,6 +54,13 @@ pub(super) fn edit_panel(app: &mut PdfCraftApp, ui: &mut egui::Ui, g: &'static T
                     IconButton::command(IconSpec::svg(IconId::new(i.icon)), i.command).show(ui);
                 }
             });
+            // Extract pages as images, named beside the Extract pages icon above: in Convert
+            // alone it could not be found (2 Jan 2027).
+            if let Some(i) = item("export.pages_as_images")
+                && clicked(&tool_row(ui, i.icon, tl!(i.label), i.availability, false))
+            {
+                run = Some(i.command);
+            }
             // Organize pages is a workspace of its own: its panel replaces this one, with the grid.
             if let Some(i) = item("page.organize")
                 && clicked(&tool_row(ui, i.icon, tl!(i.label), i.availability, false))

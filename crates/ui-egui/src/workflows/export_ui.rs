@@ -34,7 +34,7 @@ pub enum ExportKind {
     /// (the selection, or a typed range such as "1, 3, 5-7", with an odd/even subset).
     PagesAsImages,
     Text,
-    /// Export all images: the images pages use, as files.
+    /// Export embedded images: the pictures inside the PDF, as files (not the pages).
     AllImages,
 }
 
@@ -57,7 +57,7 @@ pub struct ExportDraft {
     pub dpi: f64,
     pub range: PageRange,
     pub format: ImageFormat,
-    /// Export all images ▸ skip images with fewer pixels than this on their shorter side.
+    /// Export embedded images ▸ skip images with fewer pixels than this on their shorter side.
     pub min_side: u32,
     /// Extract pages as images: the pages its dialog last chose (0-based).
     pub extract_pages: Vec<usize>,
@@ -219,8 +219,8 @@ pub(crate) fn open(app: &mut PdfCraftApp, ctx: &egui::Context, kind: ExportKind)
             }
             ExportKind::Text => (tl!("Export to Text"), tl!("Plain text in reading order; pages are separated by form feeds.").to_string()),
             ExportKind::AllImages => (
-                tl!("Export All Images"),
-                tl!("Each image once, named after the document and page. JPEG images are saved unchanged; others as PNG.").to_string(),
+                tl!("Export embedded images"),
+                tl!("Only the pictures embedded inside the PDF are exported, each once, named after the document and page. Text pages have no embedded pictures. To save the pages themselves as images, use Extract pages as images. JPEG images are saved unchanged; others as PNG.").to_string(),
             ),
         };
         ParamDialog::new(kind.key(), title, params(kind, count, current, &selected, fields))
@@ -310,7 +310,11 @@ fn run(task: ExportTask<'_>, mut sink: impl FnMut(&str, Vec<u8>) -> Result<(), S
             }
         }
         let n = out.images.len();
-        let mut msg = if n == 1 {
+        // Zero is not a success to report bare: a text document has no embedded
+        // pictures, and the person most likely wanted the pages themselves.
+        let mut msg = if n == 0 {
+            crate::i18n::fmt(tl!("No embedded images in these pages. To save the pages themselves as images, use Extract pages as images."), &[])
+        } else if n == 1 {
             crate::i18n::fmt(tl!("Exported 1 image"), &[])
         } else {
             crate::i18n::fmt(tl!("Exported {n} images"), &[("n", &n.to_string())])
